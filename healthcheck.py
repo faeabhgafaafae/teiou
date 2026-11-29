@@ -12,6 +12,10 @@ admin.php のデータ品質欄に警告を出す(再実行の直後は結果待
 | odds(オッズ) | 当日 8:30〜20:30 | 締切60分以内のレースの半数以上(3R以上)でオッズなし | job=odds |
 | results(成績・買い目) | 前日(終日)・当日 23:00〜 | 締切済みで未清算、または買い目なしのレースが3R以上 | job=results + target_date |
 
+[2026-11-30] alert が1件でもあればジョブを失敗(exit 1)で終え、Step Summary に一覧を出す(GitHub の失敗通知で
+気づけるように)。boatrace.jp の開催場が取れない・前日のレースが DB に0件、も alert にする。data_quality.php に
+欠損日として登録済みの日(health_check.php の known_gap)は成績・買い目の判定から外す。
+
 環境変数: API_KEY / HEALTH_URL / GH_TOKEN(GITHUB_TOKEN、actions: write)/ GITHUB_REPOSITORY
 """
 import datetime as dt
@@ -64,8 +68,15 @@ def get_status(date: str) -> dict:
     return res.json()
 
 
+# この実行で alert になった項目。1件でもあればジョブを失敗(exit 1)にして GitHub の通知メールで気づけるようにする
+# (2026-11-18〜 alert は管理画面にしか出ず、取得が10日以上止まったまま気づかなかった。design_scrape_block_20261130.md)
+ALERTS: list[str] = []
+
+
 def record(date: str, check: str, status: str, detail: str, action: bool) -> None:
     print(f'  [{date} {check}] {status}{" (再実行)" if action else ""}: {detail}')
+    if status == 'alert':
+        ALERTS.append(f'{date} {check}: {detail}')
     if DRY_RUN:
         return
     requests.post(HEALTH_URL, params={'api_key': API_KEY}, timeout=60, json={
@@ -124,11 +135,17 @@ def main() -> int:
 
     # 出走表: boatrace.jp の開催場と、DB で出走表のある場を比べる
     if '08:00' <= hm <= '20:00':
-        expected = [VENUES.get(j, j) for j in get_today_venues(now.strftime('%Y%m%d'))]
-        have = set(s['venues_with_entries'])
-        missing = [v for v in expected if v not in have]
-        problem = f'出走表なし {len(missing)}場({"・".join(missing)})/ 開催{len(expected)}場' if missing else None
-        handle(today, 'racelist', problem, 'racelist', None, prev.get((today, 'racelist')), now)
+        try:
+            expected = [VENUES.get(j, j) for j in get_today_venues(now.strftime('%Y%m%d'))]
+        except Exception as e:
+            # boatrace.jp に拒否・接続できない = 全取得ジョブが止まっている。再実行しても直らないので即 alert
+            record(today, 'racelist', 'alert', f'boatrace.jp の開催場を取得できません({e})。取得ジョブ全体が止まっている可能性', False)
+            expected = None
+        if expected is not None:
+            have = set(s['venues_with_entries'])
+            missing = [v for v in expected if v not in have]
+            problem = f'出走表なし {len(missing)}場({"・".join(missing)})/ 開催{len(expected)}場' if missing else None
+            handle(today, 'racelist', problem, 'racelist', None, prev.get((today, 'racelist')), now)
 
     # オッズ: 締切60分以内のレースのオッズ
     if '08:30' <= hm <= '20:30':
@@ -141,7 +158,15 @@ def main() -> int:
     targets = [(yesterday, st_yday)] + ([(today, st_today)] if hm >= '23:00' else [])
     for date, st in targets:
         sm = st['summary']
+        if st.get('known_gap'):
+            # data_quality.php に欠損日として登録済み(予測・買い目なしは既知。結果確定後の後追い生成はしない)
+            print(f'  [{date} results] 既知の欠損日(data_quality.php)のため判定しない')
+            continue
         if sm['races'] == 0:
+            # 前日のレースが DB に1件も無い = 出走表も成績も入っていない(2026-11-19〜 この状態が検知されなかった)。
+            # 毎日どこかで開催があるので、0件は取込みの停止とみなす。成績の再実行では直らない(買い目も作れない)ので即 alert
+            if date == yesterday:
+                record(date, 'results', 'alert', '前日のレースが DB に0件(出走表・成績とも未取込み)。取得ジョブが止まっている可能性', False)
             continue
         parts = []
         unsettled = sm['unsettled_past_deadline']
@@ -155,6 +180,16 @@ def main() -> int:
             parts.append(f'買い目なし {sm["missing_strategy"]}R')
         problem = ' / '.join(parts) + f'(締切済み {sm["past_deadline"]}R)' if parts else None
         handle(date, 'results', problem, 'results', date, prev.get((date, 'results')), now)
+
+    if ALERTS:
+        print('\n[ALERT] 自動再実行で解消しない問題があります(ジョブを失敗にして通知します):')
+        for a in ALERTS:
+            print(f'  - {a}')
+        summary = os.environ.get('GITHUB_STEP_SUMMARY')
+        if summary:
+            with open(summary, 'a', encoding='utf-8') as f:
+                f.write('## ⚠️ ヘルスチェック警告\n\n' + ''.join(f'- {a}\n' for a in ALERTS))
+        return 1
     return 0
 
 

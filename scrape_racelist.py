@@ -23,8 +23,7 @@ import argparse
 import requests
 from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+from boatrace_http import BROWSER_HEADERS, SESSION, BlockedError, fetch, make_session  # noqa: F401
 
 # ─── 設定 ──────────────────────────────────────────────
 API_URL  = os.environ.get('API_URL_RACELIST', 'https://2410049.moo.jp/import_racelist.php')
@@ -43,30 +42,10 @@ VENUES = {
     '21': '芦屋', '22': '福岡', '23': '唐津', '24': '大村',
 }
 
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-}
+# boatrace.jp / mbrace.or.jp の取得は共通モジュール(ブラウザ相当のヘッダ。2026-11-18 の 403 障害対策)
+HEADERS = BROWSER_HEADERS
 
 
-def make_session():
-    session = requests.Session()
-    retry = Retry(
-        total=4,
-        backoff_factor=1,
-        status_forcelist=[429, 500, 502, 503, 504],
-        allowed_methods=["GET"],
-    )
-    adapter = HTTPAdapter(max_retries=retry)
-    session.mount("https://", adapter)
-    session.mount("http://", adapter)
-    return session
-
-SESSION = make_session()
-
-def fetch(url, *, timeout=30):
-    res = SESSION.get(url, headers=HEADERS, timeout=timeout)
-    res.raise_for_status()
-    return res
 
 
 def scrape_schedule_times(jcd: str, hd: str) -> dict[int, str]:
@@ -132,8 +111,8 @@ def send_grades(hd: str) -> bool:
 
 
 def get_today_venues(hd: str) -> list[str]:
-    """本日の開催場コードを取得"""
-    url = f'{BASE_URL}/owpc/pc/race/index'
+    """hd(YYYYMMDD)の開催場コードを取得。以前は hd を無視して当日分を返していた(過去日の取り直し用に修正)"""
+    url = f'{BASE_URL}/owpc/pc/race/index?hd={hd}'
     res = fetch(url, timeout=30)
     soup = BeautifulSoup(res.text, 'html.parser')
     jcds = []
@@ -321,10 +300,12 @@ def main():
     parser.add_argument('--date', default=None)
     parser.add_argument('--jcd',  default=None)
     parser.add_argument('--rno',  default=None, type=int)
+    parser.add_argument('--allow-empty', action='store_true',
+                        help='開催場0・取込み0件でも成功で終える(既定は失敗)')
     args = parser.parse_args()
 
     JST = timezone(timedelta(hours=9))
-    hd = args.date or datetime.now(JST).strftime('%Y%m%d')
+    hd = (args.date or datetime.now(JST).strftime('%Y%m%d')).replace('-', '')
 
     if args.jcd:
         jcds = [args.jcd]
@@ -391,6 +372,11 @@ def main():
     # GitHub Actionsがfailureとして検知できるようexit 1にする。
     if send_attempted > 0 and send_ok == 0:
         print('[ERROR] DB送信が全件失敗しました')
+        sys.exit(1)
+    # 取込み0件(開催場が取れない・全レース「データなし」)も失敗にする。2026-11-18〜 boatrace.jp の 403 で
+    # 何も取れないまま成功表示になり、10日以上気づかなかったため(design_scrape_block_20261130.md)
+    if send_ok == 0 and not args.allow_empty:
+        print(f'[ERROR] 出走表の取込みが0件です(開催場 {len(jcds)}場)')
         sys.exit(1)
 
 

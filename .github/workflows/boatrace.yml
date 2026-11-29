@@ -17,7 +17,8 @@ on:
         description: >-
           実行するジョブ。morning=出走表・直前情報+オッズ(7:00) / racelist=出走表・直前情報のみ /
           odds=朝のオッズのみ / odds_evening=夕方オッズ(14:00) / results_yesterday=前日分の成績(20:00) /
-          results_today=当日分の成績+直前情報補完(21:30) / results=target_date の成績 / 空=従来どおり(全ジョブ)
+          results_today=当日分の成績+直前情報補完(21:30) / results=target_date の成績 /
+          results_only=target_date の成績+出走表のみ(予測・買い目は生成しない。過去日の欠け埋め用) / 空=従来どおり(全ジョブ)
         required: false
         default: ''
       target_date:
@@ -265,7 +266,7 @@ jobs:
       github.event.schedule == '0 11 * * *' ||
       github.event.schedule == '30 12 * * *' ||
       (github.event_name == 'workflow_dispatch' && (
-        github.event.inputs.job == '' || github.event.inputs.job == 'results' ||
+        github.event.inputs.job == '' || github.event.inputs.job == 'results' || github.event.inputs.job == 'results_only' ||
         github.event.inputs.job == 'results_today' || github.event.inputs.job == 'results_yesterday'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -283,13 +284,16 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get install -y p7zip-full
-          pip install requests
+          pip install requests beautifulsoup4
 
       - name: 対象日を決定
         run: |
           # 日付は JST で決める(schedule が遅れて日付をまたいでも、21:30 分は「当日」、20:00 分は「前日」の
           # 意味を保つため、schedule の場合は予定時刻の日付を基準にする)
           JOB="${{ github.event.inputs.job }}"
+          if [ "$JOB" = "results_only" ] && [ -z "${{ github.event.inputs.target_date }}" ]; then
+            echo "::error::job=results_only は target_date が必須です"; exit 1
+          fi
           if [ -n "${{ github.event.inputs.target_date }}" ]; then
             TARGET="${{ github.event.inputs.target_date }}"
             echo "[指定日] $TARGET"
@@ -318,7 +322,11 @@ jobs:
       # 無いまま残ったレースを結果取込み前に補完するためのもの(確定済みレースは何もしない)。
       # [2026-10-08] 09-30〜10-07 は20:00でスキップしていたため、10-05 の21:30バッチ中断時に
       # 補完されず 10-05 全144Rが予測・買い目なしになった(design_v3w_switch_20261001.md §2.1)。
+      # [2026-11-30] job=results_only(過去日の欠け埋め)では生成しない。締切後・結果確定後に作った予測・買い目を
+      # 成績に入れないため(design_scrape_block_20261130.md)。成績を先に入れて確定済みにしてから出走表を入れるので、
+      # 以後の閲覧・バッチでも api_predict.php の確定済みガードで生成されない。
       - name: 対象日の戦略買い目を事前生成
+        if: github.event.inputs.job != 'results_only'
         run: |
           echo "対象日: $TARGET"
           python generate_strategies_for_date.py --date $TARGET
@@ -328,6 +336,7 @@ jobs:
       # api_predict.php(上の事前生成)が v2・v3w とも保存済みで、ここは失敗レースの補完。
       # 結果取込み後だと全レース確定済みで何も保存されないため、取込みの前に実行する。
       - name: v3w予測の補完生成
+        if: github.event.inputs.job != 'results_only'
         env:
           API_KEY: ${{ secrets.API_KEY }}
         run: |
@@ -339,6 +348,15 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
         run: |
           python download_results.py --start $TARGET --end $TARGET
+
+      # 過去日の欠け埋め: 成績(=確定済み)を入れた後に出走表を入れる(予測生成のガードが効く順序)
+      - name: 出走表の補完(results_only)
+        if: github.event.inputs.job == 'results_only'
+        env:
+          API_URL_RACELIST: ${{ secrets.API_URL_RACELIST }}
+          API_KEY: ${{ secrets.API_KEY }}
+        run: |
+          python scrape_racelist.py --date $TARGET
 
       # [2026-08-27] v2(LR)本番昇格により api_v2_batch.php の呼び出しを廃止(2026-11-05 ファイルも削除)。
       # api_predict.php が直接 v2 モデルで predictions テーブルに書き込むため不要。
@@ -359,11 +377,12 @@ jobs:
           curl -s --max-time 170 -o "data/lr_v3_${TARGET}.csv" \
             "${BASE}/export_lr_data_v3.php?api_key=${API_KEY}&from=${TARGET}&to=${TARGET}"
 
-          # レース未確定等でJSONエラー応答/空応答が返った場合はコミット対象から外す
+          # レース未確定等でJSONエラー応答/空応答/ヘッダ行だけが返った場合はコミット対象から外す
+          # (2026-11-19〜29 はヘッダだけの CSV を毎晩コミットしていた)
           for f in "data/odds_${TARGET}.csv" "data/payouts_${TARGET}.csv" "data/finish_${TARGET}.csv" "data/lr_v3_${TARGET}.csv"; do
-            if [ -f "$f" ] && { [ ! -s "$f" ] || head -c 1 "$f" | grep -q '{'; }; then
-              echo "警告: ${f} は不正な応答のため破棄します"
-              cat "$f"
+            if [ -f "$f" ] && { [ ! -s "$f" ] || head -c 1 "$f" | grep -q '{' || [ "$(wc -l < "$f")" -le 1 ]; }; then
+              echo "::warning::${f} は不正な応答・0件のため破棄します"
+              head -c 300 "$f"; echo
               rm -f "$f"
             fi
           done

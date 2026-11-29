@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from urllib.parse import quote
 from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
+from boatrace_http import BROWSER_HEADERS, check_blocked
 from urllib3.util.retry import Retry
 
 # ─── 設定 ──────────────────────────────────────────────
@@ -31,16 +32,8 @@ DAY_BREAK_MAX     = 180   # 同上(最大秒)。人間のブラウジング間�
 VENUE_CHECK_SLEEP = 0.15  # api_races.php呼び出し間隔
 CONSEC_ERR_LIMIT  = 3     # 単発エラーと区別するため3連続を閾値とする(1〜2回は一時的障害と判断)
 
-HEADERS = {
-    'User-Agent': (
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-        'AppleWebKit/537.36 (KHTML, like Gecko) '
-        'Chrome/120.0.0.0 Safari/537.36'
-    ),
-    'Referer':  'https://www.boatrace.jp/',
-    'Accept':   'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-    'Accept-Language': 'ja,en;q=0.9',
-}
+# 共通のブラウザ相当ヘッダ + Referer(boatrace_http.py。2026-11-18 の 403 障害対策)
+HEADERS = {**BROWSER_HEADERS, 'Referer': 'https://www.boatrace.jp/'}
 
 VENUES_JCD = {
     '桐生':'01','戸田':'02','江戸川':'03','平和島':'04','多摩川':'05',
@@ -79,6 +72,7 @@ def close_log():
 # ─── HTTP セッション ────────────────────────────────────
 def make_session(retries=2):
     s = requests.Session()
+    s.headers.clear()   # requests の既定ヘッダを残すと bot 判定される(boatrace_http.py)
     adapter = HTTPAdapter(max_retries=Retry(
         total=retries, backoff_factor=2,
         status_forcelist=[429, 500, 502, 503, 504],
@@ -111,6 +105,7 @@ def scrape_beforeinfo(jcd: str, rno: int, hd: str) -> dict | None:
     url = f'{BOATRACE_BASE}/owpc/pc/race/beforeinfo?rno={rno}&jcd={jcd}&hd={hd}'
     try:
         res = SESSION.get(url, headers=HEADERS, timeout=20)
+        check_blocked(res)
         res.raise_for_status()
         soup = BeautifulSoup(res.text, 'html.parser')
     except requests.exceptions.ConnectionError as e:

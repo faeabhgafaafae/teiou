@@ -515,6 +515,9 @@ def main():
         print('  対象レースなし')
         return
 
+    import boatrace_http
+    boatrace_http.abort_after_blocks = 5   # 連続 403 なら打ち切って失敗にする
+
     # ─── フェーズ1: 直前情報 (needs_scrape優先ソートのまま、予算5分) ───
     print(f'\n[フェーズ1] 直前情報取得 (予算{PHASE1_BUDGET_SEC}秒)')
     phase1_start = time.time()
@@ -558,6 +561,11 @@ def main():
         f'直前情報{before_ok}件・オッズ{odds_ok}件 成功 '
         f'(オッズ{odds_skipped}件は直近更新のためスキップ)'
     )
+    # 403 で1件も取れていなければ失敗(2026-11-18〜 全件 403 のまま毎回成功表示だった)
+    import boatrace_http
+    if boatrace_http.blocked_total > 0 and before_ok == 0 and odds_ok == 0:
+        print(f'[ERROR] boatrace.jp に {boatrace_http.blocked_total} 回拒否(403)され、1件も取得できませんでした')
+        sys.exit(1)
 
 
 if __name__ == '__main__':

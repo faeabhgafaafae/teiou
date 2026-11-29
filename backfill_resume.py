@@ -20,6 +20,7 @@ import argparse
 import tempfile
 import subprocess
 from datetime import date, datetime, timezone, timedelta
+from boatrace_http import BROWSER_HEADERS, check_blocked
 
 # ─── 設定 ──────────────────────────────────────────────
 API_URL         = os.environ.get('API_URL',         'https://2410049.moo.jp/import_results.php')
@@ -34,15 +35,8 @@ def get_7zip():
     return r'C:\Program Files\7-Zip\7z.exe'
 
 SEVENZIP = get_7zip()
-HEADERS  = {
-    'User-Agent': (
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-        'AppleWebKit/537.36 (KHTML, like Gecko) '
-        'Chrome/120.0.0.0 Safari/537.36'
-    ),
-    'Referer': 'http://www1.mbrace.or.jp/',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-}
+# 共通のブラウザ相当ヘッダ + Referer(boatrace_http.py。2026-11-18 の 403 障害対策)
+HEADERS  = {**BROWSER_HEADERS, 'Referer': 'http://www1.mbrace.or.jp/'}
 
 # ─── ロガー ────────────────────────────────────────────
 _log_fh = None
@@ -73,6 +67,7 @@ from urllib3.util.retry import Retry
 
 def make_session():
     session = requests.Session()
+    session.headers.clear()   # requests の既定ヘッダを残すと bot 判定される(boatrace_http.py)
     retry = Retry(total=4, backoff_factor=1,
                   status_forcelist=[429, 500, 502, 503, 504],
                   allowed_methods=["GET"])
@@ -85,6 +80,7 @@ SESSION = make_session()
 
 def fetch(url, *, timeout=30):
     res = SESSION.get(url, headers=HEADERS, timeout=timeout)
+    check_blocked(res)
     res.raise_for_status()
     return res
 

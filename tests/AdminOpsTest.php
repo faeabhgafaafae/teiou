@@ -49,7 +49,13 @@ final class AdminOpsTest extends TestCase
         $this->assertSame('的中特化', $chg[0]['strategy']);
         $this->assertSame('2026-11-05', $chg[0]['from']);
         $this->assertSame([], data_quality_issues('2026-09-09', '2026-11-04', ['change']), '変更前だけの期間は該当なし');
-        $this->assertSame(['gap', 'gap'], $types(data_quality_issues('2026-09-09', '2026-11-30', ['gap'])), 'gap 指定に change は混ざらない');
+        $this->assertSame(['gap', 'gap', 'gap'], $types(data_quality_issues('2026-09-09', '2026-11-30', ['gap'])),
+            'gap 指定に change は混ざらない(10-05・10-22・11-19〜29)');
+        // 2026-11-18〜 boatrace.jp の 403 による欠損(11-18 は締切前生成済みで成績を後から入れたので欠損ではない)
+        $this->assertSame([], data_quality_issues('2026-11-18', '2026-11-18', ['gap']), '11-18 は締切前に買い目あり');
+        $this->assertSame('gap', data_quality_issue_on('2026-11-19', ['gap'])['type']);
+        $this->assertSame('gap', data_quality_issue_on('2026-11-29', ['gap'])['type']);
+        $this->assertNull(data_quality_issue_on('2026-11-30', ['gap']), '復旧日は欠損ではない');
     }
 
     public function test_issue_on_date(): void

@@ -62,6 +62,7 @@ def main():
     except Exception as e:
         print(f'[ERROR] レース一覧取得失敗: {e}')
         sys.exit(1)
+    n_all = len(races)
 
     if args.jcd_min or args.jcd_max:
         races = [
@@ -70,9 +71,17 @@ def main():
             and (args.jcd_max is None or VENUE_TO_JCD.get(r['venue'], '99') <= args.jcd_max)
         ]
 
+    import boatrace_http
+    boatrace_http.abort_after_blocks = 5   # 連続 403 なら打ち切って失敗にする
+
     print(f'  対象: {len(races)}レース')
     if not races:
-        print('  対象レースなし')
+        # 分割ジョブ(JCD 範囲)では、その範囲に開催が無い日もあるので成功。
+        # 当日のレースが DB に1件も無いのは出走表の取込み失敗(2026-11-19〜 403 障害で毎日これが成功表示だった)
+        if n_all == 0:
+            print('[ERROR] 当日のレースが DB に1件もありません(出走表の取込みが失敗している)')
+            sys.exit(1)
+        print('  対象レースなし(この JCD 範囲は開催なし)')
         return
 
     odds_ok = 0
@@ -116,6 +125,10 @@ def main():
         time.sleep(SLEEP_SEC)
 
     print(f'\n完了! 対象{total}レース中、オッズ{odds_ok}件 成功')
+    # 対象があるのに1件も登録できなければ失敗(2026-11-18 は全件 403 で「0件 成功」のまま成功終了していた)
+    if odds_ok == 0:
+        print(f'[ERROR] オッズの取込みが0件です(403 拒否 {boatrace_http.blocked_total}回)')
+        sys.exit(1)
 
 
 if __name__ == '__main__':

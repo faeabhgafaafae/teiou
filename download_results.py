@@ -27,8 +27,7 @@ import argparse
 import tempfile
 import subprocess
 from datetime import date, datetime, timezone, timedelta
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+from boatrace_http import BROWSER_HEADERS, SESSION, BlockedError, fetch, make_session  # noqa: F401
 
 # ─── 設定 ──────────────────────────────────────────────
 API_URL          = os.environ.get('API_URL', 'https://2410049.moo.jp/import_results.php')
@@ -51,30 +50,10 @@ def get_7zip():
 
 SEVENZIP = get_7zip()
 
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-}
+# boatrace.jp / mbrace.or.jp の取得は共通モジュール(ブラウザ相当のヘッダ。2026-11-18 の 403 障害対策)
+HEADERS = BROWSER_HEADERS
 
 
-def make_session():
-    session = requests.Session()
-    retry = Retry(
-        total=4,
-        backoff_factor=1,
-        status_forcelist=[429, 500, 502, 503, 504],
-        allowed_methods=["GET"],
-    )
-    adapter = HTTPAdapter(max_retries=retry)
-    session.mount("https://", adapter)
-    session.mount("http://", adapter)
-    return session
-
-SESSION = make_session()
-
-def fetch(url, *, timeout=30):
-    res = SESSION.get(url, headers=HEADERS, timeout=timeout)
-    res.raise_for_status()
-    return res
 
 # ─── 場名マスタ ────────────────────────────────────────
 VENUE_MAP = {
@@ -307,39 +286,38 @@ def download_and_parse(target_date):
     yymmdd = target_date.strftime('%y%m%d')
     url    = f'http://www1.mbrace.or.jp/od2/K/{yyyymm}/k{yymmdd}.lzh'
 
+    # 404 = その日のファイルが未公開(開催なし・速報前)→ None。403(WAF 拒否)・解凍失敗などは例外を投げ、
+    # 呼び出し側で失敗日として扱う(2026-11-18〜 403 を「レースなし」と表示して成功終了していた)
     try:
         res = fetch(url, timeout=30)
+    except requests.exceptions.HTTPError as e:
+        if e.response is not None and e.response.status_code == 404:
+            return None
+        raise
+    # 一時ディレクトリに保存して解凍
+    with tempfile.TemporaryDirectory() as tmpdir:
+        lzh_path = os.path.join(tmpdir, f'k{yymmdd}.lzh')
+        with open(lzh_path, 'wb') as f:
+            f.write(res.content)
 
-        # 一時ディレクトリに保存して解凍
-        with tempfile.TemporaryDirectory() as tmpdir:
-            lzh_path = os.path.join(tmpdir, f'k{yymmdd}.lzh')
-            with open(lzh_path, 'wb') as f:
-                f.write(res.content)
+        # 7-Zipで解凍
+        result = subprocess.run(
+            [SEVENZIP, 'x', lzh_path, f'-o{tmpdir}', '-y'],
+            capture_output=True, text=True
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f'7Z ERROR: {result.stderr[:100]}')
 
-            # 7-Zipで解凍
-            result = subprocess.run(
-                [SEVENZIP, 'x', lzh_path, f'-o{tmpdir}', '-y'],
-                capture_output=True, text=True
-            )
-            if result.returncode != 0:
-                print(f'  [7Z ERROR] {result.stderr[:100]}')
-                return None
+        # 解凍されたtxtファイルを探す
+        txts = glob.glob(os.path.join(tmpdir, '*.txt')) + \
+               glob.glob(os.path.join(tmpdir, '*.TXT'))
+        if not txts:
+            raise RuntimeError('解凍後の txt が見つかりません')
 
-            # 解凍されたtxtファイルを探す
-            txts = glob.glob(os.path.join(tmpdir, '*.txt')) + \
-                   glob.glob(os.path.join(tmpdir, '*.TXT'))
-            if not txts:
-                print('  [ERROR] txtが見つかりません')
-                return None
+        with open(txts[0], 'rb') as f:
+            content = f.read().decode('shift_jis', errors='replace')
 
-            with open(txts[0], 'rb') as f:
-                content = f.read().decode('shift_jis', errors='replace')
-
-            return parse_txt(content, target_date)
-
-    except Exception as e:
-        print(f'  [ERROR] {e}')
-        return None
+        return parse_txt(content, target_date)
 
 
 def send_records(records, target_date):
@@ -391,6 +369,8 @@ def main():
     parser.add_argument('--start', default=None)
     parser.add_argument('--end',   default=None)
     parser.add_argument('--download-only', action='store_true')
+    parser.add_argument('--allow-empty', action='store_true',
+                        help='取込み0件(全日ファイル未公開)でも成功で終える(既定は失敗。2026-11-18 の障害で0件のまま成功表示されたため)')
     args = parser.parse_args()
 
     JST = timezone(timedelta(hours=9))
@@ -403,12 +383,20 @@ def main():
 
     current = start
     ok_days = skip_days = 0
+    total_records = 0
     failed_days = []
 
     while current <= end:
         print(f'[{current}] ', end='', flush=True)
 
-        result = download_and_parse(current)
+        try:
+            result = download_and_parse(current)
+        except Exception as e:
+            print(f'[ERROR] {e}')
+            failed_days.append(current.isoformat())
+            current += timedelta(days=1)
+            time.sleep(1)
+            continue
 
         if result is None:
             print('レースなし')
@@ -419,6 +407,7 @@ def main():
 
         records, payouts = result
         print(f'{len(records)}件パース / 払戻{len(payouts)}件 ', end='', flush=True)
+        total_records += len(records)
 
         if args.download_only:
             print('(送信スキップ)')
@@ -442,6 +431,12 @@ def main():
             f'- 失敗日数: {len(failed_days)}日\n'
             f'- 失敗日: {", ".join(failed_days)}\n'
         )
+        sys.exit(1)
+
+    if total_records == 0 and not args.allow_empty:
+        print('[ERROR] 取込み0件です(成績ファイルが未公開、または取得できていません)。'
+              '開催なしの日だと分かっている場合は --allow-empty を付けてください')
+        write_summary(f'## ⚠️ 競走成績取込 0件\n\n- 期間: {start} 〜 {end}\n')
         sys.exit(1)
 
 

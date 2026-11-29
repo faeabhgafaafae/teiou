@@ -12,6 +12,7 @@
  */
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/health_lib.php';
+require_once __DIR__ . '/data_quality.php';
 
 header('Content-Type: application/json; charset=utf-8');
 require_admin_or_api_key($_GET['api_key'] ?? '');
@@ -49,8 +50,10 @@ foreach ($rows as $rid => $r) {
         $unsettled[] = ['race_id' => $rid, 'venue' => $r['venue'], 'race_no' => $r['race_no']];
     }
 }
+// data_quality.php に欠損日('gap')として登録済みの日。予測・買い目が無いのは既知なので、
+// healthcheck.py は買い目なし・レース0件を警告・再実行の対象にしない(2026-11-30〜)
 $out = ['date' => $date, 'now' => $now, 'summary' => $summary, 'reason_labels' => HC_REASON_LABELS, 'checks' => $checks,
-        'unsettled_races' => $unsettled];
+        'unsettled_races' => $unsettled, 'known_gap' => data_quality_issue_on($date, ['gap']) !== null];
 if (($_GET['detail'] ?? '') === '1') {
     $late = [];
     foreach ($rows as $rid => $r) {

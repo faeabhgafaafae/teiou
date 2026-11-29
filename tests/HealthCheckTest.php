@@ -119,6 +119,53 @@ final class HealthCheckTest extends TestCase
         $this->assertStringContainsString('hc_list(', $this->src('admin.php'), '管理画面にヘルスチェックの警告');
     }
 
+    /** 2026-11-18〜 boatrace.jp の 403 で取得が止まり、成功表示のまま気づかなかった障害の再発防止(design_scrape_block_20261130.md) */
+    public function test_scrape_block_is_not_silent(): void
+    {
+        // 取得はブラウザ相当ヘッダの共通セッション。requests の既定ヘッダ(Accept: */* 等)は消す
+        $http = $this->src('boatrace_http.py');
+        $this->assertStringContainsString('s.headers.clear()', $http, 'requests の既定ヘッダを残すと bot 判定される');
+        $this->assertStringContainsString("'Accept-Language'", $http);
+        $this->assertStringContainsString('class BlockedError', $http);
+        foreach (['scrape_racelist.py', 'scrape_boatrace.py', 'download_results.py'] as $f) {
+            $s = $this->src($f);
+            $this->assertStringContainsString('from boatrace_http import', $s, "$f: 共通の取得処理を使う");
+            $this->assertStringNotContainsString('def make_session', $s, "$f: 独自セッション(既定ヘッダ)を作らない");
+        }
+        foreach (['backfill_beforeinfo.py', 'backfill_resume.py'] as $f) {
+            $s = $this->src($f);
+            $this->assertStringContainsString('BROWSER_HEADERS', $s, "$f: 共通ヘッダ");
+            $this->assertStringContainsString('.headers.clear()', $s, "$f: 既定ヘッダを消す");
+        }
+        $this->assertStringContainsString("index?hd={hd}", $this->src('scrape_racelist.py'), '過去日の開催場も取れる');
+
+        // 取込み0件・403 は失敗で終える
+        $this->assertStringContainsString("if send_ok == 0 and not args.allow_empty:", $this->src('scrape_racelist.py'));
+        $this->assertStringContainsString("if total_records == 0 and not args.allow_empty:", $this->src('download_results.py'));
+        $this->assertStringContainsString('status_code == 404', $this->src('download_results.py'), '404(未公開)だけをスキップ扱い');
+        $this->assertStringContainsString('if odds_ok == 0:', $this->src('scrape_odds_all.py'));
+        $this->assertStringContainsString('if n_all == 0:', $this->src('scrape_odds_all.py'), '当日のレースが DB に無いのは失敗');
+        foreach (['scrape_boatrace.py', 'scrape_live.py'] as $f) {
+            $this->assertStringContainsString('boatrace_http.blocked_total > 0', $this->src($f), "$f: 403 で1件も取れなければ失敗");
+        }
+
+        // ヘルスチェックの alert はジョブ失敗(GitHub の通知)にする。既知の欠損日は判定しない
+        $hc = $this->src('healthcheck.py');
+        $this->assertMatchesRegularExpression('/if ALERTS:.*?return 1/s', $hc);
+        $this->assertStringContainsString("st.get('known_gap')", $hc);
+        $this->assertStringContainsString('前日のレースが DB に0件', $hc);
+        $this->assertStringContainsString("'known_gap' => data_quality_issue_on(\$date, ['gap']) !== null", $this->src('health_check.php'));
+
+        // 過去日の欠け埋め(results_only)は予測・買い目を生成しない。ヘッダだけの CSV はコミットしない
+        $yml = $this->src('.github/workflows/boatrace.yml');
+        $this->assertSame(2, substr_count($yml, "if: github.event.inputs.job != 'results_only'"), '事前生成と v3w 補完の2ステップ');
+        $this->assertStringContainsString("github.event.inputs.job == 'results_only'", $yml);
+        $this->assertStringContainsString('[ "$(wc -l < "$f")" -le 1 ]', $yml);
+        $gen = strpos($yml, 'name: 競走成績取得');
+        $rl  = strpos($yml, 'name: 出走表の補完(results_only)');
+        $this->assertTrue($gen !== false && $rl !== false && $gen < $rl, '成績(確定済み)を入れてから出走表を入れる');
+    }
+
     public function test_roi_means_payout_over_cost(): void
     {
         foreach (['performance.php', 'strategy.php', 'my-picks.php', 'ai-predict.php'] as $f) {

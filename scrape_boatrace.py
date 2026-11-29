@@ -11,13 +11,13 @@
 
 import os
 import re
+import sys
 import time
 import argparse
 import requests
 from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+from boatrace_http import BROWSER_HEADERS, SESSION, BlockedError, fetch, make_session  # noqa: F401
 
 # ─── 設定 ──────────────────────────────────────────────
 API_URL   = os.environ.get('API_URL', 'https://2410049.moo.jp/import_beforeinfo.php')
@@ -34,9 +34,8 @@ VENUES = {
     '21': '芦屋', '22': '福岡', '23': '唐津', '24': '大村',
 }
 
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-}
+# boatrace.jp / mbrace.or.jp の取得は共通モジュール(ブラウザ相当のヘッダ。2026-11-18 の 403 障害対策)
+HEADERS = BROWSER_HEADERS
 
 WIND_DIR_MAP = {
     1: '北',    2: '北北東', 3: '北東',  4: '東北東',
@@ -46,29 +45,10 @@ WIND_DIR_MAP = {
 }
 
 
-def make_session():
-    session = requests.Session()
-    retry = Retry(
-        total=4,
-        backoff_factor=1,
-        status_forcelist=[429, 500, 502, 503, 504],
-        allowed_methods=["GET"],
-    )
-    adapter = HTTPAdapter(max_retries=retry)
-    session.mount("https://", adapter)
-    session.mount("http://", adapter)
-    return session
-
-SESSION = make_session()
-
-def fetch(url, *, timeout=30):
-    res = SESSION.get(url, headers=HEADERS, timeout=timeout)
-    res.raise_for_status()
-    return res
 
 
 def get_today_venues(hd: str) -> list:
-    url = f'{BASE_URL}/owpc/pc/race/index'
+    url = f'{BASE_URL}/owpc/pc/race/index?hd={hd}'
     res = fetch(url, timeout=30)
     soup = BeautifulSoup(res.text, 'html.parser')
     jcds = []
@@ -288,8 +268,11 @@ def main():
     parser.add_argument('--rno',  default=None, type=int)
     args = parser.parse_args()
 
+    import boatrace_http
+    boatrace_http.abort_after_blocks = 5   # 連続 403 なら打ち切って失敗にする
+
     JST = timezone(timedelta(hours=9))
-    hd = args.date or datetime.now(JST).strftime('%Y%m%d')
+    hd = (args.date or datetime.now(JST).strftime('%Y%m%d')).replace('-', '')
 
     if args.jcd:
         jcds = [args.jcd]
@@ -299,6 +282,7 @@ def main():
         print(f'  開催場: {[VENUES.get(j, j) for j in jcds]}')
         time.sleep(SLEEP_SEC)
 
+    sent = 0
     for jcd in jcds:
         venue_name = VENUES.get(jcd, jcd)
         rnos = [args.rno] if args.rno else range(1, 13)
@@ -313,10 +297,15 @@ def main():
                 continue
 
             print(f'{len(data["players"])}選手', end=' ', flush=True)
-            send_data(data)
+            if send_data(data):
+                sent += 1
             time.sleep(SLEEP_SEC)
 
-    print('\n完了!')
+    print(f'\n完了! 送信 {sent}件')
+    # 朝は直前情報が未公開(データなし)なのが正常なので0件では失敗にしない。403 で1件も取れていない場合は失敗
+    if boatrace_http.blocked_total > 0 and sent == 0:
+        print(f'[ERROR] boatrace.jp に {boatrace_http.blocked_total} 回拒否(403)され、1件も取得できませんでした')
+        sys.exit(1)
 
 
 if __name__ == '__main__':
