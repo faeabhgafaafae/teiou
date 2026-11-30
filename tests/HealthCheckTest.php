@@ -164,6 +164,7 @@ final class HealthCheckTest extends TestCase
         $gen = strpos($yml, 'name: 競走成績取得');
         $rl  = strpos($yml, 'name: 出走表の補完(results_only)');
         $this->assertTrue($gen !== false && $rl !== false && $gen < $rl, '成績(確定済み)を入れてから出走表を入れる');
+        $this->assertStringContainsString('races_with_entries', substr($yml, $rl, 1500), '出走表がある日は取り直さない(締切時刻の書き換え防止)');
     }
 
     public function test_roi_means_payout_over_cost(): void
