@@ -355,8 +355,16 @@ jobs:
         env:
           API_URL_RACELIST: ${{ secrets.API_URL_RACELIST }}
           API_KEY: ${{ secrets.API_KEY }}
+        # 出走表が既にある日は取り直さない。過去日の raceindex は中止場の時刻が中止後の表示に変わっており、
+        # 締切時刻を後から書き換えてしまうため(11-18 若松の全レース中止で判明。design_scrape_block_20261130.md)
         run: |
-          python scrape_racelist.py --date $TARGET
+          N=$(curl -s --max-time 60 "https://2410049.moo.jp/health_check.php?api_key=${API_KEY}&date=${TARGET}" \
+              | python -c 'import json,sys; print(json.load(sys.stdin)["summary"]["races_with_entries"])' || echo 0)
+          if [ "${N:-0}" -gt 0 ]; then
+            echo "出走表は取込み済み(${N}R)のため補完しません"
+          else
+            python scrape_racelist.py --date $TARGET
+          fi
 
       # [2026-08-27] v2(LR)本番昇格により api_v2_batch.php の呼び出しを廃止(2026-11-05 ファイルも削除)。
       # api_predict.php が直接 v2 モデルで predictions テーブルに書き込むため不要。
