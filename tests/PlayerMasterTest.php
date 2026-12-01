@@ -86,7 +86,10 @@ final class PlayerMasterTest extends TestCase
         $this->assertMatchesRegularExpression('/if args\.keep_schedule:.*?else:\s+print\(f\'  \[\{venue_name\}\] 締切時刻を取得中/s', $py);
         $yml = $this->src('.github/workflows/boatrace.yml');
         $this->assertStringContainsString('python scrape_racelist.py --date $TARGET --keep-schedule', $yml);
-        $this->assertStringContainsString('github.event.inputs.refetch_racelist }}" = "true"', $yml);
+        $this->assertStringContainsString('REFETCH: ${{ github.event.inputs.refetch_racelist }}', $yml, '入力は環境変数で渡す');
+        $this->assertStringContainsString('[ "$REFETCH" = "true" ]', $yml);
+        $this->assertStringContainsString('python scrape_racelist.py --date $TARGET --keep-schedule --races "$REFETCH"', $yml);
+        $this->assertStringContainsString("if not args.rno and only_races is None:", $py, 'レース指定時は開催グレードを送らない');
     }
 
     // ── 新人の予測 ─────────────────────────────────────

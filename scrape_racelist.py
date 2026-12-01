@@ -330,14 +330,25 @@ def main():
     parser.add_argument('--keep-schedule', action='store_true',
                         help='締切時刻を送らない(DB の締切時刻を変えない)。過去日の取り直し用。過去日の raceindex は'
                              '中止場などで当日と違う時刻を表示し、締切前に買い目を作ったかの判定が変わってしまうため')
+    parser.add_argument('--races', default=None,
+                        help='取り込むレースだけを「場コード:R番号」のカンマ区切りで指定(例 24:8,15:3)。過去日の取り直し用')
     parser.add_argument('--allow-empty', action='store_true',
                         help='開催場0・取込み0件でも成功で終える(既定は失敗)')
     args = parser.parse_args()
 
+    only_races = None   # 場コード => {R番号}
+    if args.races:
+        only_races = {}
+        for item in args.races.split(','):
+            j, r = item.strip().split(':')
+            only_races.setdefault(j.zfill(2), set()).add(int(r))
+
     JST = timezone(timedelta(hours=9))
     hd = (args.date or datetime.now(JST).strftime('%Y%m%d')).replace('-', '')
 
-    if args.jcd:
+    if only_races is not None:
+        jcds = sorted(only_races)
+    elif args.jcd:
         jcds = [args.jcd]
     else:
         print(f'[{hd}] 開催場を取得中...')
@@ -351,7 +362,7 @@ def main():
 
     for jcd in jcds:
         venue_name = VENUES.get(jcd, jcd)
-        rnos = [args.rno] if args.rno else range(1, 13)
+        rnos = sorted(only_races[jcd]) if only_races is not None else ([args.rno] if args.rno else range(1, 13))
 
         schedule_times = {}
         if args.keep_schedule:
@@ -398,7 +409,7 @@ def main():
     print(f'\n完了! 送信{send_attempted}件中、{send_ok}件成功')
 
     # 開催グレード・開催名(races の行ができた後に保存する)
-    if not args.rno:
+    if not args.rno and only_races is None:
         send_grades(hd)
 
     # DB送信が1件も成功していない場合、boatrace.jp側の取得自体は動いていても
