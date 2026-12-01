@@ -71,7 +71,7 @@ final class AdminOpsTest extends TestCase
 
     private function db(): PDO
     {
-        $pdo = new PDO('sqlite::memory:');
+        $pdo = new MysqlCompatPdo('sqlite::memory:');   // TIMESTAMP(date, time)(pre_deadline_sql)を SQLite に読み替える
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         foreach ([
             'CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT)',
@@ -135,12 +135,18 @@ final class AdminOpsTest extends TestCase
     public function test_strategy_results_by_model_ref_and_sum(): void
     {
         $pdo = $this->db();
-        $pdo->exec("INSERT INTO races VALUES (1, '2026-10-07'), (2, '2026-10-08')");
-        $pdo->exec("INSERT INTO strategies (id, race_id, strategy_type, model_ref) VALUES (1, 1, '一撃重視', 'v3w'), (2, 2, '一撃重視', 'v2'), (3, 2, '的中特化', 'v3w')");
+        $pdo->exec('ALTER TABLE races ADD COLUMN scheduled_time TEXT');
+        $pdo->exec('ALTER TABLE strategies ADD COLUMN created_at TEXT');
+        $pdo->exec("INSERT INTO races VALUES (1, '2026-10-07', '15:00'), (2, '2026-10-08', '15:00'), (3, '2026-10-08', '16:00')");
+        $pdo->exec("INSERT INTO strategies (id, race_id, strategy_type, model_ref, created_at) VALUES
+            (1, 1, '一撃重視', 'v3w', '2026-10-07 14:30:00'), (2, 2, '一撃重視', 'v2', '2026-10-08 14:30:00'),
+            (3, 2, '的中特化', 'v3w', '2026-10-08 15:00:00'),
+            (4, 3, '的中特化', 'v3w', '2026-10-08 20:00:00')");   // 締切後に作られた買い目は成績に入れない
         $pdo->exec("INSERT INTO strategy_results VALUES
             (1, 1, 1, 1, 600, 1800, 'v3w'),
             (2, 2, 2, 0, 600, 0,    'v2'),
-            (3, 3, 2, 1, 900, 450,  'v3w')");
+            (3, 3, 2, 1, 900, 450,  'v3w'),
+            (4, 4, 3, 1, 900, 9000, 'v3w')");
 
         $daily = ms_strategy_results($pdo, '2026-10-07', '2026-10-08');
         $this->assertSame(300.0, $daily['2026-10-07']['一撃重視']['v3w']['roi']);

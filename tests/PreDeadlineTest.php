@@ -1,0 +1,67 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../data_quality.php';
+
+/**
+ * 成績は締切前に作られた買い目だけを集計する(2026-12-01、design_scrape_block_20261130.md 6章)。
+ *  1. pre_deadline_sql: 作成時刻 <= 締切 の買い目だけ残す(締切ちょうどは含む。締切時刻不明は除く)
+ *  2. 公開ページ・管理画面の成績集計がすべてこの条件を使う(静的チェック)
+ */
+final class PreDeadlineTest extends TestCase
+{
+    private function src(string $f): string
+    {
+        return file_get_contents(__DIR__ . '/../' . $f);
+    }
+
+    public function test_pre_deadline_sql_keeps_only_strategies_created_before_deadline(): void
+    {
+        $pdo = new MysqlCompatPdo('sqlite::memory:');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, scheduled_time TEXT)');
+        $pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INTEGER, strategy_type TEXT, created_at TEXT)');
+        $pdo->exec('CREATE TABLE strategy_results (id INTEGER PRIMARY KEY, strategy_id INTEGER, race_id INTEGER,
+            is_hit INTEGER, payout INTEGER, cost INTEGER)');
+        $pdo->exec("INSERT INTO races VALUES (1, '2026-11-30', '10:30'), (2, '2026-11-30', '10:30'),
+            (3, '2026-11-30', NULL), (4, '2026-11-30', '20:45'), (5, '2026-12-01', '08:52')");
+        $pdo->exec("INSERT INTO strategies VALUES
+            (1, 1, '的中特化', '2026-11-30 10:05:00'),   -- 締切前
+            (2, 1, 'バランス', '2026-11-30 10:30:00'),   -- 締切ちょうど(含む)
+            (3, 2, '的中特化', '2026-11-30 10:30:01'),   -- 締切後
+            (4, 3, '的中特化', '2026-11-30 09:00:00'),   -- 締切時刻不明(除く)
+            (5, 4, '的中特化', '2026-11-30 20:00:00'),   -- 締切前(夜のレース)
+            (6, 5, '的中特化', '2026-11-30 21:30:00')"); // 前日の夜に作られた翌朝のレース(締切前)
+        foreach ([1, 2, 3, 4, 5, 6] as $id) {
+            $pdo->exec("INSERT INTO strategy_results VALUES ($id, $id, (SELECT race_id FROM strategies WHERE id = $id), 1, 1000, 600)");
+        }
+
+        $ids = $pdo->query('SELECT sr.strategy_id FROM strategy_results sr JOIN races r ON r.id = sr.race_id
+                            WHERE 1=1' . pre_deadline_sql('sr') . ' ORDER BY sr.strategy_id')->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame([1, 2, 5, 6], array_map('intval', $ids));
+
+        // 別名を変えても使える(strategy_results の別名だけに依存する)
+        $n = $pdo->query('SELECT COUNT(*) FROM strategy_results x WHERE 1=1' . pre_deadline_sql('x'))->fetchColumn();
+        $this->assertSame(4, (int)$n);
+    }
+
+    public function test_all_performance_aggregates_count_only_pre_deadline_strategies(): void
+    {
+        foreach (['get_performance_summary.php', 'get_performance_daily.php', 'get_performance_venue.php',
+                  'get_performance_races.php', 'get_dashboard_comparison.php', 'get_hits.php', 'about.php',
+                  'strategy_stats.php', 'admin.php', 'model_status_lib.php'] as $f) {
+            $this->assertStringContainsString("pre_deadline_sql('sr')", $this->src($f), "$f: 締切前に作られた買い目だけを集計");
+        }
+        $this->assertSame(2, substr_count($this->src('get_user_picks_strategy_compare.php'), "pre_deadline_sql('sr')"),
+                          '戦略側の成績と coverage の両方');
+        $this->assertStringContainsString("require_once __DIR__ . '/data_quality.php'", $this->src('model_status_lib.php'));
+        $this->assertStringContainsString('締切前に作られた買い目だけを集計しています', $this->src('performance.php'));
+        $this->assertStringNotContainsString('過去分は公開ページの成績から除外していません', $this->src('admin.php'));
+
+        // 影響調査(読み取り専用): 修正前(all)と修正後(pre_deadline)を同じ期間で出す
+        $audit = $this->src('audit_late_strategies.php');
+        $this->assertStringContainsString("require_admin_or_api_key(", $audit);
+        $this->assertStringContainsString("'pre_deadline' => \$perf(\$p, pre_deadline_sql('sr'))", $audit);
+        $this->assertDoesNotMatchRegularExpression('/\b(INSERT|UPDATE|DELETE)\b/', $audit, 'DB に書き込まない');
+    }
+}

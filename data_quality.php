@@ -83,6 +83,18 @@ function public_exclusion_sql(string $col = 'r.date'): string {
     return $sql;
 }
 
+/**
+ * 成績の集計を「締切前に作られた買い目」だけにする条件(2026-12-01〜、design_scrape_block_20261130.md 6章)。
+ * 買い目の作成時刻(strategies.created_at。upsert では変わらない)がレースの締切(races.date + scheduled_time、JST)
+ * 以前のものだけを数える。締切後に作られた買い目(夜バッチの補完・閲覧時の生成)と、締切時刻が不明なレースは
+ * 成績に入れない(データは消さない)。$sr は strategy_results の別名。公開ページ・管理画面の成績集計で使う。
+ * TIMESTAMP(date, 'HH:MM') は MySQL の関数(テストでは MysqlCompatPdo が SQLite の datetime() に読み替える)。
+ */
+function pre_deadline_sql(string $sr = 'sr'): string {
+    return " AND EXISTS (SELECT 1 FROM strategies s_pd JOIN races r_pd ON r_pd.id = s_pd.race_id"
+         . " WHERE s_pd.id = {$sr}.strategy_id AND s_pd.created_at <= TIMESTAMP(r_pd.date, r_pd.scheduled_time))";
+}
+
 /** 指定日が問題の期間に含まれるか(日別表の行に印を付ける用途) */
 function data_quality_issue_on(string $date, array $types = []): ?array {
     $hits = data_quality_issues($date, $date, $types);

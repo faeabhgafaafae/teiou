@@ -17,6 +17,14 @@ final class MysqlCompatPdo extends PDO
     }
 
     #[\ReturnTypeWillChange]
+    public function query($query, $fetchMode = null, ...$fetchModeArgs)
+    {
+        return $fetchMode === null
+            ? parent::query($this->translate($query))
+            : parent::query($this->translate($query), $fetchMode, ...$fetchModeArgs);
+    }
+
+    #[\ReturnTypeWillChange]
     public function exec($statement)
     {
         try {
@@ -39,6 +47,8 @@ final class MysqlCompatPdo extends PDO
                 'ON CONFLICT(' . self::CONFLICT_KEYS[$m[1]] . ') DO UPDATE SET', $sql);
             $sql = preg_replace('/VALUES\((\w+)\)/i', 'excluded.$1', $sql);
         }
+        // MySQL の TIMESTAMP(date, 'HH:MM') → SQLite の datetime(date || ' ' || 'HH:MM')(締切時刻。data_quality.php)
+        $sql = preg_replace('/\bTIMESTAMP\(\s*([\w.]+)\s*,\s*([\w.]+)\s*\)/i', "datetime($1 || ' ' || $2)", $sql);
         return str_ireplace('NOW()', 'CURRENT_TIMESTAMP', $sql);
     }
 }

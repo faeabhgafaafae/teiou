@@ -23,7 +23,7 @@ try {
 }
 
 // リーク込み期間(data_quality.php)は公開の集計から除外する
-$where  = public_exclusion_sql('r.date');
+$where  = public_exclusion_sql('r.date') . pre_deadline_sql('sr');   // 締切前に作られた買い目だけ
 $params = [];
 if ($start_date) { $where .= ' AND r.date >= ?'; $params[] = $start_date; }
 if ($end_date)   { $where .= ' AND r.date <= ?'; $params[] = $end_date;   }

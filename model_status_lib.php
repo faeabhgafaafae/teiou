@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/data_quality.php';   // pre_deadline_sql(成績は締切前に作られた買い目のみ)
 /**
  * モデル運用状況の集計(読み取り専用)。model_switch_status.php(JSON API)と admin.php(管理画面)で共用する。
  * いずれも日付 => 集計値 の配列を返す。SQL は MySQL / SQLite 共通の構文のみ(PHPUnit で SQLite を使うため)。
@@ -115,7 +116,7 @@ function ms_db_clock(PDO $pdo): array {
     return ['db_now' => $r['now'], 'db_time_zone' => $r['tz'], 'php_now' => date('Y-m-d H:i:s'), 'php_tz' => date_default_timezone_get()];
 }
 
-/** 日別 × 戦略 × model_ref: strategy_results の件数・的中・投資額・払戻額・的中率・回収率 */
+/** 日別 × 戦略 × model_ref: strategy_results の件数・的中・投資額・払戻額・的中率・回収率(締切前に作られた買い目のみ) */
 function ms_strategy_results(PDO $pdo, string $from, string $to): array {
     $stmt = $pdo->prepare("
         SELECT r.date, s.strategy_type, COALESCE(sr.model_ref, 'NULL') AS model_ref,
@@ -123,7 +124,7 @@ function ms_strategy_results(PDO $pdo, string $from, string $to): array {
         FROM strategy_results sr
         JOIN strategies s ON s.id = sr.strategy_id
         JOIN races r ON r.id = sr.race_id
-        WHERE r.date BETWEEN ? AND ?
+        WHERE r.date BETWEEN ? AND ?" . pre_deadline_sql('sr') . "
         GROUP BY r.date, s.strategy_type, sr.model_ref
     ");
     $stmt->execute([$from, $to]);

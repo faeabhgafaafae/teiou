@@ -57,7 +57,8 @@ foreach ($stmt->fetchAll() as $r) {
     $a_payout += (int)$r['payout'];
 }
 
-// 2) 同じレース群を4戦略の推奨買い目(strategy_results)で購入した場合を集計
+// 2) 同じレース群を4戦略の推奨買い目(strategy_results)で購入した場合を集計。
+//    戦略側は締切前に作られた買い目だけ(data_quality.php の pre_deadline_sql。coverage も同じ条件)
 $strategies = [];
 $coverage = 0;
 if ($a_races > 0) {
@@ -70,7 +71,7 @@ if ($a_races > 0) {
             COALESCE(SUM(sr.payout), 0) AS total_payout
         FROM strategy_results sr
         JOIN strategies s ON s.id = sr.strategy_id
-        WHERE sr.race_id IN (' . $settledRaceSubquery . ')
+        WHERE sr.race_id IN (' . $settledRaceSubquery . ')' . pre_deadline_sql('sr') . '
         GROUP BY s.strategy_type
     ');
     $stmt2->execute([$uid]);
@@ -78,7 +79,7 @@ if ($a_races > 0) {
 
     $covStmt = $pdo->prepare(
         'SELECT COUNT(DISTINCT sr.race_id) FROM strategy_results sr
-         WHERE sr.race_id IN (' . $settledRaceSubquery . ')'
+         WHERE sr.race_id IN (' . $settledRaceSubquery . ')' . pre_deadline_sql('sr')
     );
     $covStmt->execute([$uid]);
     $coverage = (int)$covStmt->fetchColumn();
