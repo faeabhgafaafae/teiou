@@ -58,6 +58,21 @@ final class PlayerMasterTest extends TestCase
         $this->assertStringContainsString('5493(松尾　青波 B2 長崎)', pm_registered_text($reg));
     }
 
+    public function test_fills_grade_and_branch_only_for_auto_registered_players(): void
+    {
+        // 成績ファイル(級別・支部なし)→ 出走表 の順に入った新人
+        ensure_players($this->pdo, [['player_id' => 5493, 'name' => '松尾　青波']], 'results', '2026-11-25');
+        $this->assertSame([], ensure_players($this->pdo, [
+            ['player_id' => 5493, 'name' => '松尾　青波', 'grade' => 'B2', 'branch' => '長崎'],
+            ['player_id' => 4111, 'name' => '奥田　誠', 'grade' => 'B1', 'branch' => '東京'],   // 期別成績の選手は変えない
+        ], 'racelist', '2026-11-25'));
+        $rows = $this->pdo->query('SELECT id, grade, branch FROM players ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertEquals([
+            ['id' => 4111, 'grade' => 'A2', 'branch' => '広島'],
+            ['id' => 5493, 'grade' => 'B2', 'branch' => '長崎'],
+        ], $rows);
+    }
+
     public function test_normalize_name(): void
     {
         $this->assertSame('奥田　誠', pm_normalize_name("\u{3000}奥田\u{3000}\u{3000}\u{3000}誠 "));
