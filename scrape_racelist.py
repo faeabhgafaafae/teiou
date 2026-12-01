@@ -180,6 +180,9 @@ def scrape_racelist(jcd: str, rno: int, hd: str) -> dict | None:
             # rowspan=4セルの並び順: [0]=枠色 [1]=写真 [2]=名前 [3]=F/L/平均ST [4]=全国成績 [5]=当地成績 [6]=モーター [7]=ボート
             rowspan4_tds = [td for td in tbody.find_all('td') if td.get('rowspan') == '4']
 
+            # 氏名・級別・支部 (rowspan=4の3番目)。選手マスタに無い新人の自動登録に使う(import_racelist.php)
+            name, grade, branch = parse_player_profile(rowspan4_tds[2]) if len(rowspan4_tds) >= 3 else (None, None, None)
+
             # F数・L数・平均ST (rowspan=4の4番目)
             f_count = l_count = avg_st = None
             if len(rowspan4_tds) >= 4:
@@ -250,6 +253,9 @@ def scrape_racelist(jcd: str, rno: int, hd: str) -> dict | None:
             result['players'].append({
                 'waku':        waku,
                 'player_id':   player_id,
+                'name':        name,
+                'grade':       grade,
+                'branch':      branch,
                 'f_count':     f_count,
                 'l_count':     l_count,
                 'avg_st':      avg_st,
@@ -268,6 +274,24 @@ def scrape_racelist(jcd: str, rno: int, hd: str) -> dict | None:
     return result if result['players'] else None
 
 
+def parse_player_profile(td):
+    """出走表の選手セル → (氏名, 級別, 支部)。取れないものは None。
+    セルの中身は「4111 / A2」「奥田　　　誠」「広島/広島」(支部/出身地)「46歳/54.6kg」の順"""
+    divs = td.find_all('div', recursive=False) or [td]
+    name = grade = branch = None
+    a = td.select_one('a[href*="toban="]')
+    if a:
+        name = re.sub(r'[\s　]+', '　', a.get_text().strip(' \t\r\n　')) or None
+    m = re.search(r'\b(A1|A2|B1|B2)\b', divs[0].get_text())
+    if m:
+        grade = m.group(1)
+    if len(divs) >= 3:
+        first = divs[2].get_text('\n', strip=True).split('\n')[0]
+        b = first.split('/')[0].strip()
+        branch = b or None
+    return name, grade, branch
+
+
 SEND_RETRY_WAITS = [3, 10]   # 送信失敗時の再試行の待ち秒数(計3回送信)
 
 
@@ -284,7 +308,10 @@ def send_data(data: dict) -> bool:
             if result.get('error'):
                 print(f'    [API ERROR] {result["error"]}')
                 return False
-            print(f'    → {result.get("ok", 0)}件登録')
+            n_err = len(result.get('errors') or [])
+            print(f'    → {result.get("ok", 0)}件登録' + (f' / {n_err}件失敗' if n_err else ''))
+            for p in result.get('auto_registered') or []:
+                print(f'    [選手マスタに自動登録] {p.get("player_id")} {p.get("name")} {p.get("grade") or ""} {p.get("branch") or ""}')
             return True
         except Exception as e:
             if attempt < len(SEND_RETRY_WAITS):
@@ -300,14 +327,28 @@ def main():
     parser.add_argument('--date', default=None)
     parser.add_argument('--jcd',  default=None)
     parser.add_argument('--rno',  default=None, type=int)
+    parser.add_argument('--keep-schedule', action='store_true',
+                        help='締切時刻を送らない(DB の締切時刻を変えない)。過去日の取り直し用。過去日の raceindex は'
+                             '中止場などで当日と違う時刻を表示し、締切前に買い目を作ったかの判定が変わってしまうため')
+    parser.add_argument('--races', default=None,
+                        help='取り込むレースだけを「場コード:R番号」のカンマ区切りで指定(例 24:8,15:3)。過去日の取り直し用')
     parser.add_argument('--allow-empty', action='store_true',
                         help='開催場0・取込み0件でも成功で終える(既定は失敗)')
     args = parser.parse_args()
 
+    only_races = None   # 場コード => {R番号}
+    if args.races:
+        only_races = {}
+        for item in args.races.split(','):
+            j, r = item.strip().split(':')
+            only_races.setdefault(j.zfill(2), set()).add(int(r))
+
     JST = timezone(timedelta(hours=9))
     hd = (args.date or datetime.now(JST).strftime('%Y%m%d')).replace('-', '')
 
-    if args.jcd:
+    if only_races is not None:
+        jcds = sorted(only_races)
+    elif args.jcd:
         jcds = [args.jcd]
     else:
         print(f'[{hd}] 開催場を取得中...')
@@ -321,15 +362,19 @@ def main():
 
     for jcd in jcds:
         venue_name = VENUES.get(jcd, jcd)
-        rnos = [args.rno] if args.rno else range(1, 13)
+        rnos = sorted(only_races[jcd]) if only_races is not None else ([args.rno] if args.rno else range(1, 13))
 
-        print(f'  [{venue_name}] 締切時刻を取得中...')
-        schedule_times = scrape_schedule_times(jcd, hd)
-        if schedule_times:
-            print(f'    → {len(schedule_times)}レース分の時刻を取得')
+        schedule_times = {}
+        if args.keep_schedule:
+            print(f'  [{venue_name}] 締切時刻は送りません(--keep-schedule)')
         else:
-            print(f'    → 時刻データなし')
-        time.sleep(SLEEP_SEC)
+            print(f'  [{venue_name}] 締切時刻を取得中...')
+            schedule_times = scrape_schedule_times(jcd, hd)
+            if schedule_times:
+                print(f'    → {len(schedule_times)}レース分の時刻を取得')
+            else:
+                print(f'    → 時刻データなし')
+            time.sleep(SLEEP_SEC)
 
         for rno in rnos:
             print(f'  [{venue_name}] {rno}R 取得中...', end=' ')
@@ -364,7 +409,7 @@ def main():
     print(f'\n完了! 送信{send_attempted}件中、{send_ok}件成功')
 
     # 開催グレード・開催名(races の行ができた後に保存する)
-    if not args.rno:
+    if not args.rno and only_races is None:
         send_grades(hd)
 
     # DB送信が1件も成功していない場合、boatrace.jp側の取得自体は動いていても

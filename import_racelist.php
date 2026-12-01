@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/player_master_lib.php';
 
 /**
  * 艇王 - 出走表インポートAPI
@@ -63,6 +64,18 @@ if (!$race_id) {
     exit;
 }
 
+// 選手マスタに無い登録番号(新人)は出走表の氏名・級別・支部で登録してから取り込む
+// (entries の外部キーで行が捨てられ、5艇のレースになっていた。player_master_lib.php)
+$auto_registered = [];
+try {
+    $auto_registered = ensure_players($pdo, array_map(fn($p) => [
+        'player_id' => $p['player_id'] ?? null, 'name' => $p['name'] ?? null,
+        'grade' => $p['grade'] ?? null, 'branch' => $p['branch'] ?? null,
+    ], $players), 'racelist', $date);
+} catch (PDOException $e) {
+    // 自動登録に失敗しても、既存選手の行は取り込む
+}
+
 // entries テーブルにupsert
 $stmt_entry = $pdo->prepare("
     INSERT INTO entries
@@ -98,5 +111,7 @@ echo json_encode([
     'ok'             => $ok,
     'errors'         => $errors,
     'scheduled_time' => $scheduled_time,
-    'message'        => "{$ok}件登録完了" . (count($errors) > 0 ? "、" . count($errors) . "件失敗" : ""),
-]);
+    'auto_registered' => $auto_registered,
+    'message'        => "{$ok}件登録完了" . (count($errors) > 0 ? "、" . count($errors) . "件失敗" : "")
+                        . ($auto_registered ? "、選手マスタに自動登録: " . pm_registered_text($auto_registered) : ""),
+], JSON_UNESCAPED_UNICODE);
