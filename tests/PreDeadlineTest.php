@@ -45,6 +45,59 @@ final class PreDeadlineTest extends TestCase
         $this->assertSame(4, (int)$n);
     }
 
+    public function test_strategy_counted_matches_pre_deadline_sql(): void
+    {
+        $this->assertTrue(strategy_counted('2026-11-30 10:05:00', '2026-11-30', '10:30'));
+        $this->assertTrue(strategy_counted('2026-11-30 10:30:00', '2026-11-30', '10:30'), '締切ちょうどは対象');
+        $this->assertFalse(strategy_counted('2026-11-30 10:30:01', '2026-11-30', '10:30'));
+        $this->assertTrue(strategy_counted('2026-11-30 07:00:00', '2026-11-30', '8:52'), '1桁の時');
+        $this->assertTrue(strategy_counted('2026-11-29 21:30:00', '2026-11-30', '08:52'), '前日に作られた翌朝のレース');
+        $this->assertFalse(strategy_counted('2026-11-30 07:00:00', '2026-11-30', null), '締切時刻不明は対象外');
+        $this->assertFalse(strategy_counted(null, '2026-11-30', '10:30'));
+    }
+
+    public function test_uncounted_strategy_is_not_marked_as_hit(): void
+    {
+        $s = ['strategy_type' => '的中特化', 'is_hit' => true, 'hit_payout' => 3400, 'counted' => true, 'uncounted' => false,
+              'combinations' => [['combo' => '1-2-3', 'is_hit' => false], ['combo' => '1-3-2', 'is_hit' => true]]];
+        $u = mark_uncounted_strategy($s);
+        $this->assertFalse($u['is_hit'], '通常の「的中」にしない');
+        $this->assertNull($u['hit_payout']);
+        $this->assertTrue($u['uncounted']);
+        $this->assertFalse($u['counted']);
+        $this->assertSame('締切後に作成（成績対象外）', $u['uncounted_label']);
+        $this->assertTrue($u['matched_result'], '結果と一致したことは別の項目で返す');
+        $this->assertSame([false, false], array_column($u['combinations'], 'is_hit'));
+        $this->assertSame([false, true], array_column($u['combinations'], 'matched'));
+
+        $miss = mark_uncounted_strategy(['is_hit' => false, 'hit_payout' => null,
+                                         'combinations' => [['combo' => '1-2-3', 'is_hit' => false]]]);
+        $this->assertFalse($miss['matched_result']);
+    }
+
+    public function test_race_page_shows_uncounted_label_instead_of_hit(): void
+    {
+        $api = $this->src('strategy_detail.php');
+        $this->assertStringContainsString("require_once __DIR__ . '/data_quality.php'", $api);
+        $this->assertStringContainsString("strategy_counted(\$s['created_at'] ?? null, \$date, \$race['scheduled_time'] ?? null)", $api);
+        $this->assertStringContainsString("\$s['counted'] ? \$row : mark_uncounted_strategy(\$row)", $api);
+        $this->assertStringContainsString('SELECT id, scheduled_time FROM races', $api);
+        $this->assertSame(2, substr_count($api, 'stake_scheme, created_at'), 'stakes 列の有無どちらでも作成時刻を取る');
+
+        foreach (['strategy.php', 'ai-predict.php'] as $f) {
+            $s = $this->src($f);
+            $this->assertStringContainsString('function makeUncountedBanner(strat, isFinished, hitCombo)', $s, $f);
+            $this->assertMatchesRegularExpression('/if \(strat\.uncounted\) \{.*?makeUncountedBanner\(.*?\} else if \(isFinished\) \{\s*body\.appendChild\(makeBanner\(/s', $s,
+                "$f: 成績対象外の買い目には的中バナーを出さない");
+            $this->assertStringContainsString("'結果と一致（成績対象外）'", $s, $f);
+            $this->assertStringContainsString("var isMatched = isFinished && item.matched;", $s, $f);
+            $this->assertStringContainsString("mmark.textContent = '結果と一致'", $s, "$f: 一致した買い目は ⭐ ではなく「結果と一致」");
+            $this->assertStringContainsString('.ct-row.ct-matched', $s, $f);
+            $this->assertStringNotContainsString('`', $s, "$f: WAF 対策でテンプレートリテラルを使わない");
+        }
+        $this->assertStringContainsString("colUnc.textContent = strat.uncounted_label", $this->src('ai-predict.php'), '共通推奨買い目の表にも表示');
+    }
+
     public function test_all_performance_aggregates_count_only_pre_deadline_strategies(): void
     {
         foreach (['get_performance_summary.php', 'get_performance_daily.php', 'get_performance_venue.php',
@@ -63,5 +116,6 @@ final class PreDeadlineTest extends TestCase
         $this->assertStringContainsString("require_admin_or_api_key(", $audit);
         $this->assertStringContainsString("'pre_deadline' => \$perf(\$p, pre_deadline_sql('sr'))", $audit);
         $this->assertDoesNotMatchRegularExpression('/\b(INSERT|UPDATE|DELETE)\b/', $audit, 'DB に書き込まない');
+        $this->assertStringContainsString('$reason = hc_late_reason($h);', $audit, '外れた理由はヘルスチェックと同じ判定');
     }
 }
