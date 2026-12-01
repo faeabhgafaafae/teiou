@@ -29,7 +29,7 @@ if ($limit < 1 || $limit > 500) $limit = 20;
 if ($offset < 0) $offset = 0;
 
 // リーク込み期間(data_quality.php、PUBLIC_EXCLUDE_LEAK_PERIODS)の的中は公開しない
-$where  = 'sr.is_hit = 1 AND sr.payout > 0' . public_exclusion_sql('r.date');
+$where  = 'sr.is_hit = 1 AND sr.payout > 0' . public_exclusion_sql('r.date') . pre_deadline_sql('sr');   // 締切後の買い目の的中は載せない
 $params = [];
 
 if ($date !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {

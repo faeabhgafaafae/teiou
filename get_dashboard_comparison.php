@@ -28,7 +28,7 @@ $stmt = $pdo->query('
     FROM strategy_results sr
     JOIN strategies s ON s.id = sr.strategy_id
     JOIN races r       ON r.id = sr.race_id
-    WHERE 1=1' . public_exclusion_sql('r.date') . '   -- リーク込み期間は除外(data_quality.php)
+    WHERE 1=1' . public_exclusion_sql('r.date') . pre_deadline_sql('sr') . '   -- リーク込み期間・締切後の買い目は除外(data_quality.php)
     GROUP BY r.venue, s.strategy_type
     ORDER BY r.venue
 ');

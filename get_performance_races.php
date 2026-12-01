@@ -38,7 +38,7 @@ $stmt = $pdo->query('
     FROM strategy_results sr
     JOIN strategies s ON s.id = sr.strategy_id
     JOIN races r      ON r.id = sr.race_id
-    WHERE 1=1' . public_exclusion_sql('r.date') . '
+    WHERE 1=1' . public_exclusion_sql('r.date') . pre_deadline_sql('sr') . '
     ORDER BY r.date DESC, r.race_no DESC, sr.id DESC
     LIMIT 30
 ');

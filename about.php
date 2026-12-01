@@ -16,7 +16,7 @@ $range = null;
 $top1  = null;
 try {
     $pdo = get_db();
-    $where = ' WHERE r.date >= ?' . public_exclusion_sql('r.date');
+    $where = ' WHERE r.date >= ?' . public_exclusion_sql('r.date') . pre_deadline_sql('sr');
     $st = $pdo->prepare("
         SELECT s.strategy_type, COUNT(sr.id) AS races, COALESCE(SUM(sr.is_hit), 0) AS hits,
                COALESCE(SUM(sr.cost), 0) AS cost, COALESCE(SUM(sr.payout), 0) AS payout

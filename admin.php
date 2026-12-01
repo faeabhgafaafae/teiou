@@ -92,6 +92,7 @@ try {
                COALESCE(SUM(sr.cost),0) AS cost, COALESCE(SUM(sr.payout),0) AS payout
         FROM strategy_results sr
         JOIN strategies s ON s.id = sr.strategy_id
+        WHERE 1=1" . pre_deadline_sql('sr') . "
         GROUP BY s.strategy_type");
     foreach ($stmt->fetchAll() as $row) {
         $data['strat_all'][$row['strategy_type']] = $row;
@@ -598,7 +599,8 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   <p class="note">※ 買い目(strategies)の初回生成時刻と締切時刻(races.scheduled_time)の比較。レース単位(4戦略のうち最も早い生成時刻)。
     2026-11-04 までは、閲覧されたレース以外は結果取込み前の夜バッチ(締切後)で初めて買い目が作られていました。
     2026-11-05 から live.yml の各実行(約15分ごと)で締切35分前以内のレースを締切前に生成し、締切後は保存済みの予想・買い目を上書きしません(夜バッチは補完のみ)。
-    過去分は公開ページの成績から除外していません。<br>
+    2026-12-01 から、公開ページ・管理画面の成績(的中率・回収率・的中一覧)は<b>締切前に作られた買い目だけ</b>を集計しています
+    (締切後に作られた買い目・締切時刻が不明なレースは成績に含めません。データは残しています。data_quality.php の pre_deadline_sql)。<br>
     ※ <b>締切後に生成された買い目のバランス・一撃重視は、オッズ条件(バランス <?= (int)BALANCE_MAX_ODDS ?>倍超を除外・一撃重視 <?= (int)ICHIGEKI_MIN_ODDS ?>倍未満を除外)の判定に確定オッズを使っています</b>
     (締切前に生成された分は生成時点のオッズ)。的中特化・絞り込みはオッズを使わないため影響しません。</p>
 

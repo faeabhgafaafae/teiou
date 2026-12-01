@@ -19,7 +19,8 @@ $pdo = get_db();
 // 期間フィルタ: ?from=YYYY-MM-DD (未指定/不正時は全期間)
 $from = $_GET['from'] ?? null;
 // リーク込み期間(data_quality.php)は公開ページの集計から除外する
-$dateWhere = ' WHERE 1=1' . public_exclusion_sql('r.date');
+// 締切前に作られた買い目だけを数える(締切後の補完分・締切不明は除く。data_quality.php)
+$dateWhere = ' WHERE 1=1' . public_exclusion_sql('r.date') . pre_deadline_sql('sr');
 $params = [];
 if ($from !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
     $dateWhere .= ' AND r.date >= ?';
