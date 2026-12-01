@@ -7,6 +7,7 @@
  *   races       : 日別の「締切後に作られた買い目があるレース」数
  *   performance : periods の各開始日〜to の4戦略の成績。all = 締切後の買い目も含めた従来の集計、
  *                 pre_deadline = 締切前に作られた買い目だけ(2026-12-01〜の公開・管理画面の集計)
+ *   late_races  : list_from〜to の、締切後に作られて清算された買い目があるレース(日付・会場・R・理由)
  *   gap_settled : data_quality.php の欠損期間(type=gap)に清算された買い目の数(0 であること)
  *
  * 判定は strategies.created_at(初回作成時刻。upsert では変わらない)と締切(races.date + scheduled_time、JST)。
@@ -15,6 +16,7 @@
 
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/data_quality.php';
+require_once __DIR__ . '/health_lib.php';   // hc_late_reason(締切後になった理由)
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -107,6 +109,41 @@ foreach ($periods as $p) {
     $performance[$p] = ['all' => $perf($p, ''), 'pre_deadline' => $perf($p, pre_deadline_sql('sr'))];
 }
 
+// レース一覧: list_from〜to で、締切後に作られて清算された買い目があるレース(日付・会場・R・理由)。
+// 理由はヘルスチェックと同じ判定(health_lib.php の hc_late_reason。出走表の初回取込み時刻と締切の比較)
+$list_from = $_GET['list_from'] ?? '2026-11-05';
+$late_races = [];
+if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $list_from)) {
+    $st = $pdo->prepare("
+        SELECT r.id, r.date, r.venue, r.race_no, r.scheduled_time,
+               MIN(s.created_at) AS first_strategy,
+               (SELECT COUNT(*) FROM entries e WHERE e.race_id = r.id) AS n_entries,
+               (SELECT MIN(e.created_at) FROM entries e WHERE e.race_id = r.id) AS first_entry
+        FROM strategies s
+        JOIN races r ON r.id = s.race_id
+        JOIN strategy_results sr ON sr.strategy_id = s.id
+        WHERE r.date BETWEEN ? AND ?
+        GROUP BY r.id, r.date, r.venue, r.race_no, r.scheduled_time
+        HAVING MIN(s.created_at) > $deadline OR $deadline IS NULL
+        ORDER BY r.date, r.venue, r.race_no
+    ");
+    $st->execute([$list_from, $to]);
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $h = [
+            'deadline'       => hc_deadline($row['date'], $row['scheduled_time']),
+            'first_strategy' => $row['first_strategy'],
+            'n_entries'      => (int)$row['n_entries'],
+            'first_entry'    => $row['first_entry'],
+        ];
+        $reason = hc_late_reason($h);
+        $late_races[] = [
+            'date' => $row['date'], 'venue' => $row['venue'], 'race_no' => (int)$row['race_no'],
+            'deadline' => $h['deadline'], 'first_entry' => $row['first_entry'], 'first_strategy' => $row['first_strategy'],
+            'reason' => $reason, 'reason_label' => HC_REASON_LABELS[$reason] ?? $reason,
+        ];
+    }
+}
+
 // 欠損期間(gap)に清算された買い目
 $gap = [];
 foreach (DATA_QUALITY_ISSUES as $i) {
@@ -120,5 +157,6 @@ echo json_encode([
     'from' => $from, 'to' => $to,
     'daily' => $daily, 'races' => $races,
     'performance' => $performance,
+    'late_races' => $late_races,
     'gap_settled' => $gap,
 ], JSON_UNESCAPED_UNICODE);

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/data_quality.php';   // 締切後に作られた買い目の判定(成績対象外)
 
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
@@ -34,7 +35,7 @@ try {
 }
 
 // race_id を取得
-$stmt = $pdo->prepare('SELECT id FROM races WHERE date = ? AND venue = ? AND race_no = ? LIMIT 1');
+$stmt = $pdo->prepare('SELECT id, scheduled_time FROM races WHERE date = ? AND venue = ? AND race_no = ? LIMIT 1');
 $stmt->execute([$date, $venue, $race_no]);
 $race = $stmt->fetch();
 if (!$race) {
@@ -80,14 +81,14 @@ try {
 // このレースの戦略を取得
 if ($has_stakes) {
     $stmt = $pdo->prepare("
-        SELECT strategy_type, combinations, stakes, stake_scheme
+        SELECT strategy_type, combinations, stakes, stake_scheme, created_at
         FROM strategies
         WHERE race_id = ?
         ORDER BY FIELD(strategy_type, '的中特化', 'バランス', '一撃重視', '絞り込み')
     ");
 } else {
     $stmt = $pdo->prepare("
-        SELECT strategy_type, combinations, NULL AS stakes, NULL AS stake_scheme
+        SELECT strategy_type, combinations, NULL AS stakes, NULL AS stake_scheme, created_at
         FROM strategies
         WHERE race_id = ?
         ORDER BY FIELD(strategy_type, '的中特化', 'バランス', '一撃重視', '絞り込み')
@@ -119,6 +120,8 @@ foreach ($strats as $s) {
         'combos'       => $combos,
         'stakes'       => $stakes,
         'stake_scheme' => $s['stake_scheme'] ?? null,
+        // 締切前に作られた買い目だけが成績の対象(data_quality.php。公開の成績集計と同じ判定)
+        'counted'      => strategy_counted($s['created_at'] ?? null, $date, $race['scheduled_time'] ?? null),
     ];
     foreach ($combos as $c) { $all_combos[$c] = null; } // キーによる重複排除(in_arrayより高速)
 }
@@ -158,7 +161,7 @@ foreach ($strats_data as $s) {
         ];
     }
     $total_cost = array_sum(array_column($items, 'stake'));
-    $result[] = [
+    $row = [
         'strategy_type' => $s['type'],
         'combinations'  => $items,
         'combo_count'   => count($s['combos']),
@@ -166,7 +169,11 @@ foreach ($strats_data as $s) {
         'stake_scheme'  => $s['stake_scheme'],
         'is_hit'        => $strat_hit,
         'hit_payout'    => $strat_hit_payout,
+        'counted'       => true,
+        'uncounted'     => false,
     ];
+    // 締切後に作られた買い目は、結果と一致しても「的中」にしない(成績対象外として返す)
+    $result[] = $s['counted'] ? $row : mark_uncounted_strategy($row);
 }
 
 echo json_encode([

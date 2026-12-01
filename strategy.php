@@ -100,6 +100,13 @@ footer { text-align: center; padding: 28px 16px; color: #bbb; font-size: 11px; }
 .ct-payout-val { font-size: 12px; font-weight: 600; color: #333; font-variant-numeric: tabular-nums; }
 .ct-rate-val { font-size: 12px; color: #6b7280; font-variant-numeric: tabular-nums; }
 .ct-hit-mark { font-size: 13px; margin-right: 2px; }
+/* 締切後に作られた買い目(成績対象外)。結果と一致しても「的中」の色・印にしない */
+.banner-uncounted { background: #f3f4f6; border: 1px dashed #9ca3af; }
+.banner-uncounted .banner-label { color: #4b5563; font-weight: 700; }
+.banner-uncounted .banner-title { color: #6b7280; font-size: 14px; }
+.banner-uncounted .banner-note { font-size: 11px; color: #6b7280; margin-top: 4px; }
+.ct-row.ct-matched { background: #f3f4f6; border-left: 3px dashed #9ca3af; padding-left: 13px; }
+.ct-matched-mark { font-size: 10px; color: #4b5563; border: 1px solid #9ca3af; border-radius: 3px; padding: 0 3px; margin-right: 4px; }
 
 /* ─── 全件表示ボタン ───────────────────────────────── */
 .show-all-btn { display: block; width: 100%; padding: 11px 16px; border: none; border-top: 1px solid #ebebeb; background: #fafbfc; font-size: 13px; font-weight: 600; color: #0055a4; cursor: pointer; text-align: center; }
@@ -293,14 +300,49 @@ function makeBanner(stratIsHit, hitCombo, hitOdds, hitPayout) {
   return banner;
 }
 
+// ─── 締切後に作られた買い目(成績対象外)のバナー ───────────────
+// 結果と一致しても通常の「的中」表示にしない(strategy_detail.php が is_hit を立てず matched_result で返す)
+function makeUncountedBanner(strat, isFinished, hitCombo) {
+  var banner = document.createElement('div');
+  banner.className = 'result-banner banner-uncounted';
+  var lbl = document.createElement('div'); lbl.className = 'banner-label';
+  lbl.textContent = strat.uncounted_label || '締切後に作成（成績対象外）';
+  banner.appendChild(lbl);
+  if (isFinished) {
+    var row = document.createElement('div'); row.className = 'banner-row';
+    var title = document.createElement('div'); title.className = 'banner-title';
+    title.textContent = strat.matched_result ? '結果と一致（成績対象外）' : '結果と不一致（成績対象外）';
+    row.appendChild(title);
+    if (hitCombo) {
+      var comboRow = document.createElement('div'); comboRow.className = 'banner-combo-row';
+      var parts = hitCombo.split('-');
+      for (var j = 0; j < parts.length; j++) {
+        comboRow.appendChild(makeWakuBadge(Number(parts[j])));
+        if (j < parts.length - 1) {
+          var sep = document.createElement('span'); sep.className = 'ct-sep'; sep.textContent = '-';
+          comboRow.appendChild(sep);
+        }
+      }
+      row.appendChild(comboRow);
+    }
+    banner.appendChild(row);
+  }
+  var note = document.createElement('div'); note.className = 'banner-note';
+  note.textContent = '締切前に買い目がなく、締切後に作成したため、的中率・回収率などの成績には含めていません。';
+  banner.appendChild(note);
+  return banner;
+}
+
 // ─── 買い目行 ──────────────────────────────────────────
 function makeComboRow(item, maxOdds, isFinished) {
   var isMax = maxOdds !== null && item.odds !== null && item.odds === maxOdds;
   var isHit = isFinished && item.is_hit;
+  var isMatched = isFinished && item.matched;   // 成績対象外の買い目で結果と一致(的中扱いにしない)
 
   var rowClass = 'ct-row';
-  if (isHit)      { rowClass += ' ct-hit'; }
-  else if (isMax) { rowClass += ' ct-hl'; }
+  if (isHit)          { rowClass += ' ct-hit'; }
+  else if (isMatched) { rowClass += ' ct-matched'; }
+  else if (isMax)     { rowClass += ' ct-hl'; }
 
   var row = document.createElement('div'); row.className = rowClass;
 
@@ -308,6 +350,10 @@ function makeComboRow(item, maxOdds, isFinished) {
   if (isHit) {
     var mark = document.createElement('span'); mark.className = 'ct-hit-mark'; mark.textContent = '⭐';
     comboCell.appendChild(mark);
+  }
+  if (isMatched) {
+    var mmark = document.createElement('span'); mmark.className = 'ct-matched-mark'; mmark.textContent = '結果と一致';
+    comboCell.appendChild(mmark);
   }
   var parts = item.combo.split('-');
   for (var j = 0; j < parts.length; j++) {
@@ -440,7 +486,10 @@ function renderStrategySection(strat, def, statRow, ctx) {
   }
 
   // 的中バナー
-  if (isFinished) {
+  if (strat.uncounted) {
+    // 締切後に作られた買い目: 結果の前後にかかわらず「成績対象外」と表示し、的中バナーは出さない
+    body.appendChild(makeUncountedBanner(strat, isFinished, hitCombination));
+  } else if (isFinished) {
     body.appendChild(makeBanner(strat.is_hit, hitCombination, hitOdds, hitPayout));
   }
 
