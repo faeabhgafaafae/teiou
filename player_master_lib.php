@@ -65,6 +65,24 @@ function ensure_players(PDO $pdo, array $players, string $source, ?string $race_
     $st->execute($ids);
     $exists = array_flip(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)));
 
+    // 自動登録済みの選手は、空いている級別・支部を埋める(成績ファイル → 出走表の順に入った場合、
+    // 成績ファイルには級別・支部が無いため)。期別成績(import_fan.php)で登録された選手は変えない
+    $fill = array_filter(array_intersect_key($cand, $exists), fn($p) => $p['grade'] !== null || $p['branch'] !== null);
+    if ($fill) {
+        try {
+            $fids = array_keys($fill);
+            $st = $pdo->prepare('SELECT player_id FROM player_auto_registrations WHERE player_id IN ('
+                                . implode(',', array_fill(0, count($fids), '?')) . ')');
+            $st->execute($fids);
+            $up = $pdo->prepare('UPDATE players SET grade = COALESCE(grade, ?), branch = COALESCE(branch, ?) WHERE id = ?');
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                $up->execute([$fill[(int)$id]['grade'], $fill[(int)$id]['branch'], (int)$id]);
+            }
+        } catch (PDOException $e) {
+            // 記録テーブルがまだ無い(自動登録が一度も無い)など
+        }
+    }
+
     $missing = array_diff_key($cand, $exists);
     if (!$missing) return [];
 
