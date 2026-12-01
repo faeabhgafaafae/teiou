@@ -304,10 +304,21 @@ jobs:
             TARGET=$(TZ=Asia/Tokyo date -d 'yesterday' +%Y-%m-%d)
             echo "[前日分(cron-job.org 20:00)] $TARGET"
           elif [ "${{ github.event.schedule }}" = "30 12 * * *" ]; then
-            TARGET=$(date +%Y-%m-%d)
+            # schedule は数時間〜十数時間遅れることがある(2026-12-01 に 14時間遅れて UTC の日付をまたぎ、
+            # 成績未公開の当日を取りに行って0件で失敗した)。予定時刻(UTC 12:30)より前なら前日に起動予定だった分
+            if [ "$(date -u +%H)" -lt 12 ]; then
+              TARGET=$(date -u -d 'yesterday' +%Y-%m-%d)
+            else
+              TARGET=$(date -u +%Y-%m-%d)
+            fi
             echo "[21:30速報バッチ(schedule)] 当日分: $TARGET"
           else
-            TARGET=$(date -d 'yesterday' +%Y-%m-%d)
+            # 予定時刻(UTC 11:00)より前なら、前日に起動予定だった分(=2日前)
+            if [ "$(date -u +%H)" -lt 11 ]; then
+              TARGET=$(date -u -d '2 days ago' +%Y-%m-%d)
+            else
+              TARGET=$(date -u -d 'yesterday' +%Y-%m-%d)
+            fi
             echo "[20:00前日バッチ(schedule)] 前日分: $TARGET"
           fi
           echo "TARGET=$TARGET" >> $GITHUB_ENV

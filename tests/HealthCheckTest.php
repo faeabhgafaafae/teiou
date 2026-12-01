@@ -161,6 +161,10 @@ final class HealthCheckTest extends TestCase
         $this->assertSame(2, substr_count($yml, "if: github.event.inputs.job != 'results_only'"), '事前生成と v3w 補完の2ステップ');
         $this->assertStringContainsString("github.event.inputs.job == 'results_only'", $yml);
         $this->assertStringContainsString('[ "$(wc -l < "$f")" -le 1 ]', $yml);
+        // schedule が遅れて UTC の日付をまたいでも、予定時刻の日付を基準に対象日を決める(当日の未公開成績を取りに行かない)
+        $this->assertStringContainsString('if [ "$(date -u +%H)" -lt 12 ]; then', $yml);
+        $this->assertStringContainsString('if [ "$(date -u +%H)" -lt 11 ]; then', $yml);
+        $this->assertStringNotContainsString("TARGET=\$(date +%Y-%m-%d)\n", $yml, 'schedule で実行時点の日付を使わない');
         $gen = strpos($yml, 'name: 競走成績取得');
         $rl  = strpos($yml, 'name: 出走表の補完(results_only)');
         $this->assertTrue($gen !== false && $rl !== false && $gen < $rl, '成績(確定済み)を入れてから出走表を入れる');
