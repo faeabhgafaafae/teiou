@@ -25,6 +25,12 @@ on:
         description: '対象日 (YYYY-MM-DD)。job=results(または job 空)で指定すると、その日の fetch_results のみ実行'
         required: false
         default: ''
+      refetch_racelist:
+        description: >-
+          job=results_only で出走表が既にある日も出走表を取り直す場合は true(締切時刻は変えない。
+          選手マスタ未登録で入らなかった出走表の行の補完用)
+        required: false
+        default: 'false'
       test_evening_odds:
         description: '夕方オッズ取得ジョブを手動テスト実行する場合はtrue(job=odds_evening と同じ)'
         required: false
@@ -371,7 +377,11 @@ jobs:
         run: |
           N=$(curl -s --max-time 60 "https://2410049.moo.jp/health_check.php?api_key=${API_KEY}&date=${TARGET}" \
               | python -c 'import json,sys; print(json.load(sys.stdin)["summary"]["races_with_entries"])' || echo 0)
-          if [ "${N:-0}" -gt 0 ]; then
+          if [ "${N:-0}" -gt 0 ] && [ "${{ github.event.inputs.refetch_racelist }}" = "true" ]; then
+            # 取込み済みの行は上書き、欠けた行(新人選手の行など)は追加。締切時刻は送らない
+            echo "出走表を取り直します(取込み済み ${N}R、締切時刻は変更しない)"
+            python scrape_racelist.py --date $TARGET --keep-schedule
+          elif [ "${N:-0}" -gt 0 ]; then
             echo "出走表は取込み済み(${N}R)のため補完しません"
           else
             python scrape_racelist.py --date $TARGET

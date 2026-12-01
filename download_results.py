@@ -106,6 +106,16 @@ def normalize_venue(raw):
     return VENUE_MAP.get(s, s)
 
 
+def normalize_k_name(raw):
+    """成績ファイルの氏名欄(1文字ずつ全角空白区切り、姓と名の間は2つ以上。例「松　尾　　青　波」)
+    → 「松尾　青波」。選手マスタに無い新人の自動登録に使う(import_results.php)。空なら None"""
+    s = raw.strip(' \t　')
+    if not s:
+        return None
+    parts = [re.sub(r'[ 　]+', '', p) for p in re.split(r'[ 　]{2,}', s)]
+    return '　'.join(p for p in parts if p) or None
+
+
 def parse_result_line(line):
     if len(line) < 58:
         return None
@@ -142,6 +152,7 @@ def parse_result_line(line):
             'actual_rank':  int(rank_s),
             'lane':         int(lane_s),
             'player_id':    int(pid_s),
+            'player_name':  normalize_k_name(line[13:21]),
             'exhibit_time': exhibit,
             'course':       course,
             'start_timing': st,
@@ -336,6 +347,8 @@ def send_records(records, target_date):
         print(f'  → {data.get("ok", 0)}件登録 / {data.get("skip", 0)}件スキップ')
         if data.get('first_error'):
             print(f'  [FIRST ERROR] {data["first_error"]}')
+        for p in data.get('auto_registered') or []:
+            print(f'  [選手マスタに自動登録] {p.get("player_id")} {p.get("name")}')
         return True
     except Exception as e:
         print(f'  [SEND ERROR] {e}')

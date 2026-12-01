@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/settlement_lib.php';
+require_once __DIR__ . '/player_master_lib.php';
 
 /**
  * 艇王 - 競走成績インポートAPI
@@ -35,6 +36,17 @@ try {
     http_response_code(500);
     echo json_encode(['error' => 'DB接続失敗: ' . $e->getMessage()]);
     exit;
+}
+
+// 選手マスタに無い登録番号(新人)は成績ファイルの氏名で登録してから取り込む
+// (results の外部キーで行が捨てられ、1着が新人のレースが確定にならなかった。player_master_lib.php)
+$auto_registered = [];
+try {
+    $auto_registered = ensure_players($pdo, array_map(fn($r) => [
+        'player_id' => $r['player_id'] ?? null, 'name' => $r['player_name'] ?? null,
+    ], $records), 'results', $records[0]['date'] ?? null);
+} catch (PDOException $e) {
+    // 自動登録に失敗しても、既存選手の行は取り込む
 }
 
 // レースごとにグループ化
@@ -184,4 +196,5 @@ foreach ($race_groups as $race_records) {
     }
 }
 
-echo json_encode(['ok' => $ok, 'skip' => $skip, 'first_error' => $first_err], JSON_UNESCAPED_UNICODE);
+echo json_encode(['ok' => $ok, 'skip' => $skip, 'first_error' => $first_err,
+                  'auto_registered' => $auto_registered], JSON_UNESCAPED_UNICODE);
