@@ -17,6 +17,14 @@ final class MysqlCompatPdo extends PDO
     }
 
     #[\ReturnTypeWillChange]
+    public function query($query, $fetchMode = null, ...$fetchModeArgs)
+    {
+        return $fetchMode === null
+            ? parent::query($this->translate($query))
+            : parent::query($this->translate($query), $fetchMode, ...$fetchModeArgs);
+    }
+
+    #[\ReturnTypeWillChange]
     public function exec($statement)
     {
         try {
