@@ -21,15 +21,12 @@
   --navy-weak: color-mix(in srgb, var(--navy) 9%, var(--surface));
   --gold-weak: color-mix(in srgb, var(--gold) 12%, var(--surface));
   --minus-weak: color-mix(in srgb, var(--minus) 9%, var(--surface));
-  /* 4戦略の色(strategy-colors.js)。区別が要るので枠番色とロゴの金を借りる */
-  --st-tokka: var(--lane4);
-  --st-balance: var(--lane6);
-  --st-ichigeki: var(--lane3);
-  --st-shibori: var(--gold);
-  --st-tokka-weak: color-mix(in srgb, var(--st-tokka) 12%, var(--surface));
-  --st-balance-weak: color-mix(in srgb, var(--st-balance) 12%, var(--surface));
-  --st-ichigeki-weak: color-mix(in srgb, var(--st-ichigeki) 12%, var(--surface));
-  --st-shibori-weak: color-mix(in srgb, var(--st-shibori) 12%, var(--surface));
+  /* グラフの線・凡例など、4戦略の色分けがどうしても要る所だけの色(strategy-colors.js の strategyChartColor)。
+     枠番の6色と見分けがつくよう、彩度を落とした4色。戦略の見出し帯・左の線などは色分けせず --navy の1色 */
+  --chart-1: #5a6f8c;
+  --chart-2: #7d8a5c;
+  --chart-3: #9a6b5b;
+  --chart-4: #7a6a96;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }

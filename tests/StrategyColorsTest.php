@@ -3,7 +3,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * 戦略の表示色をサイト全体で1か所(strategy-colors.js)にまとめていることの静的チェック。
- *  - 正の色: 的中特化=青 / バランス=緑 / 一撃重視=赤 / 絞り込み=金(実体は style.css の --st-*。枠番色とロゴの金を借りる)
+ *  - [2026-12-05] 戦略を枠番の赤・緑・青・金で塗り分けない。見出し帯・線は4戦略とも --navy、
+ *    グラフの線・凡例だけ strategyChartColor()(style.css の --chart-1〜4。枠番色と似ない落ち着いた4色)
  *  - 戦略色を使うページは strategy-colors.js を読み込み、独自の色定義を持たない
  *  - WAF 制約: テンプレートリテラル不可
  */
@@ -19,15 +20,25 @@ final class StrategyColorsTest extends TestCase
     public function test_palette_defines_the_four_strategy_colors(): void
     {
         $js = $this->src('strategy-colors.js');
-        $expect = ['的中特化' => 'tokka', 'バランス' => 'balance', '一撃重視' => 'ichigeki', '絞り込み' => 'shibori'];
-        foreach ($expect as $type => $key) {
-            $this->assertMatchesRegularExpression("/'" . $type . "':\s*\{\s*main:\s*'var\(--st-" . $key . "\)'/u", $js, $type);
+        $types = ['的中特化' => 1, 'バランス' => 2, '一撃重視' => 3, '絞り込み' => 4];
+        foreach ($types as $type => $n) {
+            $this->assertMatchesRegularExpression("/'" . $type . "':\s*\{\s*main:\s*'var\(--navy\)',\s*bg:\s*'var\(--navy-weak\)',\s*chart:\s*'var\(--chart-$n\)'/u", $js, $type);
         }
-        // 色の実体は style.css の :root(枠番の青・緑・赤とロゴの金)
+        $this->assertStringNotContainsString('--lane', $js, '戦略に枠番の色を使わない');
+        $this->assertStringContainsString('function strategyChartColor(', $js);
+        // グラフ用の4色は枠番の6色・金と別の色
         $css = $this->src('style.css');
-        foreach (['tokka' => 'var(--lane4)', 'balance' => 'var(--lane6)', 'ichigeki' => 'var(--lane3)', 'shibori' => 'var(--gold)'] as $key => $v) {
-            $this->assertStringContainsString("--st-$key: $v;", $css, $key);
+        preg_match_all('/--(lane[1-6]|gold): (#[0-9a-f]{6});/', $css, $lane);
+        for ($n = 1; $n <= 4; $n++) {
+            $this->assertMatchesRegularExpression("/--chart-$n: #[0-9a-f]{6};/", $css);
+            preg_match("/--chart-$n: (#[0-9a-f]{6});/", $css, $c);
+            $this->assertNotContains($c[1], $lane[2], "--chart-$n が枠番色と同じ");
         }
+        $this->assertDoesNotMatchRegularExpression('/--st-(tokka|balance|ichigeki|shibori):/', $css, '戦略を枠番色で塗る旧定義は撤去');
+        // グラフ・凡例だけが色分けを使う
+        $perf = $this->src('performance.php');
+        $this->assertStringContainsString('var color = strategyChartColor(type);', $perf);
+        $this->assertStringContainsString('dot.style.background = strategyChartColor(t);', $perf);
         $this->assertStringContainsString('function strategyColor(', $js);
         $this->assertStringContainsString('function strategyBgColor(', $js);
         $this->assertStringNotContainsString('`', $js, 'WAF: テンプレートリテラル不可');
@@ -51,7 +62,8 @@ final class StrategyColorsTest extends TestCase
     {
         foreach (['ai-predict.php', 'strategy.php', 'performance.php'] as $f) {
             $s = $this->src($f);
-            $use = strpos($s, 'strategyDefs(') !== false ? strpos($s, 'strategyDefs(') : strpos($s, 'strategyColor(');
+            preg_match('/strategy(?:Defs|Color|ChartColor)\(/', $s, $m, PREG_OFFSET_CAPTURE);
+            $use = $m[0][1];
             $this->assertLessThan($use, strpos($s, 'src="strategy-colors.js'), "$f: 定義の読み込みが使用より前");
         }
         $idx = $this->src('index.php');

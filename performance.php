@@ -267,7 +267,7 @@ svg.trend-chart { width: 100%; height: auto; }
 
 var IS_STANDARD_PLUS = <?php echo $isStandardPlus ? 'true' : 'false'; ?>;
 var IS_PREMIUM       = <?php echo $isPremium      ? 'true' : 'false'; ?>;
-// 戦略の色は strategy-colors.js の strategyColor()(サイト共通の定義)を使う
+// 戦略の色は strategy-colors.js(サイト共通の定義)。グラフ・凡例は strategyChartColor()
 var ALL_VENUES = [
   '桐生','戸田','江戸川','平和島','多摩川','浜名湖',
   '蒲郡','常滑','津','三国','琵琶湖','住之江',
@@ -452,7 +452,7 @@ function buildTrendChart(daily, metricKey, metricSuffix) {
   svgParts.push('<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="var(--line)" stroke-width="1" />');
 
   Object.keys(strategies).forEach(function(type) {
-    var color = strategyColor(type);
+    var color = strategyChartColor(type);   // グラフは落ち着いた4色(枠番色とは別)
     var points = [];
     dates.forEach(function(date, i) {
       var row = strategies[type].filter(function(d) { return d.date === date; })[0];
@@ -484,7 +484,7 @@ function buildLegend(types) {
     item.className = 'chart-legend-item';
     var dot = document.createElement('span');
     dot.className = 'chart-legend-dot';
-    dot.style.background = strategyColor(t);
+    dot.style.background = strategyChartColor(t);
     var label = document.createElement('span');
     label.textContent = t;
     item.appendChild(dot); item.appendChild(label);

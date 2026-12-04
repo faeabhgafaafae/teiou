@@ -1,20 +1,26 @@
 /**
  * 4戦略の表示色と説明(サイト全体で共通。色・説明を変えるときはここだけを直す)
- *   main: 文字・線・グラフの色 / bg: バッジやアイコンの背景色(main の淡色)
- *   的中特化=青 / バランス=緑 / 一撃重視=赤 / 絞り込み=金(色の実体は style.css の --st-*)
+ * [2026-12-05] 戦略を枠番と同じ赤・緑・青・金で塗り分けるのをやめた(枠番の6色は艇番の表示だけに使う)。
+ *   - 見出し帯・左の線・名前・アイコンなど: 4戦略とも --navy の1色(見分けは戦略名で行う)
+ *   - グラフの線・凡例: strategyChartColor() の落ち着いた4色(style.css の --chart-1〜4)
  * 参照: ai-predict.php・strategy.php(戦略カード)、performance.php(グラフ・凡例)、
  *       home-races.js(今日の的中のアイコン)
  * WAF 制約によりテンプレートリテラルは使わない。
  */
 var STRATEGY_PALETTE = {
-  '的中特化': { main: 'var(--st-tokka)',    bg: 'var(--st-tokka-weak)' },
-  'バランス':  { main: 'var(--st-balance)',  bg: 'var(--st-balance-weak)' },
-  '一撃重視': { main: 'var(--st-ichigeki)', bg: 'var(--st-ichigeki-weak)' },
-  '絞り込み': { main: 'var(--st-shibori)',  bg: 'var(--st-shibori-weak)' }
+  '的中特化': { main: 'var(--navy)', bg: 'var(--navy-weak)', chart: 'var(--chart-1)' },
+  'バランス':  { main: 'var(--navy)', bg: 'var(--navy-weak)', chart: 'var(--chart-2)' },
+  '一撃重視': { main: 'var(--navy)', bg: 'var(--navy-weak)', chart: 'var(--chart-3)' },
+  '絞り込み': { main: 'var(--navy)', bg: 'var(--navy-weak)', chart: 'var(--chart-4)' }
 };
-var STRATEGY_PALETTE_DEFAULT = { main: 'var(--sub)', bg: 'var(--line)' };
+var STRATEGY_PALETTE_DEFAULT = { main: 'var(--sub)', bg: 'var(--line)', chart: 'var(--sub)' };
 
-/** 戦略の主色(未知の戦略は灰色) */
+/** グラフの線・凡例の色(4戦略を色で見分ける必要がある所だけ) */
+function strategyChartColor(type) {
+  return (STRATEGY_PALETTE[type] || STRATEGY_PALETTE_DEFAULT).chart;
+}
+
+/** 戦略の見出し・線の色(4戦略とも --navy。未知の戦略は灰色) */
 function strategyColor(type) {
   return (STRATEGY_PALETTE[type] || STRATEGY_PALETTE_DEFAULT).main;
 }
