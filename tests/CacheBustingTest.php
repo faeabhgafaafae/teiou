@@ -43,6 +43,15 @@ final class CacheBustingTest extends TestCase
         }
     }
 
+    /** マイページのパスワード変更欄に、ブラウザが保存済みパスワードを自動入力しない */
+    public function test_password_change_fields_are_new_password(): void
+    {
+        $s = file_get_contents($this->root() . '/mypage.php');
+        foreach (['newPasswordInput', 'confirmPasswordInput'] as $id) {
+            $this->assertMatchesRegularExpression('/<input type="password" id="' . $id . '"[^>]*autocomplete="new-password"/', $s, $id);
+        }
+    }
+
     public function test_static_html_style_version_matches_style_css(): void
     {
         $css = str_replace("\r\n", "\n", file_get_contents($this->root() . '/style.css'));

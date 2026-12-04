@@ -96,11 +96,11 @@ if (!current_user()) {
         <div class="alert-msg" id="passwordMessage"></div>
         <div class="form-group">
           <label for="newPasswordInput">新しいパスワード (8文字以上)</label>
-          <input type="password" id="newPasswordInput" placeholder="••••••••">
+          <input type="password" id="newPasswordInput" autocomplete="new-password" placeholder="••••••••">
         </div>
         <div class="form-group">
           <label for="confirmPasswordInput">新しいパスワード (確認用)</label>
-          <input type="password" id="confirmPasswordInput" placeholder="••••••••">
+          <input type="password" id="confirmPasswordInput" autocomplete="new-password" placeholder="••••••••">
         </div>
         <button class="btn-primary" id="btnUpdatePassword" style="max-width: 200px; margin-top: 8px; padding: 10px;">パスワードを更新</button>
       </div>
