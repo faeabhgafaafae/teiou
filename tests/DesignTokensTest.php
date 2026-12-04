@@ -111,12 +111,30 @@ final class DesignTokensTest extends TestCase
         $this->assertStringContainsString("echo \$pageDate === \$today ? '開催中のレース場' : htmlspecialchars(date('n/j', strtotime(\$pageDate))", $idx,
             '表示日が今日でない時は見出しを日付にする');
         $this->assertStringContainsString("'場 開催 / 該当'", $this->src('app.js'));
+        $this->assertStringContainsString('var PAGE_IS_TODAY = ', $idx, '開催中かどうかは見出しと同じくサーバーの日付で決める');
         foreach (['login.html', 'register.html'] as $f) {
             $s = $this->src($f);
             $this->assertStringContainsString('<link rel="stylesheet" href="style.css">', $s, "$f: 共通のヘッダー・背景");
             $this->assertStringContainsString('<img src="艇王.jpg"', $s, "$f: ロゴ入りヘッダー");
             $this->assertDoesNotMatchRegularExpression('/^header \{/m', $s, "$f: 独自のヘッダー装飾を持たない");
         }
+    }
+
+    /** スマホ(幅375px)の予想ページ・トップ */
+    public function test_mobile_prediction_and_top(): void
+    {
+        $s = $this->src('ai-predict.php');
+        $this->assertStringContainsString("var rateLabels = ['3連対率', '1着率', '2着率', '3着率'];", $s, '各艇の数字にスマホでも見出し');
+        $mq = substr($s, strpos($s, '@media (max-width: 600px) {'), 1500);   // 見出し行を隠すスマホ幅で、数字ごとの見出しを出す
+        $this->assertStringContainsString('.pred-table-header { display: none; }', $mq);
+        $this->assertStringContainsString('.pred-rate-label { display: block; }', $mq);
+        $this->assertStringContainsString('1着確率と予想の根拠はStandard以上で見られます', $s, '鍵の案内は一覧の上に1回だけ');
+        $this->assertMatchesRegularExpression('/if \(!locked\) \{\s*row\.appendChild\(scoreEl\);\s*row\.appendChild\(stackWrap\);/', $s, '未ログイン・無料は各艇の鍵と空のバーを出さない');
+
+        $app = $this->src('app.js');
+        $this->assertStringContainsString("var inactive = filteredVenues.filter(function(name) { return !venueMap[name]; });", $app, '非開催の場は後ろにまとめる');
+        $this->assertStringContainsString("'非開催の場も表示(' + inactive.length + '場)'", $app);
+        $this->assertStringContainsString('var showInactiveVenues = false;', $app, '初期表示では隠す');
     }
 
     public function test_lane_colors_follow_the_official_six(): void

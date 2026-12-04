@@ -133,6 +133,16 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .pred-rate-pct { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.2; }
 .pred-rate-box.top3 .pred-rate-pct { color: var(--navy); }
 .pred-rate-count { font-size: 9px; color: var(--sub); margin-top: 1px; }
+/* 各数字の見出し。PC は表の見出し行があるので出さず、スマホ(見出し行を隠す幅)だけ出す */
+.pred-rate-label { display: none; font-size: 12px; color: var(--sub); line-height: 1.2; margin-bottom: 2px; }
+/* 未ログイン・無料会員: 1着確率とバーの列を出さない(鍵は一覧の上に1回だけ) */
+.pred-table-header.locked .th-score, .pred-table-header.locked .th-breakdown { display: none; }
+.pred-table-header.locked .th-rates, .pred-row.locked .pred-rates { margin-left: auto; }
+.pred-row.locked { cursor: default; }
+.pred-lock-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; margin: 8px 0; }
+.pred-lock-note i { color: var(--sub); }
+.pred-lock-note span { flex: 1; min-width: 12em; }
+.pred-lock-note a { color: var(--navy); font-weight: 700; }
 
 .pred-detail { padding: 0 16px 14px 16px; background: var(--bg); border-top: 1px dashed var(--line); }
 .score-detail-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
@@ -262,6 +272,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   .pred-rates { width: 100%; order: 11; }
   .pred-rate-box { flex: 1; width: auto; }
   .pred-rate-pct { font-size: 13px; }
+  .pred-rate-label { display: block; }
   .waku { width: 24px; height: 24px; font-size: 12px; }
   .pred-detail { padding: 0 10px 10px 10px; }
   .score-detail-label { width: 60px; font-size: 11px; }
@@ -555,6 +566,10 @@ function renderPredCard(r, rank) {
   nameArea.appendChild(nm);
   nameArea.appendChild(sub);
 
+  // 未ログイン・無料会員は1着確率が null。鍵・空のバー・開閉は出さない(一覧の上に1回だけ案内する)
+  var locked = (r.score == null);
+  if (locked) row.className += ' locked';
+
   var scoreEl = document.createElement('div');
   scoreEl.className = 'pred-score-total';
   // 1着確率(%)。Free・未ログインは鍵(予測順位はカードの並びで公開)
@@ -580,10 +595,15 @@ function renderPredCard(r, rank) {
   var rates = document.createElement('div');
   rates.className = 'pred-rates';
   var rateKeys = ['top3', 'r1', 'r2', 'r3'];
+  var rateLabels = ['3連対率', '1着率', '2着率', '3着率'];
   var refs = {};
   for (var b = 0; b < rateKeys.length; b++) {
     var box = document.createElement('div');
     box.className = 'pred-rate-box' + (b === 0 ? ' top3' : '');
+    var lbl = document.createElement('div');
+    lbl.className = 'pred-rate-label';
+    lbl.textContent = rateLabels[b];
+    box.appendChild(lbl);
     var pctEl = document.createElement('div');
     pctEl.className = 'pred-rate-pct';
     pctEl.textContent = '-';
@@ -600,9 +620,15 @@ function renderPredCard(r, rank) {
 
   row.appendChild(waku);
   row.appendChild(nameArea);
-  row.appendChild(scoreEl);
-  row.appendChild(stackWrap);
+  if (!locked) {
+    row.appendChild(scoreEl);
+    row.appendChild(stackWrap);
+  }
   row.appendChild(rates);
+  if (locked) {
+    card.appendChild(row);
+    return card;
+  }
 
   var detail = document.createElement('div');
   detail.className = 'pred-detail';
@@ -741,6 +767,17 @@ async function loadData() {
       ? '予測順位の順に表示。1着確率は統計モデル(ロジスティック回帰)の計算値で、バーはレース内で最も高い艇を基準にした長さです。各艇をタップすると予想の根拠を表示します。'
       : '予測順位の順に表示しています。1着確率と予想の根拠は Standard / Premium 会員が見られます。';
     list.appendChild(legend);
+    var thead = document.querySelector('.pred-table-header');
+    if (thead) thead.classList.toggle('locked', !canViewDetails);
+    if (!canViewDetails) {
+      // 各艇に鍵を並べず、一覧の上に1回だけ案内する
+      legend.textContent = '予測順位の順に表示しています。';
+      var note = document.createElement('div');
+      note.className = 'pred-lock-note';
+      note.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i><span>1着確率と予想の根拠はStandard以上で見られます</span>' +
+        '<a href="mypage.php#planCardStandard">プランを見る</a>';
+      list.appendChild(note);
+    }
 
     renderedPlayers = [];
     rateRefs = {};

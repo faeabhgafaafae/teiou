@@ -298,7 +298,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
   </div>
 
   <!-- PHP でサーバー側に確定させた日付を JS に渡す。JS で date を再計算すると timezone ずれが生じるため -->
-  <script>var PAGE_DATE = '<?php echo htmlspecialchars($pageDate, ENT_QUOTES, 'UTF-8'); ?>';</script>
+  <script>var PAGE_DATE = '<?php echo htmlspecialchars($pageDate, ENT_QUOTES, 'UTF-8'); ?>'; var PAGE_IS_TODAY = <?php echo $pageDate === $today ? 'true' : 'false'; ?>;</script>
   <!-- 表示日の開催グレード(races.grade。app.js の会場カード・注目のレースで使う) -->
   <script>var VENUE_GRADES_FOR_DATE = <?php require_once __DIR__ . '/venue_grades_lib.php'; echo venue_grades_json($pageDate); ?>;</script>
   <script src="venue-display.js"></script>

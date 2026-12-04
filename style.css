@@ -138,6 +138,9 @@ header { background: var(--surface); border-bottom: 3px solid var(--navy); paddi
 .venue-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 24px; }
 .venue-card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; transition: border-color 0.15s; }
 .venue-card:hover { border-color: var(--navy); }
+/* トップ: 非開催の場を開閉するボタン(グリッドの1行を使う) */
+.inactive-toggle { grid-column: 1 / -1; justify-self: start; background: var(--surface); color: var(--navy); border: 1px solid var(--line); border-radius: 4px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.inactive-toggle:hover { border-color: var(--navy); }
 
 .card-main-info { display: flex; justify-content: space-between; margin-top: 8px; margin-bottom: 4px; gap: 8px; border-bottom: none; }
 .card-text-side { flex: 1; }

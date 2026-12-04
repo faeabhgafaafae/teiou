@@ -174,17 +174,34 @@ function renderVenueGrid() {
   }).length;
 
   // 今日以外の日は「開催中」ではなく「開催」(見出しも日付になる。index.php)
-  var _jstToday = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-  var _countLabel = (!window.PAGE_DATE || window.PAGE_DATE === _jstToday) ? '場 開催中 / 該当' : '場 開催 / 該当';
+  var _countLabel = (window.PAGE_IS_TODAY === false) ? '場 開催 / 該当' : '場 開催中 / 該当';
   document.getElementById('venueCount').textContent = activeCount + _countLabel + filteredVenues.length + '場';
 
   if (filteredVenues.length === 0) {
     grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; color:var(--sub); padding:40px;">該当するレース場が見つかりません。</div>';
   } else {
-    grid.innerHTML = filteredVenues.map(function(name) { 
-      return createVenueCard(name, venueMap[name]); 
-    }).join('');
+    // 開催中の場を先に並べ、非開催の場は後ろにまとめる。非開催は初期表示では隠し「非開催の場も表示」で開く
+    // (検索中・開催0場の日は全場を出す)
+    var active = filteredVenues.filter(function(name) { return !!venueMap[name]; });
+    var inactive = filteredVenues.filter(function(name) { return !venueMap[name]; });
+    var showAll = showInactiveVenues || currentSearch !== '' || active.length === 0;
+    var html = active.map(function(name) { return createVenueCard(name, venueMap[name]); }).join('');
+    if (inactive.length > 0) {
+      if (active.length > 0 && currentSearch === '') {
+        html += '<button type="button" class="inactive-toggle" onclick="toggleInactiveVenues()" aria-expanded="' + (showAll ? 'true' : 'false') + '">' +
+          (showAll ? '非開催の場を隠す' : '非開催の場も表示(' + inactive.length + '場)') +
+          ' <i class="fa-solid fa-chevron-' + (showAll ? 'up' : 'down') + '" aria-hidden="true"></i></button>';
+      }
+      if (showAll) html += inactive.map(function(name) { return createVenueCard(name, null); }).join('');
+    }
+    grid.innerHTML = html;
   }
+}
+
+var showInactiveVenues = false;
+function toggleInactiveVenues() {
+  showInactiveVenues = !showInactiveVenues;
+  renderVenueGrid();
 }
 
 // --- 非同期通信 (API・DBデータ処理) ---
