@@ -26,22 +26,22 @@ $pre_combo    = htmlspecialchars($_GET['combo']    ?? '', ENT_QUOTES);
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; }
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; }
 .back-btn:hover { background: var(--navy-weak); }
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .container { max-width: 900px; margin: 0 auto; padding: 20px 16px; }
-.premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; text-align: center; padding: 40px 20px; margin: 20px auto; max-width: 500px; }
+.premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; text-align: center; padding: 40px 20px; margin: 20px auto; max-width: 500px; }
 .premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
-.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
 .loading { text-align: center; padding: 24px; color: var(--sub); font-size: 13px; }
-.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 12px; color: var(--minus); font-size: 13px; }
-.success-msg { background: var(--navy-weak); border: 1px solid var(--line); border-radius: 10px; padding: 12px; color: var(--navy); font-size: 13px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 12px; color: var(--minus); font-size: 13px; }
+.success-msg { background: var(--navy-weak); border: 1px solid var(--line); border-radius: 8px; padding: 12px; color: var(--navy); font-size: 13px; }
 
 /* サマリー */
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-.summary-box { background: var(--bg); border-radius: 10px; padding: 12px; text-align: center; }
+.summary-box { background: var(--bg); border-radius: 8px; padding: 12px; text-align: center; }
 .summary-label { font-size: 10px; color: var(--sub); margin-bottom: 4px; }
 .summary-value { font-size: 20px; font-weight: 800; color: var(--navy); }
 .summary-value.positive { color: var(--ink); }
@@ -50,23 +50,23 @@ $pre_combo    = htmlspecialchars($_GET['combo']    ?? '', ENT_QUOTES);
 
 /* フォーム */
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.controls select, .controls input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; color: var(--ink); }
+.controls select, .controls input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; color: var(--ink); }
 .controls label { font-size: 12px; color: var(--sub); font-weight: 600; }
 /* 共通style.cssの.btn-primaryはwidth:100%が既定のため、.controls内のインライン
    ボタン(#findRaceBtn)はここで幅を自動に戻す */
 #findRaceBtn { width: auto; }
-.btn-record { padding: 9px 22px; border-radius: 8px; background: var(--navy); color: var(--surface); border: none; font-size: 14px; font-weight: 700; cursor: pointer; }
+.btn-record { padding: 9px 22px; border-radius: 4px; background: var(--navy); color: var(--surface); border: none; font-size: 14px; font-weight: 700; cursor: pointer; }
 .btn-record:hover { background: var(--navy); }
 .divider { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
 .race-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.race-chip { padding: 6px 12px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.race-chip { padding: 6px 12px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--navy); cursor: pointer; }
 .race-chip:hover, .race-chip.selected { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 .race-chip.confirmed { background: var(--navy-weak); border-color: var(--navy); color: var(--navy); }
 .race-chip.confirmed:hover, .race-chip.confirmed.selected { background: var(--navy); color: var(--surface); }
-.selected-race-badge { display: inline-block; padding: 5px 12px; border-radius: 6px; background: var(--navy); color: var(--surface); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
+.selected-race-badge { display: inline-block; padding: 5px 12px; border-radius: 4px; background: var(--navy); color: var(--surface); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
 
 /* 一覧テーブル */
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--line); }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); }
 table.picks-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
 table.picks-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 table.picks-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
@@ -78,7 +78,7 @@ table.picks-table tr:last-child td { border-bottom: none; }
 
 /* フィルタ */
 .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.filter-row select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; color: var(--ink); }
+.filter-row select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; color: var(--ink); }
 .filter-row label { font-size: 11px; color: var(--sub); }
 
 /* グラフ */
@@ -86,11 +86,11 @@ table.picks-table tr:last-child td { border-bottom: none; }
 svg.trend-chart { width: 100%; height: auto; }
 
 /* 削除ボタン */
-.btn-delete { padding: 3px 8px; border-radius: 5px; background: var(--minus-weak); color: var(--minus); border: 1px solid var(--line); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn-delete { padding: 3px 8px; border-radius: 4px; background: var(--minus-weak); color: var(--minus); border: 1px solid var(--line); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .btn-delete:hover { background: var(--minus); color: var(--surface); }
 
 /* CSVエクスポートボタン */
-.btn-export { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border-radius: 6px; background: var(--navy); color: var(--surface); border: none; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn-export { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border-radius: 4px; background: var(--navy); color: var(--surface); border: none; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; white-space: nowrap; }
 .btn-export:hover { background: var(--navy); }
 
 @media (max-width: 600px) {
@@ -555,7 +555,7 @@ function renderSummary(s) {
   var hitRate = s.hit_rate !== null ? s.hit_rate + '%' : '-';
   // 回収率(払戻÷投資)。s.roi は損益率なので +100(下の「戦略通りに買っていたら」の表と同じ表示)
   var roi     = s.roi     !== null ? (Number(s.roi) + 100).toFixed(1) + '%' : '-';
-  var roiClass = s.roi === null ? '' : s.roi >= 0 ? 'positive' : 'negative';
+  var roiClass = '';  // 回収率は --ink(赤を常用しない)
   el.innerHTML =
     '<div class="summary-grid">' +
     '<div class="summary-box"><div class="summary-label">総記録数</div><div class="summary-value">' + s.total + '<span style="font-size:12px;color:var(--sub);"> 件</span></div></div>' +

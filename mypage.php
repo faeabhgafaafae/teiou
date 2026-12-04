@@ -23,11 +23,11 @@ if (!current_user()) {
     .profile-avatar { width: 64px; height: 64px; background: var(--navy); color: var(--surface); font-size: 24px; font-weight: bold; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
     .form-group { margin-bottom: 16px; }
     .form-group label { display: block; font-size: 13px; font-weight: 600; color: var(--sub); margin-bottom: 6px; }
-    .form-group input[type="password"] { width: 100%; max-width: 400px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
-    .alert-msg { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 16px; display: none; }
+    .form-group input[type="password"] { width: 100%; max-width: 400px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+    .alert-msg { padding: 10px 12px; border-radius: 4px; font-size: 13px; margin-bottom: 16px; display: none; }
     /* プランカード */
     .plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 8px; }
-    .plan-card { border: 2px solid var(--line); border-radius: 10px; padding: 20px 16px; text-align: center; position: relative; transition: border-color 0.2s; }
+    .plan-card { border: 2px solid var(--line); border-radius: 8px; padding: 20px 16px; text-align: center; position: relative; transition: border-color 0.2s; }
     .plan-card.current { border-color: var(--navy); background: var(--navy-weak); }
     .plan-card.premium-card { border-color: var(--gold); }
     .plan-card.premium-card.current { background: var(--gold-weak); }
@@ -40,14 +40,14 @@ if (!current_user()) {
     .plan-card-features li::before { content: '✓ '; color: var(--navy); font-weight: bold; }
     .plan-card-features li.disabled { color: var(--sub); }
     .plan-card-features li.disabled::before { content: '✗ '; color: var(--sub); }
-    .plan-current-badge { display: inline-block; background: var(--navy); color: var(--surface); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; margin-bottom: 8px; }
+    .plan-current-badge { display: inline-block; background: var(--navy); color: var(--surface); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-bottom: 8px; }
     .plan-current-badge.badge-premium { background: var(--gold); }
-    .btn-plan-change { width: 100%; padding: 9px 0; border-radius: 6px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; background: var(--navy); color: var(--surface); transition: background 0.2s; }
+    .btn-plan-change { width: 100%; padding: 9px 0; border-radius: 4px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; background: var(--navy); color: var(--surface); transition: background 0.2s; }
     .btn-plan-change:hover { background: var(--navy); }
     .btn-plan-change.btn-premium { background: var(--gold); }
     .btn-plan-change.btn-premium:hover { background: var(--gold); }
     .btn-plan-change:disabled { background: var(--line); color: var(--sub); cursor: default; }
-    .plan-alert-msg { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 12px; display: none; }
+    .plan-alert-msg { padding: 10px 12px; border-radius: 4px; font-size: 13px; margin-bottom: 12px; display: none; }
 
     /* スマホ幅対応 */
     @media (max-width: 600px) {
@@ -186,7 +186,7 @@ if (!current_user()) {
       container.innerHTML = favoriteVenues.map(function(name) {
         var imgSrc = name + '.jpg';
         var displayName = venueDisplayName(name);
-        return '<div style="background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.05); text-align: center; position: relative;">' +
+        return '<div style="background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; text-align: center; position: relative;">' +
                  '<img src="' + imgSrc + '" alt="' + displayName + '" style="width: 100%; height: 110px; object-fit: cover; display: block;">' +
                  '<div style="padding: 8px 6px; font-size: 13px; font-weight: bold; color: var(--ink); background: var(--surface); border-top: 1px solid var(--line);">' +
                    '★ ' + displayName +

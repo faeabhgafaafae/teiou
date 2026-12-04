@@ -53,8 +53,8 @@ $STRATS = [
 <style>
 .container { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
-.about-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
+.about-card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 14px; }
 .about-card h3 { font-size: 15px; color: var(--navy); margin: 0 0 10px; }
 .about-card p, .about-card li { font-size: 13px; line-height: 1.8; color: var(--ink); }
 .about-card ol, .about-card ul { padding-left: 1.3em; margin: 0; }
@@ -63,7 +63,7 @@ $STRATS = [
 .about-table th { color: var(--sub); font-weight: 700; white-space: nowrap; }
 .about-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table-wrap { overflow-x: auto; }
-.about-note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-top: 10px; line-height: 1.7; }
+.about-note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-top: 10px; line-height: 1.7; }
 .strat-name { font-weight: 700; white-space: nowrap; }
 </style>
 <script src="venue-display.js"></script>

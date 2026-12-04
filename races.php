@@ -29,7 +29,6 @@
   white-space: nowrap;
   display: flex;
   gap: 6px;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
 }
 .race-nav-sticky::-webkit-scrollbar { display: none; }
 
@@ -39,7 +38,7 @@
   color: var(--navy);
   font-weight: 800;
   padding: 6px 14px;
-  border-radius: 20px;
+  border-radius: 4px;
   font-size: 13px;
   cursor: pointer;
   min-width: 52px;
@@ -58,11 +57,10 @@
   background: var(--navy);
   color: var(--surface);
   border: none;
-  border-radius: 50%;
+  border-radius: 4px;
   font-size: 20px;
   font-weight: bold;
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -86,16 +84,16 @@
 .loading { text-align: center; padding: 60px 20px; color: var(--sub); }
 .loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 16px; color: var(--minus); font-size: 14px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
 
-.venue-banner { background: linear-gradient(135deg, var(--navy), var(--navy)); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; color: var(--surface); display: flex; align-items: center; justify-content: space-between; }
+.venue-banner { background: var(--navy); border-radius: 8px; padding: 16px 20px; margin-bottom: 20px; color: var(--surface); display: flex; align-items: center; justify-content: space-between; }
 .venue-banner-left h2 { font-size: 18px; font-weight: 700; }
 .venue-banner-left p { font-size: 12px; opacity: 0.8; margin-top: 2px; }
 .venue-banner-right { text-align: right; }
 .venue-banner-right .race-total { font-size: 22px; font-weight: 800; }
 .venue-banner-right .race-total-label { font-size: 10px; opacity: 0.7; }
 
-.race-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+.race-card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
 .race-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .race-header-left { display: flex; align-items: center; gap: 10px; }
 .race-no { font-size: 16px; font-weight: 800; color: var(--navy); min-width: 36px; }
@@ -132,7 +130,7 @@
 .waku-6 { background: var(--lane6); color: var(--surface); }
 .player-id { font-size: 11px; color: var(--sub); min-width: 36px; flex-shrink: 0; }
 .player-name { flex: 1; font-size: 14px; font-weight: 600; color: var(--ink); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player-grade { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; }
+.player-grade { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; flex-shrink: 0; }
 .pg-A1 { background: var(--gold-weak); color: var(--gold); }
 .pg-A2 { background: var(--navy-weak); color: var(--navy); }
 .pg-B1 { background: var(--bg); color: var(--sub); }
@@ -145,7 +143,7 @@
 
 /* アクションボタン */
 .race-actions { display: flex; gap: 6px; padding: 8px 16px; border-top: 1px solid var(--line); }
-.action-btn { flex: 1; padding: 8px 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 11px; font-weight: 600; color: var(--sub); cursor: pointer; text-align: center; text-decoration: none; transition: all 0.15s; }
+.action-btn { flex: 1; padding: 8px 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 11px; font-weight: 600; color: var(--sub); cursor: pointer; text-align: center; text-decoration: none; transition: all 0.15s; }
 .action-btn:hover { border-color: var(--navy); color: var(--navy); background: var(--navy-weak); }
 .action-btn.primary { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 .action-btn.primary:hover { background: var(--navy); }

@@ -9,12 +9,12 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 .header-left { display: flex; align-items: center; gap: 12px; flex: 1; margin-bottom: 16px; }
-.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; flex-shrink: 0; }
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; flex-shrink: 0; }
 .back-btn:hover { background: var(--navy-weak); }
 .header-info h1 { font-size: 18px; font-weight: 700; color: var(--ink); }
 .header-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .header-meta .date { font-size: 12px; color: var(--sub); }
-.grade-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 3px; }
+.grade-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
 .grade-sg { background: var(--gold-weak); color: var(--gold); }
 .grade-g1 { background: var(--navy); color: var(--surface); }
 .grade-g2 { background: var(--navy-weak); color: var(--navy); }
@@ -26,15 +26,15 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .loading { text-align: center; padding: 60px 20px; color: var(--sub); }
 .loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 16px; color: var(--minus); font-size: 14px; }
-.note-box { background: var(--navy-weak); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 12px; color: var(--navy); line-height: 1.5; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
+.note-box { background: var(--navy-weak); border: 1px solid var(--line); border-radius: 4px; padding: 10px 14px; margin-bottom: 14px; font-size: 12px; color: var(--navy); line-height: 1.5; }
 
 /* ─── 戦略セクション ───────────────────────────────── */
-.strat-section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+.strat-section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
 
 .strat-hdr { display: flex; align-items: center; padding: 13px 14px; gap: 10px; cursor: pointer; transition: background 0.1s; }
 .strat-hdr:hover { background: var(--bg); }
-.strat-bar { width: 4px; min-height: 38px; border-radius: 2px; flex-shrink: 0; align-self: stretch; }
+.strat-bar { width: 4px; min-height: 38px; border-radius: 4px; flex-shrink: 0; align-self: stretch; }
 .strat-name-wrap { flex: 1; min-width: 0; }
 .strat-name { font-size: 15px; font-weight: 800; }
 .strat-desc { font-size: 10px; color: var(--sub); margin-top: 2px; }
@@ -46,7 +46,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .strat-stat-val.neg { color: var(--minus); }
 .strat-stat-val.neu { color: var(--navy); }
 .strat-stat-val.dim { color: var(--sub); }
-.strat-toggle { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 11px; color: var(--sub); padding: 5px 8px; cursor: pointer; white-space: nowrap; flex-shrink: 0; line-height: 1; }
+.strat-toggle { border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 11px; color: var(--sub); padding: 5px 8px; cursor: pointer; white-space: nowrap; flex-shrink: 0; line-height: 1; }
 .strat-toggle:hover { border-color: var(--line); }
 
 .strat-body { border-top: 1px solid var(--line); }
@@ -91,7 +91,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .ct-col-rate   { width: 52px; text-align: right; flex-shrink: 0; }
 .ct-th { font-size: 10px; font-weight: 700; color: var(--sub); }
 .ct-sep { font-size: 11px; color: var(--sub); }
-.ct-waku { width: 22px; height: 22px; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0; }
+.ct-waku { width: 22px; height: 22px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0; }
 .ct-odds-val { font-size: 13px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
 .ct-odds-val.ct-max { color: var(--gold); }
 .ct-odds-none { font-size: 13px; color: var(--sub); }
@@ -106,7 +106,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .banner-uncounted .banner-title { color: var(--sub); font-size: 14px; }
 .banner-uncounted .banner-note { font-size: 11px; color: var(--sub); margin-top: 4px; }
 .ct-row.ct-matched { background: var(--bg); border-left: 3px dashed var(--line); padding-left: 13px; }
-.ct-matched-mark { font-size: 10px; color: var(--sub); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; margin-right: 4px; }
+.ct-matched-mark { font-size: 10px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; margin-right: 4px; }
 
 /* ─── 全件表示ボタン ───────────────────────────────── */
 .show-all-btn { display: block; width: 100%; padding: 11px 16px; border: none; border-top: 1px solid var(--line); background: var(--bg); font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; text-align: center; }
@@ -124,7 +124,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   .filter-bar { gap: 5px; padding: 6px 10px; }
 }
 
-.premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; text-align: center; padding: 40px 20px; }
+.premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; text-align: center; padding: 40px 20px; }
 .premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
@@ -450,7 +450,7 @@ function renderStrategySection(strat, def, statRow, ctx) {
   var roiStat = document.createElement('div'); roiStat.className = 'strat-stat';
   var roiLbl  = document.createElement('span'); roiLbl.className = 'strat-stat-lbl'; roiLbl.textContent = '回収率';
   var roiVal  = document.createElement('span');
-  roiVal.className = 'strat-stat-val ' + (roi === null ? 'dim' : roi >= 0 ? 'pos' : 'neg');
+  roiVal.className = 'strat-stat-val ' + (roi === null ? 'dim' : 'pos');  // 回収率は赤を常用しない
   // 回収率(払戻÷投資)。roi は損益率なので +100(ai-predict.php の戦略カードと同じ表示)
   roiVal.textContent = roi !== null ? (roi + 100).toFixed(1) + '%' : '---';
   roiStat.appendChild(roiLbl); roiStat.appendChild(roiVal);

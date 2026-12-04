@@ -35,7 +35,7 @@ function renderFactorList(title, items, color, bg) {
     det.style.cssText = 'color:var(--sub); font-variant-numeric:tabular-nums;';
     det.textContent = it.detail || '';
     var bar = document.createElement('span');
-    bar.style.cssText = 'display:inline-block; width:60px; height:6px; background:var(--bg); border-radius:3px; overflow:hidden; flex:0 0 auto;';
+    bar.style.cssText = 'display:inline-block; width:60px; height:6px; background:var(--bg); border-radius:4px; overflow:hidden; flex:0 0 auto;';
     var fill = document.createElement('span');
     fill.style.cssText = 'display:block; height:100%; background:' + color + '; width:' + Math.min(100, Math.abs(it.effect) / 0.6 * 100) + '%;';
     bar.appendChild(fill);
@@ -73,7 +73,7 @@ function renderPredictionFactors(factors) {
 /** Standard 未満向けの鍵の表示 */
 function renderFactorsLock() {
   var lock = document.createElement('div');
-  lock.style.cssText = 'background:var(--gold-weak); border:1px solid var(--line); border-radius:8px; padding:8px 12px; text-align:center; font-size:11px; color:var(--gold);';
+  lock.style.cssText = 'background:var(--gold-weak); border:1px solid var(--line); border-radius:4px; padding:8px 12px; text-align:center; font-size:11px; color:var(--gold);';
   lock.appendChild(document.createTextNode('🔒 1着確率と予想の根拠は Standard / Premium 会員限定です '));
   var a = document.createElement('a');
   a.href = 'mypage.php#planCardStandard';

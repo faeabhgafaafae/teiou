@@ -16,12 +16,12 @@ $isPremium       = ($plan === 'premium');
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-.premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; text-align: center; padding: 40px 20px; margin: 0 auto; max-width: 1000px; }
+.premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; text-align: center; padding: 40px 20px; margin: 0 auto; max-width: 1000px; }
 .premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 .premium-lock a:hover { background: var(--gold); }
-.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; }
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; }
 .back-btn:hover { background: var(--navy-weak); }
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .container { max-width: 1000px; margin: 0 auto; padding: 20px 16px; }
@@ -45,7 +45,7 @@ $isPremium       = ($plan === 'premium');
 
 /* タブ */
 .tabs { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 16px; }
-.tab-btn { flex-shrink: 0; padding: 9px 16px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--sub); cursor: pointer; white-space: nowrap; }
+.tab-btn { flex-shrink: 0; padding: 9px 16px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--sub); cursor: pointer; white-space: nowrap; }
 .tab-btn.active { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 
 .panel { display: none; }
@@ -58,19 +58,19 @@ $isPremium       = ($plan === 'premium');
 
 .rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 800; color: var(--sub); }
 .rank-badge.top1 { background: var(--gold-weak); color: var(--gold); }
-.btn-outline { padding: 8px 20px; border-radius: 8px; background: var(--surface); border: 1px solid var(--navy); color: var(--navy); font-size: 13px; font-weight: 700; cursor: pointer; }
+.btn-outline { padding: 8px 20px; border-radius: 4px; background: var(--surface); border: 1px solid var(--navy); color: var(--navy); font-size: 13px; font-weight: 700; cursor: pointer; }
 .btn-outline:hover { background: var(--navy-weak); }
 
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
-.controls select, .controls input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; color: var(--ink); }
-.controls button { padding: 7px 16px; border-radius: 6px; background: var(--navy); color: var(--surface); border: none; font-size: 13px; font-weight: 700; cursor: pointer; }
+.controls select, .controls input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; color: var(--ink); }
+.controls button { padding: 7px 16px; border-radius: 4px; background: var(--navy); color: var(--surface); border: none; font-size: 13px; font-weight: 700; cursor: pointer; }
 .controls button:hover { background: var(--navy); }
 .controls label { font-size: 12px; color: var(--sub); font-weight: 600; }
-.seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .seg button { border-radius: 0; background: var(--surface); color: var(--sub); border: none; padding: 7px 14px; }
 .seg button.active { background: var(--navy); color: var(--surface); }
 
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--line); }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid var(--line); }  /* カードの中なので枠は付けず罫線で区切る */
 table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
 table.data-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 table.data-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
@@ -78,19 +78,19 @@ table.data-table tr:last-child td { border-bottom: none; }
 table.data-table tr.rank-1 { background: var(--gold-weak); }
 .td-player { text-align: left; padding-left: 10px; }
 .player-name { font-weight: 700; color: var(--ink); }
-.eg { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; }
+.eg { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
 .eg-A1 { background: var(--gold-weak); color: var(--gold); }
 .eg-A2 { background: var(--navy-weak); color: var(--navy); }
 .eg-B1 { background: var(--bg); color: var(--sub); }
 .eg-B2 { background: var(--bg); color: var(--sub); }
 
-.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
 .loading { text-align: center; padding: 30px; color: var(--sub); font-size: 13px; }
-.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 14px; color: var(--minus); font-size: 13px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 14px; color: var(--minus); font-size: 13px; }
 
 /* 会場グリッド */
 .venue-card-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
-.venue-card-mini { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 6px; text-align: center; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.venue-card-mini { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 12px 6px; text-align: center; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
 .venue-card-mini:hover { border-color: var(--navy); background: var(--navy-weak); color: var(--navy); }
 .venue-card-mini.active { background: var(--navy); border-color: var(--navy); color: var(--surface); }
 
@@ -108,8 +108,8 @@ table.data-table tr.rank-1 { background: var(--gold-weak); }
 /* 高度検索 */
 .adv-divider { border: none; border-top: 1px dashed var(--line); margin: 16px 0; }
 .adv-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.adv-prem-badge { background: var(--gold); color: var(--surface); font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 3px; }
-.adv-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: var(--gold); line-height: 1.6; }
+.adv-prem-badge { background: var(--gold); color: var(--surface); font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.adv-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 10px 14px; font-size: 12px; color: var(--gold); line-height: 1.6; }
 .adv-lock a { color: var(--gold); font-weight: 700; text-decoration: none; }
 .adv-section-lbl { font-size: 11px; font-weight: 700; color: var(--sub); margin: 8px 0 4px; letter-spacing: 0.03em; }
 .adv-venue-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 10px; }
@@ -117,12 +117,12 @@ table.data-table tr.rank-1 { background: var(--gold-weak); }
 .adv-venue-cb input { cursor: pointer; accent-color: var(--gold); }
 .adv-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
 .adv-field { display: flex; flex-direction: column; gap: 2px; }
-.adv-field select, .adv-field input[type=number], .adv-field input[type=date], .adv-field input[type=text] { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; color: var(--ink); }
-.adv-btn { padding: 8px 22px; border-radius: 6px; background: var(--gold); color: var(--surface); border: none; font-size: 13px; font-weight: 700; cursor: pointer; }
+.adv-field select, .adv-field input[type=number], .adv-field input[type=date], .adv-field input[type=text] { padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; color: var(--ink); }
+.adv-btn { padding: 8px 22px; border-radius: 4px; background: var(--gold); color: var(--surface); border: none; font-size: 13px; font-weight: 700; cursor: pointer; }
 .adv-btn:hover { background: var(--gold); }
 .adv-btn-export { background: var(--navy); margin-left: 8px; }
 .adv-btn-export:hover { background: var(--navy); }
-.adv-result-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--line); margin-top: 12px; }
+.adv-result-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); margin-top: 12px; }
 table.adv-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 500px; }
 table.adv-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 7px 5px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 table.adv-table td { padding: 7px 5px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
@@ -244,7 +244,7 @@ table.adv-table tr.adv-rank1 { background: var(--gold-weak); }
       <div id="advSearchForm">
         <div class="adv-section-lbl">選手名（部分一致）</div>
         <div style="margin-bottom:8px;">
-          <input type="text" id="advPlayerName" placeholder="例: 中辻博行" style="padding:6px 10px; border:1px solid var(--line); border-radius:6px; font-size:13px; color:var(--ink); width:200px; max-width:100%;">
+          <input type="text" id="advPlayerName" placeholder="例: 中辻博行" style="padding:6px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; color:var(--ink); width:200px; max-width:100%;">
         </div>
 
         <div class="adv-section-lbl">会場（複数選択可・空欄=全会場）</div>
@@ -285,9 +285,9 @@ table.adv-table tr.adv-rank1 { background: var(--gold-weak); }
 
         <div class="adv-section-lbl">期間</div>
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
-          <input type="date" id="advDateFrom" style="padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:13px; color:var(--ink);">
+          <input type="date" id="advDateFrom" style="padding:6px 8px; border:1px solid var(--line); border-radius:4px; font-size:13px; color:var(--ink);">
           <span style="color:var(--sub); font-size:13px;">〜</span>
-          <input type="date" id="advDateTo" style="padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:13px; color:var(--ink);">
+          <input type="date" id="advDateTo" style="padding:6px 8px; border:1px solid var(--line); border-radius:4px; font-size:13px; color:var(--ink);">
         </div>
 
         <button class="adv-btn" id="advSearchBtn">高度検索を実行</button>

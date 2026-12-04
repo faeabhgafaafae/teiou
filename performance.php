@@ -35,38 +35,39 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; }
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; }
 .back-btn:hover { background: var(--navy-weak); }
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .container { max-width: 1000px; margin: 0 auto; padding: 20px 16px; }
 
-.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
 
 /* 期間フィルタ(全体サマリー・日別推移・会場別内訳・戦略比較表に連動) */
-.period-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; padding: 12px 14px; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 10px; }
+.period-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; padding: 12px 14px; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 4px; }
 .period-filter label { font-size: 12px; font-weight: 700; color: var(--navy); flex-shrink: 0; }
-.period-filter select { flex: 1 1 240px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; color: var(--ink); background: var(--surface); }
+.period-filter select { flex: 1 1 240px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; color: var(--ink); background: var(--surface); }
 .period-desc { flex: 1 1 100%; font-size: 11px; color: var(--sub); line-height: 1.6; margin: 0; }
 .period-desc.caution { color: var(--gold); font-weight: 600; }
 .loading { text-align: center; padding: 30px; color: var(--sub); font-size: 13px; }
-.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 14px; color: var(--minus); font-size: 13px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 14px; color: var(--minus); font-size: 13px; }
 
 /* 戦略カード(サマリー) */
-.strategy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.strategy-card { margin-bottom: 0; }
+/* 4戦略は外側カードの中なので、内側は枠を付けず 1px の罫線(グリッドの隙間)で区切る */
+.strategy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--line); }
+.strategy-card.card { margin: 0; border: 0; border-radius: 0; background: var(--surface); padding: 12px 16px; }
 .strategy-card-name { font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
 .strategy-card-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); padding: 3px 0; }
 .strategy-card-row strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .strategy-card-row.profit-plus strong { color: var(--ink); }
-.strategy-card-row.profit-minus strong { color: var(--minus); }
+.strategy-card-row.profit-minus strong { color: var(--ink); }  /* 回収率は赤を常用しない */
 
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--line); }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); }
 table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 480px; }
 table.data-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 table.data-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 table.data-table tr:last-child td { border-bottom: none; }
 .roi-plus { color: var(--ink); font-weight: 700; }
-.roi-minus { color: var(--minus); font-weight: 700; }
+.roi-minus { color: var(--ink); font-weight: 700; }  /* 回収率は赤を常用しない */
 
 /* プレミアム限定バナー */
 .premium-lock { text-align: center; padding: 30px 16px; }
@@ -77,7 +78,7 @@ table.data-table tr:last-child td { border-bottom: none; }
 
 /* 会場別内訳・会場横断比較のフィルタ */
 .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
-.filter-row select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; color: var(--ink); }
+.filter-row select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; color: var(--ink); }
 .filter-row label { font-size: 12px; color: var(--sub); font-weight: 600; }
 svg.bar-chart { width: 100%; height: auto; }
 
@@ -86,16 +87,16 @@ svg.bar-chart { width: 100%; height: auto; }
 .race-detail-hdr { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; background: var(--surface); flex-wrap: wrap; }
 .race-detail-hdr:hover { background: var(--bg); }
 .race-detail-venue { font-size: 12px; font-weight: 700; color: var(--ink); }
-.race-detail-strat { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: var(--line); color: var(--sub); }
+.race-detail-strat { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--line); color: var(--sub); }
 .race-detail-hit { font-size: 11px; font-weight: 700; }
 .race-detail-hit.hit { color: var(--navy); }
 .race-detail-hit.miss { color: var(--sub); }
-.race-detail-toggle { margin-left: auto; font-size: 11px; color: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: var(--surface); cursor: pointer; }
+.race-detail-toggle { margin-left: auto; font-size: 11px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; background: var(--surface); cursor: pointer; }
 .race-detail-body { display: none; border-top: 1px solid var(--line); padding: 10px 14px; }
 .race-detail-body.open { display: block; }
 
 .bk-section { margin-top: 0; }
-.bk-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; text-align: center; font-size: 11px; color: var(--gold); }
+.bk-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; text-align: center; font-size: 11px; color: var(--gold); }
 .bk-lock a { color: var(--gold); font-weight: 700; text-decoration: none; }
 .bk-group-title { font-size: 10px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin: 7px 0 3px; border-left: 2px solid var(--line); padding-left: 5px; }
 .bk-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 11px; color: var(--ink); }

@@ -57,6 +57,27 @@ final class DesignTokensTest extends TestCase
         }
     }
 
+    /** 角丸は 4px(ボタン・タグ・入力欄・R番号タブ)と 8px(カード)だけ。50% は円(スピナー・点・丸アイコン) */
+    public function test_radius_shadow_gradient_are_quiet(): void
+    {
+        foreach ($this->uiFiles() as $f) {
+            $s = $this->src($f);
+            preg_match_all('/border-radius\s*:\s*([^;"\'}]+)/', $s, $m);
+            foreach ($m[1] as $v) {
+                foreach (preg_split('/\s+/', trim($v)) as $part) {
+                    $this->assertContains($part, ['4px', '8px', '0', '50%'], "$f: border-radius $v");
+                }
+            }
+            $this->assertStringNotContainsString('box-shadow', $s, "$f: 影は使わず罫線で区切る");
+            $this->assertStringNotContainsString('linear-gradient', $s, "$f: グラデーションは単色に");
+        }
+        $css = $this->src('style.css');
+        $body = substr($css, strpos($css, "body {"), 300);
+        $this->assertStringNotContainsString('data:image/svg', substr($body, 0, strpos($body, '}')), '波模様は body の背景に敷かない');
+        $this->assertStringContainsString('header::after', $css, '波模様はヘッダー直下の帯だけ');
+        $this->assertStringContainsString('.venue-banner { background: var(--navy);', $this->src('races.php'));
+    }
+
     public function test_lane_colors_follow_the_official_six(): void
     {
         foreach (['ai-predict.php', 'predict.php', 'predictions.php', 'racelist.php', 'races.php', 'result.php'] as $f) {

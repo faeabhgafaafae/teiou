@@ -151,13 +151,14 @@
   // 1枚 = 1レース(同じレースで複数戦略が的中した場合は get_hits.php がまとめて strategies に並べる)
   function renderHitCard(hit) {
     var card = document.createElement('div');
-    card.style.cssText = 'position:relative; background:var(--surface); border:1px solid var(--line); border-radius:8px;' +
-      ' padding:10px 12px; margin-bottom:10px; box-sizing:border-box; min-width:0;';
+    // 外側カードの中なので、内側は枠を付けず下罫線で区切る
+    card.style.cssText = 'position:relative; border-bottom:1px solid var(--line);' +
+      ' padding:10px 0; box-sizing:border-box; min-width:0;';
 
     // 右上の「的中」バッジ
     var badge = document.createElement('span');
-    badge.style.cssText = 'position:absolute; top:8px; right:8px; background:var(--gold); color:var(--surface);' +
-      ' font-size:10px; font-weight:bold; line-height:1; padding:4px 7px; border-radius:10px;';
+    badge.style.cssText = 'position:absolute; top:10px; right:0; background:var(--gold); color:var(--surface);' +
+      ' font-size:10px; font-weight:bold; line-height:1; padding:4px 7px; border-radius:4px;';
     badge.textContent = '的中';
     card.appendChild(badge);
 
@@ -227,7 +228,7 @@
     var btn = document.createElement('button');
     btn.id = 'hitsMoreBtn';
     btn.style.cssText = 'display:block; width:100%; margin-top:8px; padding:8px; background:var(--bg);' +
-      ' border:1px solid var(--line); border-radius:8px; font-size:12px; color:var(--sub); cursor:pointer;';
+      ' border:1px solid var(--line); border-radius:4px; font-size:12px; color:var(--sub); cursor:pointer;';
     btn.textContent = 'もっと見る（あと ' + remaining + '件）';
     btn.onclick = function() {
       var next = _hitsAll.slice(_hitsShown, _hitsShown + HITS_PER_PAGE);

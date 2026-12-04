@@ -8,13 +8,13 @@
 <style>
   body { font-family: sans-serif; max-width: 700px; margin: 40px auto; padding: 0 20px; background: var(--bg); }
   h1 { color: var(--navy); }
-  .card { background: white; border-radius: 8px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 24px; margin-bottom: 20px; }
   label { display: block; margin-bottom: 8px; font-weight: bold; }
-  input[type=file] { width: 100%; padding: 10px; border: 2px dashed var(--line); border-radius: 6px; margin-bottom: 16px; box-sizing: border-box; }
-  input[type=text] { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 16px; box-sizing: border-box; }
-  button { background: var(--navy); color: white; border: none; padding: 12px 32px; border-radius: 6px; font-size: 16px; cursor: pointer; }
+  input[type=file] { width: 100%; padding: 10px; border: 2px dashed var(--line); border-radius: 4px; margin-bottom: 16px; box-sizing: border-box; }
+  input[type=text] { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 16px; box-sizing: border-box; }
+  button { background: var(--navy); color: white; border: none; padding: 12px 32px; border-radius: 4px; font-size: 16px; cursor: pointer; }
   button:disabled { background: var(--line); cursor: not-allowed; }
-  #log { background: var(--ink); color: var(--navy); padding: 16px; border-radius: 6px; font-family: monospace; font-size: 13px; min-height: 100px; white-space: pre-wrap; overflow-y: auto; max-height: 400px; }
+  #log { background: var(--ink); color: var(--navy); padding: 16px; border-radius: 4px; font-family: monospace; font-size: 13px; min-height: 100px; white-space: pre-wrap; overflow-y: auto; max-height: 400px; }
   .success { color: var(--navy); }
   .error { color: var(--minus); }
   .info { color: var(--sub); }

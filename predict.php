@@ -11,7 +11,7 @@
 .page-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 16px; }
 
 .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
-.tab-btn { flex-shrink: 0; padding: 9px 16px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--sub); cursor: pointer; }
+.tab-btn { flex-shrink: 0; padding: 9px 16px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--sub); cursor: pointer; }
 .tab-btn.active { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 .panel { display: none; }
 .panel.active { display: block; }
@@ -19,11 +19,11 @@
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
 .card h2 { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 10px; }
 
-.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-top: 10px; line-height: 1.6; }
+.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-top: 10px; line-height: 1.6; }
 
 /* 水面気象情報 */
 .wx-top { display: flex; gap: 10px; margin-bottom: 10px; }
-.wx-mini-card { flex: 1; min-width: 0; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+.wx-mini-card { flex: 1; min-width: 0; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
 .wx-icon-wrap { flex-shrink: 0; }
 .wx-vals { flex: 1; min-width: 0; }
 .wx-row { display: flex; align-items: baseline; gap: 5px; margin-bottom: 5px; }
@@ -32,7 +32,7 @@
 .wx-num { font-size: 18px; font-weight: 800; color: var(--navy); }
 .wx-num-sm { font-size: 14px; }
 .wx-unit { font-size: 11px; color: var(--sub); }
-.wx-water-bar { position: relative; background: linear-gradient(180deg, var(--navy-weak) 0%, var(--navy) 55%, var(--navy) 100%); border-radius: 10px; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; margin-bottom: 10px; overflow: hidden; }
+.wx-water-bar { position: relative; background: var(--navy); border-radius: 4px; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; margin-bottom: 10px; overflow: hidden; }
 .wx-wave-deco { position: absolute; top: 0; left: 0; width: 100%; height: 22px; }
 .wx-water-center { flex: 1; text-align: center; position: relative; z-index: 1; }
 .wx-water-row { display: flex; align-items: baseline; justify-content: center; gap: 5px; margin-bottom: 3px; }
@@ -54,7 +54,7 @@
 .pred-table tr:hover { background: var(--bg); }
 .td-name { text-align: left; }
 .td-name-inner { font-weight: 600; color: var(--ink); }
-.td-grade { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; margin-left: 6px; }
+.td-grade { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 6px; }
 .pg-A1 { background: var(--gold-weak); color: var(--gold); }
 .pg-A2 { background: var(--navy-weak); color: var(--navy); }
 .pg-B1 { background: var(--bg); color: var(--sub); }
@@ -75,7 +75,7 @@
 /* スタート情報(水面イメージ) */
 .start-track-wrap { display: flex; flex-direction: column; gap: 8px; }
 .start-track-row { display: flex; align-items: center; gap: 8px; }
-.start-track-bar { flex: 1; height: 30px; background: linear-gradient(180deg, var(--navy-weak), var(--navy-weak)); border-radius: 6px; position: relative; overflow: hidden; }
+.start-track-bar { flex: 1; height: 30px; background: var(--navy-weak); border-radius: 4px; position: relative; overflow: hidden; }
 .start-track-line { position: absolute; right: 8px; top: 0; bottom: 0; width: 2px; background: var(--navy); opacity: 0.4; }
 .start-track-boat { position: absolute; top: 3px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; transition: left 0.2s; }
 .start-track-st { width: 54px; text-align: right; font-size: 12px; font-weight: 700; color: var(--ink); flex-shrink: 0; }
@@ -466,7 +466,7 @@ function buildOriginalTable(predictions, aiLocked) {
   if (aiLocked) {
     // 予測順位は表示し、1着確率だけ鍵をかける
     var lock = document.createElement('div');
-    lock.style.cssText = 'font-size:12px; color:var(--gold); background:var(--gold-weak); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:8px;';
+    lock.style.cssText = 'font-size:12px; color:var(--gold); background:var(--gold-weak); border:1px solid var(--line); border-radius:4px; padding:8px 12px; margin-bottom:8px;';
     lock.appendChild(document.createTextNode('🔒 1着確率は Standard / Premium 会員限定です。 '));
     var a = document.createElement('a');
     a.href = 'mypage.php#planCardStandard';

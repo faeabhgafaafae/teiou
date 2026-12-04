@@ -8,12 +8,12 @@
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 .header-left { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; }
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; }
 .back-btn:hover { background: var(--navy-weak); }
 .header-info h1 { font-size: 18px; font-weight: 700; color: var(--ink); }
 .header-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .header-meta .date { font-size: 12px; color: var(--sub); }
-.grade-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 3px; }
+.grade-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
 .grade-sg { background: var(--gold-weak); color: var(--gold); }
 .grade-g1 { background: var(--navy); color: var(--surface); }
 .grade-g2 { background: var(--navy-weak); color: var(--navy); }
@@ -23,27 +23,27 @@
 .loading { text-align: center; padding: 60px 20px; color: var(--sub); }
 .loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 16px; color: var(--minus); font-size: 14px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
 footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 11px; }
 
-.race-bar { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 20px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.race-bar { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 14px 20px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .race-bar-left { display: flex; align-items: center; gap: 14px; }
 .race-no-lg { font-size: 26px; font-weight: 800; color: var(--navy); }
 .race-bar-detail { font-size: 13px; color: var(--sub); }
 .race-bar-detail strong { color: var(--ink); }
 .race-bar-right { display: flex; gap: 6px; }
 
-.mode-switch { display: flex; gap: 4px; margin-bottom: 12px; padding: 4px; background: var(--line); border-radius: 10px; }
-.mode-btn { flex: 1; padding: 8px; border: none; border-radius: 8px; background: transparent; font-size: 13px; font-weight: 600; color: var(--sub); cursor: pointer; transition: all 0.15s; }
+.mode-switch { display: flex; gap: 4px; margin-bottom: 12px; padding: 4px; background: var(--line); border-radius: 4px; }
+.mode-btn { flex: 1; padding: 8px; border: none; border-radius: 4px; background: transparent; font-size: 13px; font-weight: 600; color: var(--sub); cursor: pointer; transition: all 0.15s; }
 .mode-btn:hover { color: var(--sub); background: var(--line); }
 .mode-btn.active { background: var(--navy); color: var(--surface); }
 
 .bettype-tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
-.bettype-btn { flex: 0 0 auto; padding: 8px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); font-size: 13px; font-weight: 600; color: var(--sub); cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+.bettype-btn { flex: 0 0 auto; padding: 8px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 13px; font-weight: 600; color: var(--sub); cursor: pointer; white-space: nowrap; transition: all 0.15s; }
 .bettype-btn:hover { border-color: var(--navy); color: var(--navy); }
 .bettype-btn.active { background: var(--navy); border-color: var(--navy); color: var(--surface); }
 
-.matrix-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.matrix-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
 .odds-matrix { width: 100%; border-collapse: collapse; min-width: 520px; }
 .odds-matrix th, .odds-matrix td { border: 1px solid var(--line); text-align: center; vertical-align: middle; }
 .corner { background: var(--bg); font-size: 10px; color: var(--sub); padding: 8px 4px; width: 56px; white-space: nowrap; }
@@ -51,11 +51,11 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .matrix-cell { padding: 5px 6px; vertical-align: top; }
 .matrix-cell.diagonal { background: var(--bg); color: var(--sub); font-size: 16px; padding: 20px 0; }
 .cell-odds { display: flex; align-items: center; gap: 3px; padding: 1px 0; }
-.wm { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 2px; font-weight: 800; font-size: 9px; flex-shrink: 0; }
+.wm { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 4px; font-weight: 800; font-size: 9px; flex-shrink: 0; }
 .cell-odds-val { flex: 1; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink); }
 .cell-odds-val.dim { color: var(--sub); }
 
-.popular-list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.popular-list { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .popular-header { display: flex; align-items: center; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 10px; font-weight: 700; color: var(--sub); gap: 10px; }
 .popular-header-rank { width: 32px; text-align: center; }
 .popular-header-combo { flex: 1; }
@@ -66,7 +66,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .popular-rank.dim { color: var(--sub); }
 .popular-combo { flex: 1; display: flex; align-items: center; gap: 2px; }
 .popular-sep { color: var(--sub); font-size: 12px; margin: 0 1px; }
-.pw { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 3px; font-weight: 800; font-size: 12px; }
+.pw { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 4px; font-weight: 800; font-size: 12px; }
 .popular-odds { width: 70px; text-align: right; font-size: 14px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
 .popular-odds.dim { color: var(--sub); font-weight: 400; }
 

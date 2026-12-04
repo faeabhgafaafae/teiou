@@ -43,7 +43,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
     .urgent-card-box {
       background: var(--card-bg, var(--bg));
       border: 1px solid var(--border-color, var(--line));
-      border-radius: 8px;
+      border-radius: 4px;
       margin-bottom: 12px;
       padding: 10px;
     }
@@ -94,7 +94,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       gap: 3px;
       background: var(--card-bg, var(--bg));
       padding: 1px 4px;
-      border-radius: 3px;
+      border-radius: 4px;
       color: var(--text-main, var(--sub));
     }
     .w-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
@@ -124,8 +124,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       padding: 14px 20px;
       background: var(--card-bg, var(--surface));
       border: 1px solid var(--border-color, var(--line));
-      border-radius: 12px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border-radius: 8px;
     }
     .date-nav-arrow {
       display: inline-flex;
@@ -135,7 +134,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       height: 38px;
       background: var(--bg-nest, var(--bg));
       border: 1px solid var(--border-color, var(--line));
-      border-radius: 50%;
+      border-radius: 4px;
       color: var(--navy);
       text-decoration: none;
       font-size: 14px;
@@ -157,7 +156,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       font-size: 10px;
       font-weight: bold;
       padding: 2px 8px;
-      border-radius: 10px;
+      border-radius: 4px;
       letter-spacing: 0.5px;
     }
     .date-nav-date {
@@ -215,7 +214,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
         </section>
 
         <!-- はじめての方へ(艇王について) -->
-        <a href="about.php" style="display:flex; align-items:center; gap:8px; background:var(--navy-weak); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:12px; text-decoration:none; color:var(--navy); font-size:13px; font-weight:700;">
+        <a href="about.php" style="display:flex; align-items:center; gap:8px; background:var(--navy-weak); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; text-decoration:none; color:var(--navy); font-size:13px; font-weight:700;">
           <i class="fas fa-info-circle"></i><span>はじめての方へ: 艇王の使い方と予想の仕組み</span><span style="margin-left:auto;">&rsaquo;</span>
         </a>
 
@@ -235,7 +234,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
         </div>
 
         <?php if ($fallbackFromToday): ?>
-        <div style="background:var(--gold-weak); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:13px; color:var(--gold); line-height:1.6;">
+        <div style="background:var(--gold-weak); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:13px; color:var(--gold); line-height:1.6;">
           本日(<?php echo date('n/j', strtotime($today)); ?>)のレース情報はまだありません(非開催、または出走表の取込み前)。
           <b>前回開催日(<?php echo date('n/j', strtotime($pageDate)); ?>)</b>のレースと結果を表示しています。
         </div>
@@ -291,7 +290,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
 
       </div>
 
-      <div id="contentMypage" style="display: none; padding: 20px; background: var(--surface); border-radius: 12px; border: 1px solid var(--line);">
+      <div id="contentMypage" style="display: none; padding: 20px; background: var(--surface); border-radius: 8px; border: 1px solid var(--line);">
         <p>マイページへ遷移します...</p>
       </div>
 
