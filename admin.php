@@ -306,7 +306,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   <?php endif; ?>
 
   <!-- ── 1. 本日のデータ取得状況 ─────────────────────────────── -->
-  <h2 class="sub">📡 本日のデータ取得状況(<?= htmlspecialchars($today) ?>)</h2>
+  <h2 class="sub">本日のデータ取得状況(<?= htmlspecialchars($today) ?>)</h2>
   <div class="dash-grid">
     <div class="dcard">
       <div class="dcard-label">開催</div>
@@ -327,7 +327,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   <p class="note">※ 直前情報・オッズはレース直前に埋まるため、開催中の時間帯は100%未満が正常です。夜間に80%を切っている場合は取得ジョブの失敗を疑ってください。</p>
 
   <!-- ── 2. ジョブ実行状況(GitHub Actions・クライアント側で遅延取得) ── -->
-  <h2 class="sub">⚙️ 直近のジョブ実行状況</h2>
+  <h2 class="sub">直近のジョブ実行状況</h2>
   <div class="table-wrap">
     <table class="dash" id="jobTable">
       <thead>
@@ -342,7 +342,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   <p class="note">※ GitHub Actions APIから取得(公開リポジトリ・未認証、60回/時の制限あり)。取得失敗時はDBの「最終」時刻からジョブの生死を推測してください。</p>
 
   <!-- ── 3. モデル運用状況 ──────────────────────────────────── -->
-  <h2 class="sub">🧠 モデル運用状況</h2>
+  <h2 class="sub">モデル運用状況</h2>
   <div class="table-wrap">
     <table class="dash">
       <thead>
@@ -444,7 +444,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
     数日〜数週間の差は誤差の範囲です。11/04 の再集計(09-30〜11-03、本番 5,043R)では v3w − 1号艇決め打ち = +0.7pt で、有意差はありませんでした(<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'design_v3w_postswitch_20261104.md') ?>" target="_blank" rel="noopener">design_v3w_postswitch_20261104.md</a>)。</p>
 
   <!-- ── 3b. 戦略ロジック(generate_strategies.php の定数)と本日分の買い目点数 ────────────── -->
-  <h2 class="sub">🧩 戦略ロジック</h2>
+  <h2 class="sub">戦略ロジック</h2>
   <div class="table-wrap">
     <table class="dash">
       <thead>
@@ -479,7 +479,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
     的中特化は全レース <?= TOKKA_POINTS ?>点なら緑、外れるレースがあれば赤で表示します。</p>
 
   <!-- ── 4. 4戦略の直近成績 ──────────────────────────────────── -->
-  <h2 class="sub">🎯 4戦略の直近7日成績(vs 全期間)</h2>
+  <h2 class="sub">4戦略の直近7日成績(vs 全期間)</h2>
   <div class="table-wrap">
     <table class="dash">
       <thead>
@@ -514,7 +514,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
     回収率は7日分のブレが大きいため、差が±10pt程度はノイズ範囲です。全期間はリーク込み期間を含みます(下記)。</p>
 
   <!-- ── 5. データ品質の注意(data_quality.php。performance.php の注記と同じ定数・判定) ── -->
-  <h2 class="sub">⚠️ データ品質の注意</h2>
+  <h2 class="sub">データ品質の注意</h2>
   <?php if (!$dq_issues): ?>
   <p class="note">該当なし</p>
   <?php else: ?>
@@ -536,7 +536,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   <h3 class="dq-sub">毎時ヘルスチェック(直近3日)</h3>
   <?php if ($hc_alerts): ?>
   <div class="error-box">
-    <b>⚠ 自動再実行しても解消しない欠けがあります(手動対応が必要)</b>
+    <b>要対応: 自動再実行しても解消しない欠けがあります(手動対応が必要)</b>
     <?php foreach ($hc_alerts as $h): ?>
       <div><?= htmlspecialchars($h['check_date']) ?> <?= htmlspecialchars($HC_NAMES[$h['check_name']] ?? $h['check_name']) ?>: <?= htmlspecialchars((string)$h['detail']) ?></div>
     <?php endforeach; ?>
@@ -608,7 +608,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
     注記を<?= PUBLIC_SHOW_DATA_NOTES ? '表示' : '表示せず' ?>(PUBLIC_SHOW_DATA_NOTES)、リーク込み期間の成績を<?= PUBLIC_EXCLUDE_LEAK_PERIODS ? '集計から除外' : '集計に含めて' ?>います(PUBLIC_EXCLUDE_LEAK_PERIODS)。</p>
 
   <!-- ── ツールリンク一覧 ────────────────────────────────────── -->
-  <h2 class="sub" style="margin-top: 28px;">🔗 管理ツール</h2>
+  <h2 class="sub" style="margin-top: 28px;">管理ツール</h2>
 
   <div class="tool-group">
     <h3>モデル運用・監視(読み取り専用・JSON)</h3>
@@ -727,8 +727,11 @@ window.addEventListener('DOMContentLoaded', function() {
       break;
     }
     var history = runs.slice(0, 10).map(function(r) {
-      if (r.status !== 'completed') return '⏳';
-      return r.conclusion === 'success' ? '🟢' : (r.conclusion === 'failure' ? '🔴' : '⚪');
+      // 実行中=砂時計 / 成功=紺 / 失敗=赤 / その他=灰 の丸
+      // 管理画面は WAF の制約で外部CSS(Font Awesome)を読まないので、CSS の丸で表す
+      var c = r.status !== 'completed' ? 'transparent' : (r.conclusion === 'success' ? 'var(--navy)' : (r.conclusion === 'failure' ? 'var(--minus)' : 'var(--sub)'));
+      var t = r.status !== 'completed' ? '実行中' : r.conclusion;
+      return '<span title="' + t + '" style="display:inline-block; width:10px; height:10px; border-radius:50%; border:1px solid var(--sub); background:' + c + '; margin-right:2px;"></span>';
     }).join('');
     var latestHtml = badge(latest.conclusion, latest.status);
     if (failStreak >= 2) {

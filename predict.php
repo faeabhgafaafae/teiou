@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - 直前情報</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <script src="venue-display.js"></script>
 <style>
 .page-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 16px; }
@@ -93,7 +94,7 @@
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
 
 .premium-lock { text-align: center; padding: 30px 16px; }
-.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; color: var(--sub); }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 .premium-lock a:hover { background: var(--gold); }
@@ -467,7 +468,8 @@ function buildOriginalTable(predictions, aiLocked) {
     // 予測順位は表示し、1着確率だけ鍵をかける
     var lock = document.createElement('div');
     lock.style.cssText = 'font-size:12px; color:var(--gold); background:var(--gold-weak); border:1px solid var(--line); border-radius:4px; padding:8px 12px; margin-bottom:8px;';
-    lock.appendChild(document.createTextNode('🔒 1着確率は Standard / Premium 会員限定です。 '));
+    lock.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i> ';
+    lock.appendChild(document.createTextNode('1着確率は Standard / Premium 会員限定です。 '));
     var a = document.createElement('a');
     a.href = 'mypage.php#planCardStandard';
     a.textContent = 'プランをアップグレード';
@@ -525,7 +527,7 @@ function buildOriginalTable(predictions, aiLocked) {
 
     var tdTotal = document.createElement('td');
     tdTotal.className = 'score-total';
-    tdTotal.textContent = aiLocked ? '🔒' : (p.score_total != null ? Number(p.score_total).toFixed(1) + '%' : '-');
+    if (aiLocked) tdTotal.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i>'; else tdTotal.textContent = p.score_total != null ? Number(p.score_total).toFixed(1) + '%' : '-';
     tr.appendChild(tdTotal);
 
     tbody.appendChild(tr);

@@ -33,6 +33,7 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - 成績・回収率</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 .back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; }
@@ -71,7 +72,7 @@ table.data-table tr:last-child td { border-bottom: none; }
 
 /* プレミアム限定バナー */
 .premium-lock { text-align: center; padding: 30px 16px; }
-.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; color: var(--sub); }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 .premium-lock a:hover { background: var(--gold); }
@@ -168,7 +169,7 @@ svg.trend-chart { width: 100%; height: auto; }
       <div id="dailyResult"><div class="loading">読み込み中...</div></div>
     <?php else: ?>
       <div class="premium-lock">
-        <span class="premium-lock-icon">&#128274;</span>
+        <span class="premium-lock-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
         <p>日別推移グラフは Standard / Premium プラン限定機能です。</p>
         <a href="mypage.php#planCardStandard">プランをアップグレード</a>
       </div>
@@ -196,7 +197,7 @@ svg.trend-chart { width: 100%; height: auto; }
       <div id="venueResult"><div class="loading">読み込み中...</div></div>
     <?php else: ?>
       <div class="premium-lock">
-        <span class="premium-lock-icon">&#128274;</span>
+        <span class="premium-lock-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
         <p>会場別の内訳は Standard / Premium プラン限定機能です。</p>
         <a href="mypage.php#planCardStandard">プランをアップグレード</a>
       </div>
@@ -210,7 +211,7 @@ svg.trend-chart { width: 100%; height: auto; }
       <div id="compareResult"><div class="loading">読み込み中...</div></div>
     <?php else: ?>
       <div class="premium-lock">
-        <span class="premium-lock-icon">&#128274;</span>
+        <span class="premium-lock-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
         <p>戦略比較表は Standard / Premium プラン限定機能です。</p>
         <a href="mypage.php#planCardStandard">プランをアップグレード</a>
       </div>
@@ -235,7 +236,7 @@ svg.trend-chart { width: 100%; height: auto; }
       <div id="venueCmpChartResult"><div class="loading">読み込み中...</div></div>
     <?php else: ?>
       <div class="premium-lock">
-        <span class="premium-lock-icon">&#128274;</span>
+        <span class="premium-lock-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
         <p>会場横断の的中率比較は Premium プラン限定機能です。</p>
         <a href="mypage.php#planCardPremium">プランをアップグレード</a>
       </div>
@@ -249,7 +250,7 @@ svg.trend-chart { width: 100%; height: auto; }
       <div id="raceDetailResult"><div class="loading">読み込み中...</div></div>
     <?php else: ?>
       <div class="premium-lock">
-        <span class="premium-lock-icon">&#128274;</span>
+        <span class="premium-lock-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
         <p>個別レースの予想の根拠は Standard / Premium プラン限定機能です。</p>
         <a href="mypage.php#planCardStandard">プランをアップグレード</a>
       </div>

@@ -78,6 +78,33 @@ final class DesignTokensTest extends TestCase
         $this->assertStringContainsString('.venue-banner { background: var(--navy);', $this->src('races.php'));
     }
 
+    /** UI に絵文字を使わない(アイコンは Font Awesome)。▶ ◀ ⬇ は iPhone で絵文字表示になるので同じ扱い */
+    public function test_no_emoji_in_ui(): void
+    {
+        $emoji = '/[\x{1F000}-\x{1FAFF}\x{2600}-\x{26FF}\x{2700}-\x{27BF}\x{2B00}-\x{2BFF}\x{23E9}-\x{23FA}\x{25B6}\x{25C0}\x{FE0F}]/u';
+        foreach ($this->uiFiles() as $f) {
+            $s = $this->src($f);
+            // &#128274; のような文字参照も実体に戻して調べる
+            $decoded = preg_replace_callback('/&#(\d+);|&#x([0-9a-fA-F]+);/', function ($m) {
+                return mb_chr($m[1] !== '' ? (int)$m[1] : hexdec($m[2]), 'UTF-8');
+            }, $s);
+            preg_match_all($emoji, $decoded, $m);
+            $this->assertSame([], $m[0], "$f に絵文字が残っている");
+        }
+        foreach (['ai-predict.php', 'strategy.php'] as $f) {
+            $this->assertStringContainsString("var POS_LABELS = ['1着', '2着', '3着'];", $this->src($f));
+        }
+        foreach (['ai-predict.php', 'predictions.php', 'predict.php', 'strategy.php', 'prediction-factors.js'] as $f) {
+            $this->assertStringContainsString('fa-solid fa-lock', $this->src($f), "$f: 鍵は Font Awesome");
+        }
+        $this->assertStringContainsString('解説を作成中', $this->src('ai-predict.php'));
+        $this->assertStringContainsString('fa-spinner fa-spin', $this->src('ai-predict.php'));
+        $this->assertStringContainsString('生成AIで作成しています', $this->src('ai-predict.php'), '見出しから AI を外し、本文の注記で伝える');
+        foreach (['my-picks.php', 'mypage.php'] as $f) {
+            $this->assertDoesNotMatchRegularExpression("/しました！/u", $this->src($f), "$f: 成功メッセージに「！」を付けない");
+        }
+    }
+
     public function test_lane_colors_follow_the_official_six(): void
     {
         foreach (['ai-predict.php', 'predict.php', 'predictions.php', 'racelist.php', 'races.php', 'result.php'] as $f) {

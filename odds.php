@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - オッズ</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 .header-left { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
@@ -115,8 +116,8 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
       <div class="race-bar-detail" id="raceBarDetail"></div>
     </div>
     <div class="race-bar-right">
-      <a class="nav-btn" id="btnPrev">&#9664; 前R</a>
-      <a class="nav-btn" id="btnNext">次R &#9654;</a>
+      <a class="nav-btn" id="btnPrev"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> 前R</a>
+      <a class="nav-btn" id="btnNext">次R <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
     </div>
   </div>
 

@@ -37,9 +37,9 @@ if (!current_user()) {
     .plan-card-price.price-premium { color: var(--gold); }
     .plan-card-features { list-style: none; padding: 0; margin: 0 0 16px; text-align: left; font-size: 13px; color: var(--sub); }
     .plan-card-features li { padding: 3px 0; }
-    .plan-card-features li::before { content: '✓ '; color: var(--navy); font-weight: bold; }
+    .plan-card-features li::before { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; margin-right: 6px; color: var(--navy); }
     .plan-card-features li.disabled { color: var(--sub); }
-    .plan-card-features li.disabled::before { content: '✗ '; color: var(--sub); }
+    .plan-card-features li.disabled::before { content: '\f00d'; color: var(--sub); }
     .plan-current-badge { display: inline-block; background: var(--navy); color: var(--surface); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-bottom: 8px; }
     .plan-current-badge.badge-premium { background: var(--gold); }
     .btn-plan-change { width: 100%; padding: 9px 0; border-radius: 4px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; background: var(--navy); color: var(--surface); transition: background 0.2s; }
@@ -189,7 +189,7 @@ if (!current_user()) {
         return '<div style="background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; text-align: center; position: relative;">' +
                  '<img src="' + imgSrc + '" alt="' + displayName + '" style="width: 100%; height: 110px; object-fit: cover; display: block;">' +
                  '<div style="padding: 8px 6px; font-size: 13px; font-weight: bold; color: var(--ink); background: var(--surface); border-top: 1px solid var(--line);">' +
-                   '★ ' + displayName +
+                   '<i class="fa-solid fa-star" style="color:var(--gold)" aria-hidden="true"></i> ' + displayName +
                  '</div>' +
                '</div>';
       }).join('');
@@ -308,7 +308,7 @@ if (!current_user()) {
               currentUserPlan = plan;
               var planLabel = { free: 'Free', standard: 'Standard', premium: 'Premium' };
               msgEl.style.background = 'var(--navy-weak)'; msgEl.style.color = 'var(--navy)';
-              msgEl.textContent = '✓ プランを ' + planLabel[plan] + ' に変更しました！';
+              msgEl.textContent = 'プランを ' + planLabel[plan] + ' に変更しました';
               if (document.getElementById('profilePlan')) {
                 document.getElementById('profilePlan').textContent = planLabel[plan] + ' 会員';
               }
@@ -358,7 +358,7 @@ if (!current_user()) {
           var data = await res.json();
           if (res.ok) {
             messageEl.style.background = 'var(--navy-weak)'; messageEl.style.color = 'var(--navy)';
-            messageEl.textContent = '✓ パスワードを正常に変更しました！';
+            messageEl.textContent = 'パスワードを変更しました';
             passwordInput.value = ''; confirmInput.value = '';
           } else {
             messageEl.style.background = 'var(--minus-weak)'; messageEl.style.color = 'var(--minus)';

@@ -50,6 +50,7 @@ $STRATS = [
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - 艇王について</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <style>
 .container { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }

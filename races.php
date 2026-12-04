@@ -187,7 +187,7 @@
   </main>
 </div>
 
-<button id="scrollToTopBtn" class="page-top-btn" onclick="scrollToTop()">▲</button>
+<button id="scrollToTopBtn" class="page-top-btn" onclick="scrollToTop()" aria-label="ページの先頭へ"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
 
 <script>
 var params = new URLSearchParams(location.search);

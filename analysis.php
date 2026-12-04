@@ -14,10 +14,11 @@ $isPremium       = ($plan === 'premium');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - データ分析</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 .premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; text-align: center; padding: 40px 20px; margin: 0 auto; max-width: 1000px; }
-.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; color: var(--sub); }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 .premium-lock a:hover { background: var(--gold); }
@@ -239,7 +240,7 @@ table.adv-table tr.adv-rank1 { background: var(--gold-weak); }
       </div>
 <?php if (!$isPremium): ?>
       <!-- PHPサーバー側でレンダリングして高度検索フォームのフィールド構成をソースから隠す -->
-      <div class="adv-lock">&#128274; 高度検索はPremiumプラン限定です。複合条件（選手名・天候・コース・期間など）で絞り込めます。<a href="mypage.php#planCardPremium">プランをアップグレード &rsaquo;</a></div>
+      <div class="adv-lock"><i class="fa-solid fa-lock" aria-hidden="true"></i> 高度検索はPremiumプラン限定です。複合条件（選手名・天候・コース・期間など）で絞り込めます。<a href="mypage.php#planCardPremium">プランをアップグレード &rsaquo;</a></div>
 <?php else: ?>
       <div id="advSearchForm">
         <div class="adv-section-lbl">選手名（部分一致）</div>
@@ -291,7 +292,7 @@ table.adv-table tr.adv-rank1 { background: var(--gold-weak); }
         </div>
 
         <button class="adv-btn" id="advSearchBtn">高度検索を実行</button>
-        <button class="adv-btn adv-btn-export" id="advExportBtn" style="display:none;">&#11015; 検索結果をCSVダウンロード</button>
+        <button class="adv-btn adv-btn-export" id="advExportBtn" style="display:none;"><i class="fa-solid fa-download" aria-hidden="true"></i> 検索結果をCSVダウンロード</button>
       </div>
       <div id="advSearchResult"></div>
 <?php endif; ?>
@@ -325,7 +326,7 @@ if (!IS_STANDARD_PLUS) {
   (function() {
     // JS側でロックUIを差し込む。PHPでパネルを非表示にするとページロード時にAPIを叩かないが
     // ロックUIの差し込みをPHPで行うとパネル自体をソースから読めてしまうため、JSで上書きする
-    var lockHtml = '<div class="premium-lock" style="padding:24px 16px;"><span class="premium-lock-icon">&#128274;</span><p>Standard / Premiumプランでご利用いただけます。</p><a href="mypage.php#planCardStandard">プランをアップグレード</a></div>';
+    var lockHtml = '<div class="premium-lock" style="padding:24px 16px;"><span class="premium-lock-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span><p>Standard / Premiumプランでご利用いただけます。</p><a href="mypage.php#planCardStandard">プランをアップグレード</a></div>';
     ['#panel-venue .card', '#panel-search .card'].forEach(function(sel) {
       var el = document.querySelector(sel);
       if (el) el.innerHTML = lockHtml;
@@ -575,7 +576,7 @@ function renderCompactTable(data, metric) {
     var tdRank = document.createElement('td');
     var badge = document.createElement('span');
     badge.className = 'rank-badge' + (idx === 0 ? ' top1' : '');
-    badge.textContent = idx === 0 ? '★1' : String(idx + 1);
+    badge.innerHTML = idx === 0 ? '<i class="fa-solid fa-star" style="color:var(--gold)" aria-hidden="true"></i>1' : String(idx + 1);
     tdRank.appendChild(badge);
     tr.appendChild(tdRank);
 
@@ -643,7 +644,7 @@ document.getElementById('showFullRankingBtn').addEventListener('click', function
   var full = document.getElementById('rankingFull');
   if (!IS_STANDARD_PLUS) {
     full.style.display = 'block';
-    full.innerHTML = '<div class="premium-lock" style="padding:20px;"><span class="premium-lock-icon">&#128274;</span><p>ランキング全件表示はStandard / Premiumプランでご利用いただけます。</p><a href="mypage.php#planCardStandard">プランをアップグレード</a></div>';
+    full.innerHTML = '<div class="premium-lock" style="padding:20px;"><span class="premium-lock-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span><p>ランキング全件表示はStandard / Premiumプランでご利用いただけます。</p><a href="mypage.php#planCardStandard">プランをアップグレード</a></div>';
     full.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     this.textContent = '一覧を閉じる';
     return;
@@ -696,7 +697,7 @@ function renderPlayersTable(data) {
     var tdRank = document.createElement('td');
     var badge = document.createElement('span');
     badge.className = 'rank-badge' + (idx === 0 ? ' top1' : '');
-    badge.textContent = idx === 0 ? '★1' : String(idx + 1);
+    badge.innerHTML = idx === 0 ? '<i class="fa-solid fa-star" style="color:var(--gold)" aria-hidden="true"></i>1' : String(idx + 1);
     tdRank.appendChild(badge);
     tr.appendChild(tdRank);
 

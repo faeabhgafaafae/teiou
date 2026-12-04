@@ -71,7 +71,7 @@ function createVenueCard(venueName, venueData) {
   var starStyle = isFav ? 'color: var(--gold); font-weight: 900;' : 'color: var(--sub); font-weight: 400;';
 
   var starButton = '<span class="fav-star-btn" style="font-size:18px; ' + starStyle + ' cursor:pointer; z-index:10; position:relative; transition: transform 0.1s;" ' +
-                   'onclick="event.stopPropagation(); event.preventDefault(); toggleFavoriteVenue(\'' + venueName + '\'); return false;">★</span>';
+                   'onclick="event.stopPropagation(); event.preventDefault(); toggleFavoriteVenue(\'' + venueName + '\'); return false;" aria-label="お気に入り"><i class="fa-solid fa-star" aria-hidden="true"></i></span>';
 
   if (!isActive) {
     return '<div class="venue-card inactive">' +
@@ -228,7 +228,7 @@ async function fetchFavoriteVenues() {
   }
 }
 
-// ★ボタンを押したときにDBと通信して切り替える関数
+// お気に入り(星)ボタンを押したときにDBと通信して切り替える関数
 async function toggleFavoriteVenue(venueName) {
   try {
     var res = await fetch('toggle_favorite.php', {

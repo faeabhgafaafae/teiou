@@ -74,7 +74,8 @@ function renderPredictionFactors(factors) {
 function renderFactorsLock() {
   var lock = document.createElement('div');
   lock.style.cssText = 'background:var(--gold-weak); border:1px solid var(--line); border-radius:4px; padding:8px 12px; text-align:center; font-size:11px; color:var(--gold);';
-  lock.appendChild(document.createTextNode('🔒 1着確率と予想の根拠は Standard / Premium 会員限定です '));
+  lock.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i> ';
+  lock.appendChild(document.createTextNode('1着確率と予想の根拠は Standard / Premium 会員限定です '));
   var a = document.createElement('a');
   a.href = 'mypage.php#planCardStandard';
   a.textContent = 'プランをアップグレード';

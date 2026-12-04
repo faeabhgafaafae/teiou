@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - 予想</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -220,11 +221,11 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .ct-odds-val { font-size: 13px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
 .ct-odds-val.ct-max { color: var(--gold); }
 .ct-odds-none { font-size: 13px; color: var(--sub); }
-.ct-icon { font-size: 11px; margin-left: 1px; }
+.ct-icon { font-size: 11px; margin-left: 1px; color: var(--gold); }
 .ct-cost-val { font-size: 12px; color: var(--sub); }
 .ct-payout-val { font-size: 12px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ct-rate-val { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
-.ct-hit-mark { font-size: 13px; margin-right: 2px; }
+.ct-hit-mark { font-size: 13px; margin-right: 2px; color: var(--gold); }
 /* 締切後に作られた買い目(成績対象外)。結果と一致しても「的中」の色・印にしない */
 .banner-uncounted { background: var(--bg); border: 1px dashed var(--line); }
 .banner-uncounted .banner-label { color: var(--sub); font-weight: 700; }
@@ -232,7 +233,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .banner-uncounted .banner-note { font-size: 11px; color: var(--sub); margin-top: 4px; }
 .ct-row.ct-matched { background: var(--bg); border-left: 3px dashed var(--line); padding-left: 13px; }
 .ct-matched-mark { font-size: 10px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; margin-right: 4px; }
-.ct-pika-mark { font-size: 13px; margin-right: 2px; }
+.ct-pika-mark { font-size: 13px; margin-right: 2px; color: var(--gold); }
 
 .show-all-btn { display: block; width: 100%; padding: 11px 16px; border: none; border-top: 1px solid var(--line); background: var(--bg); font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; text-align: center; }
 .show-all-btn:hover { background: var(--navy-weak); }
@@ -360,8 +361,8 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
       <div class="race-bar-detail" id="raceBarDetail"></div>
     </div>
     <div class="race-bar-right">
-      <a class="nav-btn" id="btnPrev">&#9664; 前R</a>
-      <a class="nav-btn" id="btnNext">次R &#9654;</a>
+      <a class="nav-btn" id="btnPrev"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> 前R</a>
+      <a class="nav-btn" id="btnNext">次R <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
     </div>
   </div>
 
@@ -391,8 +392,9 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
     </div>
 
     <div id="aiExplainSection" style="display:none; background:var(--surface); border:1px solid var(--line); border-radius:8px; margin-top:16px; overflow:hidden;">
-      <h3 style="font-size:14px; font-weight:700; color:var(--ink); padding:14px 16px; border-bottom:1px solid var(--line); margin:0;">&#129302; AI&#35299;&#35500;</h3>
+      <h3 style="font-size:14px; font-weight:700; color:var(--ink); padding:14px 16px; border-bottom:1px solid var(--line); margin:0;">&#35299;&#35500;</h3>
       <div id="aiExplainBody" style="padding:14px 16px; font-size:13px; line-height:1.7; color:var(--ink);">&#35299;&#35500;&#12434;&#29983;&#25104;&#20013;...</div>
+      <p style="padding:0 16px 12px; margin:0; font-size:12px; color:var(--sub);">解説文は生成AIで作成しています。数値は予想ページの表と同じものです。</p>
     </div>
 
   </div>
@@ -400,7 +402,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   <div id="strategySection">
     <div class="note-box">各戦略の全期間実績と今レースの買い目を表示します。</div>
     <div class="pikaichi-bar" id="pikaichiBar" style="display:none">
-      <button class="pikaichi-toggle" id="pikaichiToggle">&#11088; ピカイチのみを表示</button>
+      <button class="pikaichi-toggle" id="pikaichiToggle"><i class="fa-solid fa-star" style="color:var(--gold)" aria-hidden="true"></i> ピカイチのみを表示</button>
     </div>
     <div id="strategyArea">
       <div class="loading"><div class="loading-spinner"></div>データを取得中...</div>
@@ -556,7 +558,7 @@ function renderPredCard(r, rank) {
   var scoreEl = document.createElement('div');
   scoreEl.className = 'pred-score-total';
   // 1着確率(%)。Free・未ログインは鍵(予測順位はカードの並びで公開)
-  scoreEl.textContent = r.score != null ? Number(r.score).toFixed(1) + '%' : '🔒';
+  if (r.score != null) scoreEl.textContent = Number(r.score).toFixed(1) + '%'; else scoreEl.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i>';
 
   var stackWrap = document.createElement('div');
   stackWrap.className = 'score-stack-wrap';
@@ -572,7 +574,7 @@ function renderPredCard(r, rank) {
   stackWrap.appendChild(stack);
   var chevron = document.createElement('div');
   chevron.className = 'accordion-chevron';
-  chevron.innerHTML = '&#9660;';
+  chevron.innerHTML = '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
   stackWrap.appendChild(chevron);
 
   var rates = document.createElement('div');
@@ -616,11 +618,11 @@ function renderPredCard(r, rank) {
   row.onclick = function() {
     if (detail.style.display === 'none') {
       detail.style.display = 'block';
-      chevron.innerHTML = '&#9650;';
+      chevron.innerHTML = '<i class="fa-solid fa-chevron-up" aria-hidden="true"></i>';
       loadPersonalExplain(r.player_id);
     } else {
       detail.style.display = 'none';
-      chevron.innerHTML = '&#9660;';
+      chevron.innerHTML = '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
     }
   };
 
@@ -788,7 +790,7 @@ function loadPersonalExplain(playerId) {
   if (!box) return;
   if (userPlan === 'free') {
     box.style.cssText = 'background:var(--bg);border-radius:4px;padding:8px;margin-top:8px;font-size:12px;line-height:1.6;color:var(--sub);display:block;text-align:center';
-    box.textContent = '🔒 個別解説はStandardプラン以上で利用できます';
+    box.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i> 個別解説はStandardプラン以上で利用できます';
     return;
   }
   if (personalExplainCache) {
@@ -800,12 +802,12 @@ function loadPersonalExplain(playerId) {
     return;
   }
   if (personalExplainLoading) {
-    box.textContent = '💬 解説を生成中...';
+    box.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 解説を作成中';
     box.style.display = '';
     return;
   }
   personalExplainLoading = true;
-  box.textContent = '💬 解説を生成中...';
+  box.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 解説を作成中';
   box.style.display = '';
   var raceId = currentRaceId;
   var url = 'gemini_explain.php?race_id=' + raceId + '&type=personal';
@@ -822,8 +824,8 @@ function loadPersonalExplain(playerId) {
 
 // AI解説はログインが必要(gemini_explain.php)。未ログインはログイン・新規登録へ誘導する
 function showExplainLoginPrompt(body) {
-  body.textContent = '';
-  body.appendChild(document.createTextNode('🔒 AI解説はログインすると読めます(無料の会員登録で利用できます)。 '));
+  body.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i> ';
+  body.appendChild(document.createTextNode('解説はログインすると読めます(無料の会員登録で利用できます)。 '));
   var login = document.createElement('a');
   login.href = 'login.html';
   login.textContent = 'ログイン';
@@ -854,8 +856,8 @@ async function loadExplain(raceId) {
       return;
     }
     if (res.status === 403) {
-      body.textContent = '';
-      body.appendChild(document.createTextNode('🔒 AI解説は Standard / Premium 会員限定です。 '));
+      body.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i> ';
+      body.appendChild(document.createTextNode('解説は Standard / Premium 会員限定です。 '));
       var up = document.createElement('a');
       up.href = 'mypage.php#planCardStandard';
       up.textContent = 'プランをアップグレード';
@@ -953,7 +955,7 @@ function makeBanner(stratIsHit, hitCombo, hitOdds, hitPayout) {
     }
     if (hitPayout !== null && hitPayout !== undefined) {
       var payEl = document.createElement('div'); payEl.className = 'banner-payout-txt';
-      payEl.textContent = '▶ ' + Number(hitPayout).toLocaleString() + '円';
+      payEl.textContent = Number(hitPayout).toLocaleString() + '円';
       row.appendChild(payEl);
     }
   } else {
@@ -1016,11 +1018,11 @@ function makeComboRow(item, maxOdds, isFinished) {
 
   var comboCell = document.createElement('div'); comboCell.className = 'ct-col-combo';
   if (isPika) {
-    var pikaMark = document.createElement('span'); pikaMark.className = 'ct-pika-mark'; pikaMark.textContent = '⭐';
+    var pikaMark = document.createElement('span'); pikaMark.className = 'ct-pika-mark'; pikaMark.innerHTML = '<i class="fa-solid fa-star" aria-hidden="true"></i>';
     comboCell.appendChild(pikaMark);
   }
   if (isHit) {
-    var mark = document.createElement('span'); mark.className = 'ct-hit-mark'; mark.textContent = '⭐';
+    var mark = document.createElement('span'); mark.className = 'ct-hit-mark'; mark.innerHTML = '<i class="fa-solid fa-star" aria-hidden="true"></i>';
     comboCell.appendChild(mark);
   }
   if (isMatched) {
@@ -1043,7 +1045,7 @@ function makeComboRow(item, maxOdds, isFinished) {
     oddsVal.textContent = Number(item.odds).toFixed(1) + '倍';
     oddsCell.appendChild(oddsVal);
     if (isMax && !isHit) {
-      var icon = document.createElement('span'); icon.className = 'ct-icon'; icon.textContent = '⭐';
+      var icon = document.createElement('span'); icon.className = 'ct-icon'; icon.innerHTML = '<i class="fa-solid fa-star" aria-hidden="true"></i>';
       oddsCell.appendChild(icon);
     }
   } else {
@@ -1136,7 +1138,7 @@ function renderStrategySection(strat, def, statRow, ctx) {
   hdr.appendChild(statsWrap);
 
   var toggleBtn = document.createElement('button'); toggleBtn.className = 'strat-toggle';
-  toggleBtn.textContent = '閉じる▲';
+  toggleBtn.innerHTML = '閉じる <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>';
   hdr.appendChild(toggleBtn);
 
   section.appendChild(hdr);
@@ -1146,9 +1148,9 @@ function renderStrategySection(strat, def, statRow, ctx) {
 
   hdr.onclick = function() {
     if (expanded) {
-      body.style.display = 'none'; toggleBtn.textContent = '開く▼'; expanded = false;
+      body.style.display = 'none'; toggleBtn.innerHTML = '開く <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>'; expanded = false;
     } else {
-      body.style.display = ''; toggleBtn.textContent = '閉じる▲'; expanded = true;
+      body.style.display = ''; toggleBtn.innerHTML = '閉じる <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>'; expanded = true;
     }
   };
 
@@ -1213,7 +1215,7 @@ function renderStrategySection(strat, def, statRow, ctx) {
   stratApplyFns.push(applyVisibility);
 
   var filterBar = document.createElement('div'); filterBar.className = 'filter-bar';
-  var POS_LABELS = ['1着🔴', '2着⚪', '3着🔵'];
+  var POS_LABELS = ['1着', '2着', '3着'];
 
   for (var pi = 0; pi < 3; pi++) {
     (function(posIdx) {
@@ -1369,7 +1371,7 @@ function renderComparisonView(comboData, statsMap) {
     lockDiv.className = 'comp-lock';
     var lockMsg = document.createElement('div');
     lockMsg.className = 'comp-lock-msg';
-    lockMsg.textContent = '🔒 戦略比較ビューはPremium限定です';
+    lockMsg.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i> 戦略比較ビューはPremium限定です';
     var lockBtn = document.createElement('a');
     lockBtn.className = 'comp-lock-btn';
     lockBtn.href = 'plan.php';

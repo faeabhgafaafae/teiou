@@ -10,6 +10,7 @@ $displayDate = date('n月j日', strtotime($today)) . ' (' . $weekDays[date('w', 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - 予測レース</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 .header-left { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
@@ -131,7 +132,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   </div>
 
   <div class="ai-locked-banner" id="aiLockedBanner" style="display:none">
-    <span>🔒 1着確率・自信度は Standard / Premium 会員限定です(予測1位はどなたでも見られます)。</span>
+    <span><i class="fa-solid fa-lock" aria-hidden="true"></i> 1着確率・自信度は Standard / Premium 会員限定です(予測1位はどなたでも見られます)。</span>
     <a href="mypage.php#planCardStandard">プランをアップグレード</a>
   </div>
 
@@ -352,7 +353,7 @@ function renderPick(pickRow, confEl, predictions) {
   if (rank1.score_total == null) {
     var lockEl = document.createElement('span');
     lockEl.className = 'prc-pick-score';
-    lockEl.textContent = '🔒';
+    lockEl.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i>';
     lockEl.title = '1着確率・自信度は Standard / Premium 会員限定';
     pickRow.appendChild(lockEl);
     return;

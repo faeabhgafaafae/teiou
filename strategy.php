@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - 戦略別予想</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -95,11 +96,11 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .ct-odds-val { font-size: 13px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
 .ct-odds-val.ct-max { color: var(--gold); }
 .ct-odds-none { font-size: 13px; color: var(--sub); }
-.ct-icon { font-size: 11px; margin-left: 1px; }
+.ct-icon { font-size: 11px; margin-left: 1px; color: var(--gold); }
 .ct-cost-val { font-size: 12px; color: var(--sub); }
 .ct-payout-val { font-size: 12px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ct-rate-val { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
-.ct-hit-mark { font-size: 13px; margin-right: 2px; }
+.ct-hit-mark { font-size: 13px; margin-right: 2px; color: var(--gold); }
 /* 締切後に作られた買い目(成績対象外)。結果と一致しても「的中」の色・印にしない */
 .banner-uncounted { background: var(--bg); border: 1px dashed var(--line); }
 .banner-uncounted .banner-label { color: var(--sub); font-weight: 700; }
@@ -125,7 +126,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 }
 
 .premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; text-align: center; padding: 40px 20px; }
-.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; color: var(--sub); }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 .premium-lock a:hover { background: var(--gold); }
@@ -285,7 +286,7 @@ function makeBanner(stratIsHit, hitCombo, hitOdds, hitPayout) {
     }
     if (hitPayout !== null && hitPayout !== undefined) {
       var payEl = document.createElement('div'); payEl.className = 'banner-payout-txt';
-      payEl.textContent = '▶ ' + Number(hitPayout).toLocaleString() + '円';
+      payEl.textContent = Number(hitPayout).toLocaleString() + '円';
       row.appendChild(payEl);
     }
   } else {
@@ -348,7 +349,7 @@ function makeComboRow(item, maxOdds, isFinished) {
 
   var comboCell = document.createElement('div'); comboCell.className = 'ct-col-combo';
   if (isHit) {
-    var mark = document.createElement('span'); mark.className = 'ct-hit-mark'; mark.textContent = '⭐';
+    var mark = document.createElement('span'); mark.className = 'ct-hit-mark'; mark.innerHTML = '<i class="fa-solid fa-star" aria-hidden="true"></i>';
     comboCell.appendChild(mark);
   }
   if (isMatched) {
@@ -371,7 +372,7 @@ function makeComboRow(item, maxOdds, isFinished) {
     oddsVal.textContent = Number(item.odds).toFixed(1) + '倍';
     oddsCell.appendChild(oddsVal);
     if (isMax && !isHit) {
-      var icon = document.createElement('span'); icon.className = 'ct-icon'; icon.textContent = '⭐';
+      var icon = document.createElement('span'); icon.className = 'ct-icon'; icon.innerHTML = '<i class="fa-solid fa-star" aria-hidden="true"></i>';
       oddsCell.appendChild(icon);
     }
   } else {
@@ -459,7 +460,7 @@ function renderStrategySection(strat, def, statRow, ctx) {
   hdr.appendChild(statsWrap);
 
   var toggleBtn = document.createElement('button'); toggleBtn.className = 'strat-toggle';
-  toggleBtn.textContent = '閉じる▲';
+  toggleBtn.innerHTML = '閉じる <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>';
   hdr.appendChild(toggleBtn);
 
   section.appendChild(hdr);
@@ -470,9 +471,9 @@ function renderStrategySection(strat, def, statRow, ctx) {
 
   hdr.onclick = function() {
     if (expanded) {
-      body.style.display = 'none'; toggleBtn.textContent = '開く▼'; expanded = false;
+      body.style.display = 'none'; toggleBtn.innerHTML = '開く <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>'; expanded = false;
     } else {
-      body.style.display = ''; toggleBtn.textContent = '閉じる▲'; expanded = true;
+      body.style.display = ''; toggleBtn.innerHTML = '閉じる <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>'; expanded = true;
     }
   };
 
@@ -533,7 +534,7 @@ function renderStrategySection(strat, def, statRow, ctx) {
 
   // フィルターバー
   var filterBar = document.createElement('div'); filterBar.className = 'filter-bar';
-  var POS_LABELS = ['1着🔴', '2着⚪', '3着🔵'];
+  var POS_LABELS = ['1着', '2着', '3着'];
 
   for (var pi = 0; pi < 3; pi++) {
     (function(posIdx) {
@@ -666,7 +667,7 @@ function renderPremiumLock() {
   lock.className = 'premium-lock';
   var icon = document.createElement('span');
   icon.className = 'premium-lock-icon';
-  icon.textContent = '🔒';
+  icon.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i>';
   var p = document.createElement('p');
   p.textContent = '戦略別の買い目候補はStandard/Premium会員限定です。';
   var a = document.createElement('a');

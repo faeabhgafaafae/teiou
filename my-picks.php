@@ -24,6 +24,7 @@ $pre_combo    = htmlspecialchars($_GET['combo']    ?? '', ENT_QUOTES);
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>艇王 - マイ的中トラッカー</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 .back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; }
@@ -31,7 +32,7 @@ $pre_combo    = htmlspecialchars($_GET['combo']    ?? '', ENT_QUOTES);
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .container { max-width: 900px; margin: 0 auto; padding: 20px 16px; }
 .premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; text-align: center; padding: 40px 20px; margin: 20px auto; max-width: 500px; }
-.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+.premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; color: var(--sub); }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 .note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
@@ -119,7 +120,7 @@ svg.trend-chart { width: 100%; height: auto; }
 
 <?php if (!$isPremium): ?>
 <div class="premium-lock">
-  <span class="premium-lock-icon">&#128274;</span>
+  <span class="premium-lock-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
   <p>マイ的中トラッカーはPremium会員限定機能です。<br>自分の買い目を記録して的中率・回収率を管理できます。</p>
   <a href="mypage.php#planCardPremium">プランをアップグレード</a>
 </div>
@@ -186,7 +187,7 @@ svg.trend-chart { width: 100%; height: auto; }
         <input type="number" id="cost" placeholder="100" min="100" step="100" style="width:90px;">
       </div>
       <div style="margin-top:4px;">
-        <button class="btn-record" id="savePickBtn">&#9654; 買い目を記録する</button>
+        <button class="btn-record" id="savePickBtn">買い目を記録する</button>
       </div>
       <div id="saveMsg" style="margin-top:10px;"></div>
     </div>
@@ -196,7 +197,7 @@ svg.trend-chart { width: 100%; height: auto; }
   <div class="card">
     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
       <h2 style="margin-bottom:0;">記録済み買い目</h2>
-      <a class="btn-export" href="export_user_picks.php" target="_blank" rel="noopener">&#11015; CSVダウンロード</a>
+      <a class="btn-export" href="export_user_picks.php" target="_blank" rel="noopener"><i class="fa-solid fa-download" aria-hidden="true"></i> CSVダウンロード</a>
     </div>
     <div class="filter-row">
       <label>賭式:</label>
@@ -407,7 +408,7 @@ document.getElementById('savePickBtn').addEventListener('click', async function(
     if (!res.ok) throw new Error(data.message || data.error || '保存に失敗しました');
 
     msgEl.className = 'success-msg';
-    msgEl.textContent = '✓ 記録しました！';
+    msgEl.textContent = '記録しました';
     document.getElementById('combo').value = '';
     document.getElementById('cost').value  = '';
     loadPicks();
@@ -743,15 +744,15 @@ function renderPicksList() {
 
     var hitIcon, payoutText, payoutClass;
     if (p.is_hit === 1) {
-      hitIcon    = '<span class="hit-icon">&#9989;</span>';
+      hitIcon    = '<span class="hit-icon" title="的中"><i class="fa-solid fa-circle-check" style="color:var(--gold)" aria-hidden="true"></i></span>';
       payoutText = p.payout.toLocaleString() + '円';
       payoutClass = 'payout-plus';
     } else if (p.is_hit === 0) {
-      hitIcon    = '<span class="hit-icon">&#10060;</span>';
+      hitIcon    = '<span class="hit-icon" title="不的中"><i class="fa-solid fa-xmark" style="color:var(--sub)" aria-hidden="true"></i></span>';
       payoutText = '0円';
       payoutClass = 'payout-minus';
     } else {
-      hitIcon    = '<span class="hit-icon" title="レース結果未入力">&#9201;</span>';
+      hitIcon    = '<span class="hit-icon" title="レース結果未入力"><i class="fa-regular fa-clock" style="color:var(--sub)" aria-hidden="true"></i></span>';
       payoutText = '-';
       payoutClass = 'payout-pending';
     }
