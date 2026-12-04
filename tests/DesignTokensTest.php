@@ -114,7 +114,7 @@ final class DesignTokensTest extends TestCase
         $this->assertStringContainsString('var PAGE_IS_TODAY = ', $idx, '開催中かどうかは見出しと同じくサーバーの日付で決める');
         foreach (['login.html', 'register.html'] as $f) {
             $s = $this->src($f);
-            $this->assertStringContainsString('<link rel="stylesheet" href="style.css">', $s, "$f: 共通のヘッダー・背景");
+            $this->assertStringContainsString('<link rel="stylesheet" href="style.css?v=', $s, "$f: 共通のヘッダー・背景");
             $this->assertStringContainsString('<img src="艇王.jpg"', $s, "$f: ロゴ入りヘッダー");
             $this->assertDoesNotMatchRegularExpression('/^header \{/m', $s, "$f: 独自のヘッダー装飾を持たない");
         }

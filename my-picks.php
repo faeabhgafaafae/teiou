@@ -99,7 +99,7 @@ svg.trend-chart { width: 100%; height: auto; }
   .summary-grid { grid-template-columns: repeat(2, 1fr); }
 }
 </style>
-<script src="venue-display.js"></script>
+<script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 </head>
 <body>
 
@@ -241,7 +241,7 @@ svg.trend-chart { width: 100%; height: auto; }
 
 </div>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=<?= filemtime(__DIR__ . '/common-header.js') ?>"></script>
 <script>
 
 var ALL_VENUES = [

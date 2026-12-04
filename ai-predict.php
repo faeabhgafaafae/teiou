@@ -336,7 +336,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .comp-con-odds { font-size:12px; font-weight:700; color:var(--navy); font-variant-numeric:tabular-nums; flex-shrink:0; }
 @media (max-width:600px) { .comp-grid { grid-template-columns:repeat(2,1fr); } .comp-col-sub { display:none; } }
 </style>
-<script src="venue-display.js"></script>
+<script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 <script src="strategy-colors.js?v=<?php echo (int)@filemtime(__DIR__ . '/strategy-colors.js'); ?>"></script>
 <script src="prediction-factors.js?v=<?php echo (int)@filemtime(__DIR__ . '/prediction-factors.js'); ?>"></script>
 </head>
@@ -434,7 +434,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 
 <footer>艇王 &copy; 2026</footer>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=<?= filemtime(__DIR__ . '/common-header.js') ?>"></script>
 <script>
 
 var params = new URLSearchParams(location.search);

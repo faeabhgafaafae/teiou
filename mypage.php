@@ -15,8 +15,8 @@ if (!current_user()) {
   <title>マイページ - 艇王</title>
   <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-  <script src="venue-display.js"></script>
-  <script src="plan-features.js"></script>
+  <script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
+  <script src="plan-features.js?v=<?= filemtime(__DIR__ . '/plan-features.js') ?>"></script>
   <style>
     /* マイページ固有のスタイル */
     .profile-section { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }

@@ -116,7 +116,7 @@ svg.trend-chart { width: 100%; height: auto; }
   .strategy-grid { grid-template-columns: 1fr; }  /* 12px 以上の文字では2列だと項目名が折り返すので1列 */
 }
 </style>
-<script src="venue-display.js"></script>
+<script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 <script src="strategy-colors.js?v=<?php echo (int)@filemtime(__DIR__ . '/strategy-colors.js'); ?>"></script>
 <script src="prediction-factors.js?v=<?php echo (int)@filemtime(__DIR__ . '/prediction-factors.js'); ?>"></script>
 </head>
@@ -262,7 +262,7 @@ svg.trend-chart { width: 100%; height: auto; }
 
 </div>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=<?= filemtime(__DIR__ . '/common-header.js') ?>"></script>
 <script>
 
 var IS_STANDARD_PLUS = <?php echo $isStandardPlus ? 'true' : 'false'; ?>;

@@ -84,7 +84,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   .pw { width: 20px; height: 20px; font-size: 12px; }
 }
 </style>
-<script src="venue-display.js"></script>
+<script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 </head>
 <body>
 
@@ -142,7 +142,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 
 <footer>艇王 &copy; 2026</footer>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=<?= filemtime(__DIR__ . '/common-header.js') ?>"></script>
 <script>
 
 var params = new URLSearchParams(location.search);

@@ -142,7 +142,7 @@ table.adv-table tr.adv-rank1 { background: var(--gold-weak); }
   .stat-row { gap: 6px; }
 }
 </style>
-<script src="venue-display.js"></script>
+<script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 </head>
 <body>
 
@@ -316,7 +316,7 @@ table.adv-table tr.adv-rank1 { background: var(--gold-weak); }
 
 </div>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=<?= filemtime(__DIR__ . '/common-header.js') ?>"></script>
 <script>
 var IS_STANDARD_PLUS = <?php echo $isStandardPlus ? 'true' : 'false'; ?>;
 var IS_PREMIUM       = <?php echo $isPremium      ? 'true' : 'false'; ?>;

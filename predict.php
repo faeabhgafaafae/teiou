@@ -7,7 +7,7 @@
 <title>艇王 - 直前情報</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-<script src="venue-display.js"></script>
+<script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 <style>
 .page-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 16px; }
 

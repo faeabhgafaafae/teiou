@@ -131,7 +131,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 .premium-lock a:hover { background: var(--gold); }
 </style>
-<script src="venue-display.js"></script>
+<script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 <script src="strategy-colors.js?v=<?php echo (int)@filemtime(__DIR__ . '/strategy-colors.js'); ?>"></script>
 </head>
 <body>
@@ -179,7 +179,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 
 <footer>艇王 &copy; 2026</footer>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=<?= filemtime(__DIR__ . '/common-header.js') ?>"></script>
 <script>
 
 var params = new URLSearchParams(location.search);

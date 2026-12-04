@@ -67,7 +67,7 @@ $STRATS = [
 .about-note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-top: 10px; line-height: 1.7; }
 .strat-name { font-weight: 700; white-space: nowrap; }
 </style>
-<script src="venue-display.js"></script>
+<script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 <script src="strategy-colors.js?v=<?php echo (int)@filemtime(__DIR__ . '/strategy-colors.js'); ?>"></script>
 </head>
 <body>
@@ -154,6 +154,6 @@ $STRATS = [
   </div>
   </main>
 </div>
-<script src="common-header.js"></script>
+<script src="common-header.js?v=<?= filemtime(__DIR__ . '/common-header.js') ?>"></script>
 </body>
 </html>
