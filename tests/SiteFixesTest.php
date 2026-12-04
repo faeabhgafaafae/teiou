@@ -72,7 +72,8 @@ final class SiteFixesTest extends TestCase
         $plan = $this->src('plan-features.js');
         $this->assertDoesNotMatchRegularExpression("/label: '(広告非表示|優先サポート)'/u", $plan, '未実装の特典は載せない');
         $this->assertStringNotContainsString('広告非表示', $this->src('sidebar.php'));
-        $this->assertStringContainsString('一部STANDARD+', $this->src('sidebar.php'), '無料部分のある項目');
+        $this->assertStringContainsString('一部 Standard 以上', $this->src('sidebar.php'), '無料部分のある項目');
+        $this->assertStringNotContainsString('STANDARD', $this->src('sidebar.php'), 'プラン名は大文字にしない');
     }
 
     public function test_no_race_day_messages(): void

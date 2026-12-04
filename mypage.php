@@ -136,7 +136,7 @@ if (!current_user()) {
       </div>
 
       <div class="card">
-        <h3 style="font-size: 15px; font-weight: 800; color: var(--ink); margin-bottom: 4px;"><i class="fas fa-trophy" style="margin-right: 8px; color: var(--gold);"></i>マイ的中トラッカー <span class="nav-premium-badge">PREMIUM</span></h3>
+        <h3 style="font-size: 15px; font-weight: 800; color: var(--ink); margin-bottom: 4px;"><i class="fas fa-trophy" style="margin-right: 8px; color: var(--gold);"></i>マイ的中トラッカー <span class="nav-premium-badge">Premium</span></h3>
         <p style="font-size: 13px; color: var(--sub); margin-bottom: 16px;">自分の買い目を登録して、的中実績を記録・管理できます。</p>
         <a href="my-picks.php" class="btn-primary" style="display: inline-block; width: auto; max-width: 220px; padding: 10px 20px; text-align: center; text-decoration: none;">マイ的中トラッカーを開く</a>
       </div>

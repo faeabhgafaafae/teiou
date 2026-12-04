@@ -52,6 +52,19 @@ final class CacheBustingTest extends TestCase
         }
     }
 
+    /** 予想ページの結果欄で「的中！」の小ラベルと「的中」を二重に出さない。プラン名は Premium / Standard 表記 */
+    public function test_small_wording_fixes(): void
+    {
+        foreach (['ai-predict.php', 'strategy.php'] as $f) {
+            $s = file_get_contents($this->root() . '/' . $f);
+            $this->assertStringNotContainsString("'的中！'", $s, "$f: 小ラベルの「的中！」は出さない");
+            $this->assertStringContainsString("title.textContent = stratIsHit ? '的中' : '不的中';", $s);
+        }
+        foreach (['analysis.php', 'mypage.php', 'sidebar.php'] as $f) {
+            $this->assertDoesNotMatchRegularExpression('/>[^<>;=]*(PREMIUM|STANDARD)[^<>;=]*</', file_get_contents($this->root() . '/' . $f), "$f: プラン名を大文字で出さない");
+        }
+    }
+
     public function test_static_html_style_version_matches_style_css(): void
     {
         $css = str_replace("\r\n", "\n", file_get_contents($this->root() . '/style.css'));

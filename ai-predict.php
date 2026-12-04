@@ -961,9 +961,12 @@ function makeBanner(stratIsHit, hitCombo, hitOdds, hitPayout) {
   var banner = document.createElement('div');
   banner.className = 'result-banner ' + (stratIsHit ? 'banner-hit' : 'banner-miss');
 
-  var lbl = document.createElement('div'); lbl.className = 'banner-label';
-  lbl.textContent = stratIsHit ? '的中！' : '今回の結果';
-  banner.appendChild(lbl);
+  // 的中の時は下の大きな「的中」だけにする(小ラベル「的中！」と二重にしない)
+  if (!stratIsHit) {
+    var lbl = document.createElement('div'); lbl.className = 'banner-label';
+    lbl.textContent = '今回の結果';
+    banner.appendChild(lbl);
+  }
 
   var row = document.createElement('div'); row.className = 'banner-row';
 

@@ -236,7 +236,7 @@ table.adv-table tr.adv-rank1 { background: var(--gold-weak); }
       <hr class="adv-divider">
       <div class="adv-header">
         <span style="font-size:13px; font-weight:700; color:var(--ink);">高度検索</span>
-        <span class="adv-prem-badge">PREMIUM</span>
+        <span class="adv-prem-badge">Premium</span>
       </div>
 <?php if (!$isPremium): ?>
       <!-- PHPサーバー側でレンダリングして高度検索フォームのフィールド構成をソースから隠す -->
