@@ -171,8 +171,9 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
     }
     .badge-past {
       display: inline-block;
-      background: var(--line);
-      color: var(--surface);
+      background: var(--bg);
+      color: var(--sub);
+      border: 1px solid var(--line);
       font-size: 12px;
       font-weight: bold;
       padding: 2px 8px;

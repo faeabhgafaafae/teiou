@@ -98,7 +98,7 @@ function createVenueCard(venueName, venueData) {
       '</div>' +
       '<div class="card-main-info">' +
         '<div class="card-text-side">' +
-          '<div class="status-indicator">開催中</div>' +
+          '<div class="status-indicator">' + (window.PAGE_IS_TODAY === false ? '開催' : '開催中') + '</div>' +
           '<div class="race-round">全' + totalRaces + 'R</div>' +
         '</div>' +
         '<img src="' + imgSrc + '" alt="' + displayName + '" class="card-venue-img">' +
