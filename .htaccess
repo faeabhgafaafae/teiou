@@ -11,3 +11,6 @@ RewriteRule ^data/ - [F,L]
 RewriteRule (^|/)[^/]*_output[^/]*\.txt$ - [F,L]
 RewriteRule ^audit_leak_rewrites_[^/]*\.json$ - [F,L]
 RewriteRule \.bak$ - [F,L]
+
+# 設計メモ・討論の記録(docs/)と研究用スクリプト(research/)は本番で公開しない(2026-12-05〜)。deploy.yml でもアップロード対象から外している。
+RewriteRule ^(docs|research)(/|$) - [F,L]

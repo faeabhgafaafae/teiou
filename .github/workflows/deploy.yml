@@ -79,6 +79,8 @@ jobs:
             tests/**
             tools/**
             data/**
+            docs/**
+            research/**
             **/*_output*.txt
             **/audit_leak_rewrites_*.json
             .phpunit.cache/**
