@@ -26,72 +26,72 @@ $pre_combo    = htmlspecialchars($_GET['combo']    ?? '', ENT_QUOTES);
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-.back-btn { color: #0055a4; text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; }
-.back-btn:hover { background: #e8f0fd; }
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; }
+.back-btn:hover { background: var(--navy-weak); }
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .container { max-width: 900px; margin: 0 auto; padding: 20px 16px; }
-.premium-lock { background: #fff; border: 1px solid #e0e3e8; border-radius: 12px; text-align: center; padding: 40px 20px; margin: 20px auto; max-width: 500px; }
+.premium-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; text-align: center; padding: 40px 20px; margin: 20px auto; max-width: 500px; }
 .premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
-.premium-lock p { font-size: 13px; color: #666; margin-bottom: 14px; }
-.premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: #d97706; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
-.note { font-size: 11px; color: #a0724b; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
-.loading { text-align: center; padding: 24px; color: #999; font-size: 13px; }
-.error-msg { background: #fef2f2; border: 1px solid #fca5a5; border-radius: 10px; padding: 12px; color: #dc2626; font-size: 13px; }
-.success-msg { background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 12px; color: #16a34a; font-size: 13px; }
+.premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
+.premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
+.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+.loading { text-align: center; padding: 24px; color: var(--sub); font-size: 13px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 12px; color: var(--minus); font-size: 13px; }
+.success-msg { background: var(--navy-weak); border: 1px solid var(--line); border-radius: 10px; padding: 12px; color: var(--navy); font-size: 13px; }
 
 /* サマリー */
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-.summary-box { background: #f7f8fa; border-radius: 10px; padding: 12px; text-align: center; }
-.summary-label { font-size: 10px; color: #888; margin-bottom: 4px; }
-.summary-value { font-size: 20px; font-weight: 800; color: #0055a4; }
-.summary-value.positive { color: #16a34a; }
-.summary-value.negative { color: #dc2626; }
-.summary-value.neutral { color: #d97706; }
+.summary-box { background: var(--bg); border-radius: 10px; padding: 12px; text-align: center; }
+.summary-label { font-size: 10px; color: var(--sub); margin-bottom: 4px; }
+.summary-value { font-size: 20px; font-weight: 800; color: var(--navy); }
+.summary-value.positive { color: var(--ink); }
+.summary-value.negative { color: var(--minus); }
+.summary-value.neutral { color: var(--gold); }
 
 /* フォーム */
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.controls select, .controls input { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; color: #333; }
-.controls label { font-size: 12px; color: #666; font-weight: 600; }
+.controls select, .controls input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; color: var(--ink); }
+.controls label { font-size: 12px; color: var(--sub); font-weight: 600; }
 /* 共通style.cssの.btn-primaryはwidth:100%が既定のため、.controls内のインライン
    ボタン(#findRaceBtn)はここで幅を自動に戻す */
 #findRaceBtn { width: auto; }
-.btn-record { padding: 9px 22px; border-radius: 8px; background: #0055a4; color: #fff; border: none; font-size: 14px; font-weight: 700; cursor: pointer; }
-.btn-record:hover { background: #003d80; }
-.divider { border: none; border-top: 1px solid #e0e3e8; margin: 14px 0; }
+.btn-record { padding: 9px 22px; border-radius: 8px; background: var(--navy); color: var(--surface); border: none; font-size: 14px; font-weight: 700; cursor: pointer; }
+.btn-record:hover { background: var(--navy); }
+.divider { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
 .race-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.race-chip { padding: 6px 12px; border-radius: 6px; background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 700; color: #0055a4; cursor: pointer; }
-.race-chip:hover, .race-chip.selected { background: #0055a4; color: #fff; border-color: #0055a4; }
-.race-chip.confirmed { background: #dcfce7; border-color: #16a34a; color: #16a34a; }
-.race-chip.confirmed:hover, .race-chip.confirmed.selected { background: #16a34a; color: #fff; }
-.selected-race-badge { display: inline-block; padding: 5px 12px; border-radius: 6px; background: #0055a4; color: #fff; font-size: 12px; font-weight: 700; margin-bottom: 12px; }
+.race-chip { padding: 6px 12px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.race-chip:hover, .race-chip.selected { background: var(--navy); color: var(--surface); border-color: var(--navy); }
+.race-chip.confirmed { background: var(--navy-weak); border-color: var(--navy); color: var(--navy); }
+.race-chip.confirmed:hover, .race-chip.confirmed.selected { background: var(--navy); color: var(--surface); }
+.selected-race-badge { display: inline-block; padding: 5px 12px; border-radius: 6px; background: var(--navy); color: var(--surface); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
 
 /* 一覧テーブル */
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid #e0e3e8; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--line); }
 table.picks-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
-table.picks-table th { background: #f7f8fa; font-size: 10px; font-weight: 700; color: #999; padding: 8px 6px; border-bottom: 2px solid #e0e3e8; white-space: nowrap; text-align: center; }
-table.picks-table td { padding: 8px 6px; border-bottom: 1px solid #f0f0f0; text-align: center; white-space: nowrap; }
+table.picks-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+table.picks-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 table.picks-table tr:last-child td { border-bottom: none; }
 .hit-icon { font-size: 15px; }
-.payout-plus { color: #16a34a; font-weight: 700; }
-.payout-minus { color: #dc2626; }
-.payout-pending { color: #999; }
+.payout-plus { color: var(--ink); font-weight: 700; }
+.payout-minus { color: var(--minus); }
+.payout-pending { color: var(--sub); }
 
 /* フィルタ */
 .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.filter-row select { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; color: #333; }
-.filter-row label { font-size: 11px; color: #888; }
+.filter-row select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; color: var(--ink); }
+.filter-row label { font-size: 11px; color: var(--sub); }
 
 /* グラフ */
-.chart-section-title { font-size: 12px; font-weight: 700; color: #555; margin: 10px 0 4px; }
+.chart-section-title { font-size: 12px; font-weight: 700; color: var(--sub); margin: 10px 0 4px; }
 svg.trend-chart { width: 100%; height: auto; }
 
 /* 削除ボタン */
-.btn-delete { padding: 3px 8px; border-radius: 5px; background: #fef2f2; color: #dc2626; border: 1px solid #fca5a5; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.btn-delete:hover { background: #dc2626; color: #fff; }
+.btn-delete { padding: 3px 8px; border-radius: 5px; background: var(--minus-weak); color: var(--minus); border: 1px solid var(--line); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn-delete:hover { background: var(--minus); color: var(--surface); }
 
 /* CSVエクスポートボタン */
-.btn-export { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border-radius: 6px; background: #16a34a; color: #fff; border: none; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; white-space: nowrap; }
-.btn-export:hover { background: #15803d; }
+.btn-export { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border-radius: 6px; background: var(--navy); color: var(--surface); border: none; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn-export:hover { background: var(--navy); }
 
 @media (max-width: 600px) {
   .controls { flex-direction: column; align-items: stretch; }
@@ -160,7 +160,7 @@ svg.trend-chart { width: 100%; height: auto; }
     </div>
 
     <div id="raceChipArea" style="display:none; margin-bottom:12px;">
-      <div style="font-size:12px; color:#666; margin-bottom:6px; font-weight:600;">レースを選択</div>
+      <div style="font-size:12px; color:var(--sub); margin-bottom:6px; font-weight:600;">レースを選択</div>
       <div id="raceChips" class="race-chips"></div>
     </div>
     <div id="findMsg" style="margin-top:6px;"></div>
@@ -442,7 +442,7 @@ async function loadPicks() {
 function compareCell(text, color) {
   var td = document.createElement('td');
   td.style.padding = '8px 6px';
-  td.style.borderBottom = '1px solid #f0f0f0';
+  td.style.borderBottom = '1px solid var(--line)';
   td.style.textAlign = 'center';
   td.style.whiteSpace = 'nowrap';
   if (color) { td.style.color = color; td.style.fontWeight = '700'; }
@@ -451,11 +451,11 @@ function compareCell(text, color) {
 }
 function fmtYen(n) { return (n || 0).toLocaleString() + '円'; }
 function fmtSignedYen(n) { return (n > 0 ? '+' : '') + (n || 0).toLocaleString() + '円'; }
-function pnlColor(n) { return n > 0 ? '#16a34a' : (n < 0 ? '#dc2626' : ''); }
+function pnlColor(n) { return n < 0 ? 'var(--minus)' : ''; }
 
 function compareRow(label, perf, isActual) {
   var tr = document.createElement('tr');
-  if (isActual) { tr.style.background = '#f0f5ff'; }
+  if (isActual) { tr.style.background = 'var(--navy-weak)'; }
   var tdLabel = compareCell(label);
   tdLabel.style.fontWeight = '700';
   tdLabel.style.textAlign = 'left';
@@ -485,7 +485,7 @@ async function loadStrategyCompare() {
     el.textContent = '';
     if (!data.total_races || data.total_races === 0) {
       var empty = document.createElement('div');
-      empty.style.color = '#999';
+      empty.style.color = 'var(--sub)';
       empty.style.fontSize = '13px';
       empty.textContent = '結果が確定した購入レースがまだありません。レース結果が確定すると比較が表示されます。';
       el.appendChild(empty);
@@ -505,9 +505,9 @@ async function loadStrategyCompare() {
       var th = document.createElement('th');
       th.textContent = h;
       th.style.padding = '8px 6px';
-      th.style.borderBottom = '2px solid #e0e3e8';
+      th.style.borderBottom = '2px solid var(--line)';
       th.style.fontSize = '11px';
-      th.style.color = '#999';
+      th.style.color = 'var(--sub)';
       th.style.whiteSpace = 'nowrap';
       th.style.textAlign = i === 0 ? 'left' : 'center';
       hrow.appendChild(th);
@@ -527,7 +527,7 @@ async function loadStrategyCompare() {
     var note = document.createElement('div');
     note.style.marginTop = '8px';
     note.style.fontSize = '11px';
-    note.style.color = '#aaa';
+    note.style.color = 'var(--sub)';
     note.textContent = '対象は結果確定済みの購入レース ' + data.total_races + '件（うち戦略買い目が生成されていたのは ' + data.strategy_coverage + '件）。戦略側は各戦略の推奨全点購入時の収支です。';
     el.appendChild(note);
   } catch (e) {
@@ -549,7 +549,7 @@ function makeLoadingDiv() {
 function renderSummary(s) {
   var el = document.getElementById('summaryArea');
   if (!s || s.total === 0) {
-    el.innerHTML = '<div style="color:#999;font-size:13px;">まだ記録がありません。</div>';
+    el.innerHTML = '<div style="color:var(--sub);font-size:13px;">まだ記録がありません。</div>';
     return;
   }
   var hitRate = s.hit_rate !== null ? s.hit_rate + '%' : '-';
@@ -558,13 +558,13 @@ function renderSummary(s) {
   var roiClass = s.roi === null ? '' : s.roi >= 0 ? 'positive' : 'negative';
   el.innerHTML =
     '<div class="summary-grid">' +
-    '<div class="summary-box"><div class="summary-label">総記録数</div><div class="summary-value">' + s.total + '<span style="font-size:12px;color:#888;"> 件</span></div></div>' +
+    '<div class="summary-box"><div class="summary-label">総記録数</div><div class="summary-value">' + s.total + '<span style="font-size:12px;color:var(--sub);"> 件</span></div></div>' +
     '<div class="summary-box"><div class="summary-label">的中率</div><div class="summary-value ' + (s.hit_rate !== null && s.hit_rate >= 30 ? 'positive' : '') + '">' + hitRate + '</div></div>' +
     '<div class="summary-box"><div class="summary-label">回収率</div><div class="summary-value ' + roiClass + '">' + roi + '</div></div>' +
-    '<div class="summary-box"><div class="summary-label">総購入額(確定分)</div><div class="summary-value neutral">' + (s.total_cost || 0).toLocaleString() + '<span style="font-size:11px;color:#888;"> 円</span></div></div>' +
-    '<div class="summary-box"><div class="summary-label">総払戻額</div><div class="summary-value ' + (s.total_payout > 0 ? 'positive' : '') + '">' + (s.total_payout || 0).toLocaleString() + '<span style="font-size:11px;color:#888;"> 円</span></div></div>' +
+    '<div class="summary-box"><div class="summary-label">総購入額(確定分)</div><div class="summary-value neutral">' + (s.total_cost || 0).toLocaleString() + '<span style="font-size:11px;color:var(--sub);"> 円</span></div></div>' +
+    '<div class="summary-box"><div class="summary-label">総払戻額</div><div class="summary-value ' + (s.total_payout > 0 ? 'positive' : '') + '">' + (s.total_payout || 0).toLocaleString() + '<span style="font-size:11px;color:var(--sub);"> 円</span></div></div>' +
     '</div>' +
-    '<div style="margin-top:8px;font-size:11px;color:#aaa;">未確定 ' + (s.total - s.decided) + '件を除いた ' + s.decided + '件で集計</div>';
+    '<div style="margin-top:8px;font-size:11px;color:var(--sub);">未確定 ' + (s.total - s.decided) + '件を除いた ' + s.decided + '件で集計</div>';
 }
 
 function isInDateRange(dateStr, range) {
@@ -620,18 +620,18 @@ function buildPnlChart(picks) {
   var svgParts = [];
   svgParts.push('<svg class="trend-chart" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">');
   var zeroY = yPos(0);
-  svgParts.push('<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="#e0e3e8" stroke-width="1" />');
-  if (maxV !== 0) svgParts.push('<text x="' + (padL - 4) + '" y="' + (padT + 5) + '" font-size="9" fill="#aaa" text-anchor="end">' + Math.round(maxV).toLocaleString() + '円</text>');
-  if (minV !== 0) svgParts.push('<text x="' + (padL - 4) + '" y="' + (padT + plotH) + '" font-size="9" fill="#aaa" text-anchor="end">' + Math.round(minV).toLocaleString() + '円</text>');
-  svgParts.push('<text x="' + (padL - 4) + '" y="' + (zeroY + 4) + '" font-size="9" fill="#ccc" text-anchor="end">0</text>');
+  svgParts.push('<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="var(--line)" stroke-width="1" />');
+  if (maxV !== 0) svgParts.push('<text x="' + (padL - 4) + '" y="' + (padT + 5) + '" font-size="9" fill="var(--line)" text-anchor="end">' + Math.round(maxV).toLocaleString() + '円</text>');
+  if (minV !== 0) svgParts.push('<text x="' + (padL - 4) + '" y="' + (padT + plotH) + '" font-size="9" fill="var(--line)" text-anchor="end">' + Math.round(minV).toLocaleString() + '円</text>');
+  svgParts.push('<text x="' + (padL - 4) + '" y="' + (zeroY + 4) + '" font-size="9" fill="var(--line)" text-anchor="end">0</text>');
   var pts = dates.map(function(d, i) { return xPos(i) + ',' + yPos(dateMap[d]); });
-  if (pts.length > 1) svgParts.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="#0055a4" stroke-width="2" stroke-linejoin="round" />');
+  if (pts.length > 1) svgParts.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--navy)" stroke-width="2" stroke-linejoin="round" />');
   dates.forEach(function(d, i) {
     var v = dateMap[d];
-    svgParts.push('<circle cx="' + xPos(i) + '" cy="' + yPos(v) + '" r="3" fill="' + (v >= 0 ? '#0055a4' : '#dc2626') + '" />');
+    svgParts.push('<circle cx="' + xPos(i) + '" cy="' + yPos(v) + '" r="3" fill="' + (v >= 0 ? 'var(--navy)' : 'var(--minus)') + '" />');
   });
-  svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="9" fill="#999">' + dates[0] + '</text>');
-  if (dates.length > 1) svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="9" fill="#999" text-anchor="end">' + dates[dates.length - 1] + '</text>');
+  svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="9" fill="var(--line)">' + dates[0] + '</text>');
+  if (dates.length > 1) svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="9" fill="var(--line)" text-anchor="end">' + dates[dates.length - 1] + '</text>');
   svgParts.push('</svg>');
   var wrap = document.createElement('div');
   wrap.innerHTML = svgParts.join('');
@@ -663,11 +663,11 @@ function buildBetTypeChart(picks) {
     var d = byType[type];
     var rate = d.total > 0 ? d.hit / d.total : 0;
     var barW = Math.max(2, rate * plotW);
-    var color = rate >= 0.3 ? '#16a34a' : rate >= 0.15 ? '#d97706' : '#dc2626';
-    svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + plotW + '" height="' + BAR_H + '" rx="4" fill="#f0f4f8" />');
+    var color = 'var(--navy)';
+    svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + plotW + '" height="' + BAR_H + '" rx="4" fill="var(--bg)" />');
     svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + barW + '" height="' + BAR_H + '" rx="4" fill="' + color + '" />');
-    svgParts.push('<text x="' + (padL - 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="11" fill="#555" text-anchor="end">' + type + '</text>');
-    svgParts.push('<text x="' + (padL + barW + 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="10" fill="#555">' + Math.round(rate * 100) + '% (' + d.hit + '/' + d.total + '件)</text>');
+    svgParts.push('<text x="' + (padL - 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="11" fill="var(--line)" text-anchor="end">' + type + '</text>');
+    svgParts.push('<text x="' + (padL + barW + 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="10" fill="var(--line)">' + Math.round(rate * 100) + '% (' + d.hit + '/' + d.total + '件)</text>');
   });
   svgParts.push('</svg>');
   var wrap = document.createElement('div');
@@ -679,7 +679,7 @@ function renderCharts(picks) {
   var el = document.getElementById('chartsArea');
   var decided = picks.filter(function(p) { return p.is_hit !== null; });
   if (decided.length === 0) {
-    el.innerHTML = '<div style="color:#999;font-size:13px;">確定済みの記録がないため、グラフを表示できません。</div>';
+    el.innerHTML = '<div style="color:var(--sub);font-size:13px;">確定済みの記録がないため、グラフを表示できません。</div>';
     return;
   }
   el.textContent = '';
@@ -718,7 +718,7 @@ function renderPicksList() {
   });
 
   if (filtered.length === 0) {
-    area.innerHTML = '<div style="color:#999;font-size:13px;padding:12px;">表示する記録がありません。</div>';
+    area.innerHTML = '<div style="color:var(--sub);font-size:13px;padding:12px;">表示する記録がありません。</div>';
     return;
   }
 

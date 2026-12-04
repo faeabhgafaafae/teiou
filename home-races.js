@@ -38,7 +38,7 @@
         '<span class="urgent-time ' + countdown.cls + '">' + countdown.text + '</span>' +
       '</div>' +
       '<div class="urgent-players" id="urg-p-' + race.venue + '-' + race.race_no + '">' +
-        '<div style="font-size:10px; color:#bbb;">選手読込中...</div>' +
+        '<div style="font-size:10px; color:var(--sub);">選手読込中...</div>' +
       '</div>' +
       '<div class="urgent-btn-group">' +
         '<a class="urgent-btn" href="racelist.php?venue=' + encodeURIComponent(race.venue) + '&date=' + currentDate + '&race_no=' + race.race_no + '">出走表</a>' +
@@ -101,7 +101,7 @@
     var top3 = active.slice(0, 3);
 
     if (top3.length === 0) {
-      container.innerHTML = '<div style="text-align:center; color:#999; font-size:12px; padding:20px 0;">投票可能なレースはありません</div>';
+      container.innerHTML = '<div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">投票可能なレースはありません</div>';
       return;
     }
 
@@ -113,8 +113,8 @@
   }
 
   // ─── 的中速報 ─────────────────────────────────────────
-  var LANE_BG   = ['', '#f0f0f0', '#222',    '#e53e3e', '#2563eb', '#eab308', '#16a34a'];
-  var LANE_FG   = ['', '#555',    '#fff',    '#fff',    '#fff',    '#333',    '#fff'   ];
+  var LANE_BG   = ['', 'var(--lane1)', 'var(--lane2)', 'var(--lane3)', 'var(--lane4)', 'var(--lane5)', 'var(--lane6)'];
+  var LANE_FG   = ['', 'var(--ink)', 'var(--surface)', 'var(--surface)', 'var(--surface)', 'var(--lane2)', 'var(--surface)'];
   // 戦略の色は strategy-colors.js(サイト共通の定義。index.php で先に読み込む)
   // 戦略アイコン(インラインSVG、24x24、currentColor で描画)
   //   的中特化=的 / バランス=天秤 / 一撃重視=稲妻 / 絞り込み=漏斗
@@ -151,12 +151,12 @@
   // 1枚 = 1レース(同じレースで複数戦略が的中した場合は get_hits.php がまとめて strategies に並べる)
   function renderHitCard(hit) {
     var card = document.createElement('div');
-    card.style.cssText = 'position:relative; background:#fff; border:1px solid #e2e8f0; border-radius:8px;' +
+    card.style.cssText = 'position:relative; background:var(--surface); border:1px solid var(--line); border-radius:8px;' +
       ' padding:10px 12px; margin-bottom:10px; box-sizing:border-box; min-width:0;';
 
     // 右上の「的中」バッジ
     var badge = document.createElement('span');
-    badge.style.cssText = 'position:absolute; top:8px; right:8px; background:#e53e3e; color:#fff;' +
+    badge.style.cssText = 'position:absolute; top:8px; right:8px; background:var(--gold); color:var(--surface);' +
       ' font-size:10px; font-weight:bold; line-height:1; padding:4px 7px; border-radius:10px;';
     badge.textContent = '的中';
     card.appendChild(badge);
@@ -166,7 +166,7 @@
     header.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px;' +
       ' margin-bottom:8px; padding-right:44px; min-width:0;';
     var venueEl = document.createElement('span');
-    venueEl.style.cssText = 'font-size:13px; font-weight:bold; color:#2d3748; white-space:nowrap;';
+    venueEl.style.cssText = 'font-size:13px; font-weight:bold; color:var(--ink); white-space:nowrap;';
     venueEl.textContent = venueDisplayName(hit.venue) + ' ' + hit.race_no + 'R';
     header.appendChild(venueEl);
     var icons = document.createElement('span');
@@ -186,14 +186,14 @@
       for (var i = 0; i < parts.length; i++) {
         if (i > 0) {
           var line = document.createElement('span');
-          line.style.cssText = 'display:inline-block; width:12px; height:2px; background:#cbd5e0; flex:0 0 auto;';
+          line.style.cssText = 'display:inline-block; width:12px; height:2px; background:var(--line); flex:0 0 auto;';
           comboRow.appendChild(line);
         }
         var ln = parseInt(parts[i], 10);
         var box = document.createElement('span');
         box.style.cssText = 'display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;' +
           ' width:24px; height:24px; border-radius:4px; font-size:13px; font-weight:bold;' +
-          ' background:' + (LANE_BG[ln] || '#ccc') + '; color:' + (LANE_FG[ln] || '#333') + ';' +
+          ' background:' + (LANE_BG[ln] || 'var(--line)') + '; color:' + (LANE_FG[ln] || 'var(--ink)') + ';' +
           ' border:1px solid rgba(0,0,0,0.15);';
         box.textContent = parts[i];
         comboRow.appendChild(box);
@@ -203,7 +203,7 @@
 
     // 3行目: オッズ(3連単の確定払戻÷100)と人気
     var oddsEl = document.createElement('div');
-    oddsEl.style.cssText = 'font-size:15px; font-weight:bold; color:#e91e8c;';
+    oddsEl.style.cssText = 'font-size:15px; font-weight:bold; color:var(--gold);';
     var oddsText = (hit.odds !== null && hit.odds !== undefined)
       ? Number(hit.odds).toFixed(1) + '倍'
       : 'オッズ不明';
@@ -226,8 +226,8 @@
     var remaining = _hitsAll.length - _hitsShown;
     var btn = document.createElement('button');
     btn.id = 'hitsMoreBtn';
-    btn.style.cssText = 'display:block; width:100%; margin-top:8px; padding:8px; background:#f7fafc;' +
-      ' border:1px solid #e2e8f0; border-radius:8px; font-size:12px; color:#4a5568; cursor:pointer;';
+    btn.style.cssText = 'display:block; width:100%; margin-top:8px; padding:8px; background:var(--bg);' +
+      ' border:1px solid var(--line); border-radius:8px; font-size:12px; color:var(--sub); cursor:pointer;';
     btn.textContent = 'もっと見る（あと ' + remaining + '件）';
     btn.onclick = function() {
       var next = _hitsAll.slice(_hitsShown, _hitsShown + HITS_PER_PAGE);
@@ -293,7 +293,7 @@
       if (_hitsAll.length === 0) {
         var _emptyMsg = data.excluded ? 'この期間の的中は表示していません'
           : (isToday ? '本日の的中はまだありません' : 'この日の的中はまだありません');
-        container.innerHTML = '<div style="text-align:center; color:#999; font-size:12px; padding:20px 0;">' + _emptyMsg + '</div>';
+        container.innerHTML = '<div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">' + _emptyMsg + '</div>';
         return;
       }
 
@@ -303,7 +303,7 @@
       _hitsShown = first.length;
       renderMoreButton(container, data.total);
     } catch(e) {
-      container.innerHTML = '<div style="text-align:center; color:#999; font-size:12px; padding:20px 0;">データを取得できませんでした</div>';
+      container.innerHTML = '<div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">データを取得できませんでした</div>';
     }
   }
 

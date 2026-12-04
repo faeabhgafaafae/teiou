@@ -8,37 +8,37 @@
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <script src="venue-display.js"></script>
 <style>
-.page-title { font-size: 18px; font-weight: 700; color: #1a202c; margin-bottom: 16px; }
+.page-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 16px; }
 
 .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
-.tab-btn { flex-shrink: 0; padding: 9px 16px; border-radius: 8px; background: #fff; border: 1px solid #e0e3e8; font-size: 13px; font-weight: 700; color: #555; cursor: pointer; }
-.tab-btn.active { background: #0055a4; color: #fff; border-color: #0055a4; }
+.tab-btn { flex-shrink: 0; padding: 9px 16px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--sub); cursor: pointer; }
+.tab-btn.active { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 .panel { display: none; }
 .panel.active { display: block; }
 
-.card { background: #fff; border: 1px solid #e0e3e8; border-radius: 8px; padding: 14px; margin-bottom: 14px; }
-.card h2 { font-size: 13px; font-weight: 700; color: #222; margin-bottom: 10px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+.card h2 { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 10px; }
 
-.note { font-size: 11px; color: #a0724b; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 12px; margin-top: 10px; line-height: 1.6; }
+.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-top: 10px; line-height: 1.6; }
 
 /* 水面気象情報 */
 .wx-top { display: flex; gap: 10px; margin-bottom: 10px; }
-.wx-mini-card { flex: 1; min-width: 0; background: #f0f5ff; border: 1px solid #c7d8f5; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+.wx-mini-card { flex: 1; min-width: 0; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
 .wx-icon-wrap { flex-shrink: 0; }
 .wx-vals { flex: 1; min-width: 0; }
 .wx-row { display: flex; align-items: baseline; gap: 5px; margin-bottom: 5px; }
 .wx-row:last-child { margin-bottom: 0; }
-.wx-lbl { font-size: 11px; color: #888; white-space: nowrap; }
-.wx-num { font-size: 18px; font-weight: 800; color: #0055a4; }
+.wx-lbl { font-size: 11px; color: var(--sub); white-space: nowrap; }
+.wx-num { font-size: 18px; font-weight: 800; color: var(--navy); }
 .wx-num-sm { font-size: 14px; }
-.wx-unit { font-size: 11px; color: #888; }
-.wx-water-bar { position: relative; background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 55%, #0369a1 100%); border-radius: 10px; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; margin-bottom: 10px; overflow: hidden; }
+.wx-unit { font-size: 11px; color: var(--sub); }
+.wx-water-bar { position: relative; background: linear-gradient(180deg, var(--navy-weak) 0%, var(--navy) 55%, var(--navy) 100%); border-radius: 10px; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; margin-bottom: 10px; overflow: hidden; }
 .wx-wave-deco { position: absolute; top: 0; left: 0; width: 100%; height: 22px; }
 .wx-water-center { flex: 1; text-align: center; position: relative; z-index: 1; }
 .wx-water-row { display: flex; align-items: baseline; justify-content: center; gap: 5px; margin-bottom: 3px; }
 .wx-water-row:last-child { margin-bottom: 0; }
 .wx-water-lbl { font-size: 11px; color: rgba(255,255,255,0.82); }
-.wx-water-num { font-size: 19px; font-weight: 800; color: #fff; }
+.wx-water-num { font-size: 19px; font-weight: 800; color: var(--surface); }
 .wx-water-unit { font-size: 11px; color: rgba(255,255,255,0.82); }
 @media (max-width: 480px) {
   .wx-mini-card { padding: 10px; gap: 8px; }
@@ -47,56 +47,56 @@
 }
 
 .pred-table-wrap { overflow-x: auto; }
-.pred-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
-.pred-table th { background: #f7f8fa; font-size: 11px; font-weight: 700; color: #888; padding: 8px 6px; text-align: center; border-bottom: 2px solid #e0e3e8; white-space: nowrap; }
-.pred-table td { padding: 8px 6px; text-align: center; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+.pred-table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 13px; }
+.pred-table th { background: var(--bg); font-size: 11px; font-weight: 700; color: var(--sub); padding: 8px 6px; text-align: center; border-bottom: 2px solid var(--line); white-space: nowrap; }
+.pred-table td { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .pred-table tr:last-child td { border-bottom: none; }
-.pred-table tr:hover { background: #fafbfc; }
+.pred-table tr:hover { background: var(--bg); }
 .td-name { text-align: left; }
-.td-name-inner { font-weight: 600; color: #222; }
+.td-name-inner { font-weight: 600; color: var(--ink); }
 .td-grade { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; margin-left: 6px; }
-.pg-A1 { background: #fff3cd; color: #b8860b; }
-.pg-A2 { background: #dbeafe; color: #2563eb; }
-.pg-B1 { background: #f3f4f6; color: #666; }
-.pg-B2 { background: #f3f4f6; color: #aaa; }
-.na { color: #ccc; }
+.pg-A1 { background: var(--gold-weak); color: var(--gold); }
+.pg-A2 { background: var(--navy-weak); color: var(--navy); }
+.pg-B1 { background: var(--bg); color: var(--sub); }
+.pg-B2 { background: var(--bg); color: var(--sub); }
+.na { color: var(--sub); }
 
 .waku { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 4px; font-weight: 800; font-size: 13px; flex-shrink: 0; }
-.waku-1 { background: #fff; color: #222; border: 2px solid #ccc; }
-.waku-2 { background: #222; color: #fff; }
-.waku-3 { background: #e53e3e; color: #fff; }
-.waku-4 { background: #2563eb; color: #fff; }
-.waku-5 { background: #eab308; color: #222; }
-.waku-6 { background: #16a34a; color: #fff; }
+.waku-1 { background: var(--lane1); color: var(--ink); border: 1px solid var(--ink); }
+.waku-2 { background: var(--lane2); color: var(--surface); }
+.waku-3 { background: var(--lane3); color: var(--surface); }
+.waku-4 { background: var(--lane4); color: var(--surface); }
+.waku-5 { background: var(--lane5); color: var(--lane2); }
+.waku-6 { background: var(--lane6); color: var(--surface); }
 
-.score-total { font-size: 15px; font-weight: 700; color: #0055a4; }
+.score-total { font-size: 15px; font-weight: 700; color: var(--navy); }
 .score-cell { font-variant-numeric: tabular-nums; }
 
 /* スタート情報(水面イメージ) */
 .start-track-wrap { display: flex; flex-direction: column; gap: 8px; }
 .start-track-row { display: flex; align-items: center; gap: 8px; }
-.start-track-bar { flex: 1; height: 30px; background: linear-gradient(180deg, #e0f2fe, #bae6fd); border-radius: 6px; position: relative; overflow: hidden; }
-.start-track-line { position: absolute; right: 8px; top: 0; bottom: 0; width: 2px; background: #0055a4; opacity: 0.4; }
+.start-track-bar { flex: 1; height: 30px; background: linear-gradient(180deg, var(--navy-weak), var(--navy-weak)); border-radius: 6px; position: relative; overflow: hidden; }
+.start-track-line { position: absolute; right: 8px; top: 0; bottom: 0; width: 2px; background: var(--navy); opacity: 0.4; }
 .start-track-boat { position: absolute; top: 3px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; transition: left 0.2s; }
-.start-track-st { width: 54px; text-align: right; font-size: 12px; font-weight: 700; color: #222; flex-shrink: 0; }
-.start-track-st.flying { color: #dc2626; }
+.start-track-st { width: 54px; text-align: right; font-size: 12px; font-weight: 700; color: var(--ink); flex-shrink: 0; }
+.start-track-st.flying { color: var(--minus); }
 
 /* 同時間帯の他会場レース */
 .nearby-scroll { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
-.nearby-card { flex-shrink: 0; background: #f7f8fa; border: 1px solid #e0e3e8; border-radius: 8px; padding: 10px 14px; text-decoration: none; text-align: center; min-width: 84px; }
-.nearby-card:hover { border-color: #0055a4; background: #f0f5ff; }
-.nearby-card-venue { font-size: 12px; font-weight: 700; color: #222; }
-.nearby-card-race { font-size: 11px; color: #0055a4; font-weight: 700; margin-top: 2px; }
-.nearby-card-time { font-size: 10px; color: #999; margin-top: 2px; }
+.nearby-card { flex-shrink: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; text-decoration: none; text-align: center; min-width: 84px; }
+.nearby-card:hover { border-color: var(--navy); background: var(--navy-weak); }
+.nearby-card-venue { font-size: 12px; font-weight: 700; color: var(--ink); }
+.nearby-card-race { font-size: 11px; color: var(--navy); font-weight: 700; margin-top: 2px; }
+.nearby-card-time { font-size: 10px; color: var(--sub); margin-top: 2px; }
 
-.loading { text-align: center; padding: 40px; color: #999; font-size: 14px; }
-.error-msg { background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; padding: 16px; color: #dc2626; font-size: 14px; }
+.loading { text-align: center; padding: 40px; color: var(--sub); font-size: 14px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
 
 .premium-lock { text-align: center; padding: 30px 16px; }
 .premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
-.premium-lock p { font-size: 13px; color: #666; margin-bottom: 14px; }
-.premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: #d97706; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
-.premium-lock a:hover { background: #b45309; }
+.premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
+.premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
+.premium-lock a:hover { background: var(--gold); }
 
 @media (max-width: 600px) {
   .pred-table { font-size: 12px; }
@@ -130,10 +130,10 @@
           <div class="wx-mini-card">
             <div class="wx-icon-wrap">
               <svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="19" cy="19" r="18" fill="#dbeafe"/>
-                <path d="M7 14 H22 Q26 14 26 10 Q26 6 22 6 Q18 6 18 10" stroke="#0055a4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M7 19 H28" stroke="#0055a4" stroke-width="2" stroke-linecap="round"/>
-                <path d="M7 24 H21 Q25 24 25 28 Q25 32 21 32 Q17 32 17 28" stroke="#0055a4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="19" cy="19" r="18" fill="var(--navy-weak)"/>
+                <path d="M7 14 H22 Q26 14 26 10 Q26 6 22 6 Q18 6 18 10" stroke="var(--navy)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M7 19 H28" stroke="var(--navy)" stroke-width="2" stroke-linecap="round"/>
+                <path d="M7 24 H21 Q25 24 25 28 Q25 32 21 32 Q17 32 17 28" stroke="var(--navy)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
             <div class="wx-vals">
@@ -144,16 +144,16 @@
           <div class="wx-mini-card">
             <div class="wx-icon-wrap" id="wxIconWrap">
               <svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="19" cy="19" r="18" fill="#fef9c3"/>
-                <circle cx="19" cy="19" r="7" fill="#fbbf24"/>
-                <line x1="19" y1="7" x2="19" y2="4" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
-                <line x1="19" y1="31" x2="19" y2="34" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
-                <line x1="7" y1="19" x2="4" y2="19" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
-                <line x1="31" y1="19" x2="34" y2="19" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
-                <line x1="10.8" y1="10.8" x2="8.7" y2="8.7" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
-                <line x1="27.2" y1="27.2" x2="29.3" y2="29.3" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
-                <line x1="27.2" y1="10.8" x2="29.3" y2="8.7" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
-                <line x1="10.8" y1="27.2" x2="8.7" y2="29.3" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="19" cy="19" r="18" fill="var(--gold-weak)"/>
+                <circle cx="19" cy="19" r="7" fill="var(--gold)"/>
+                <line x1="19" y1="7" x2="19" y2="4" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="19" y1="31" x2="19" y2="34" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="7" y1="19" x2="4" y2="19" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="31" y1="19" x2="34" y2="19" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="10.8" y1="10.8" x2="8.7" y2="8.7" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>
+                <line x1="27.2" y1="27.2" x2="29.3" y2="29.3" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>
+                <line x1="27.2" y1="10.8" x2="29.3" y2="8.7" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>
+                <line x1="10.8" y1="27.2" x2="8.7" y2="29.3" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>
               </svg>
             </div>
             <div class="wx-vals">
@@ -260,34 +260,34 @@ for (var i = 0; i < tabButtons.length; i++) {
 function getWeatherIconSVG(w) {
   if (w.indexOf('雨') !== -1) {
     return '<svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-      '<circle cx="19" cy="19" r="18" fill="#dbeafe"/>' +
-      '<ellipse cx="15" cy="19" rx="7" ry="6" fill="#90c4e8" stroke="#5ba7d1" stroke-width="1.5"/>' +
-      '<ellipse cx="22" cy="17" rx="6" ry="5" fill="#90c4e8" stroke="#5ba7d1" stroke-width="1.5"/>' +
-      '<rect x="10" y="20" width="16" height="5" rx="2.5" fill="#90c4e8"/>' +
-      '<line x1="14" y1="26" x2="12" y2="31" stroke="#3b82f6" stroke-width="1.8" stroke-linecap="round"/>' +
-      '<line x1="19" y1="26" x2="17" y2="31" stroke="#3b82f6" stroke-width="1.8" stroke-linecap="round"/>' +
-      '<line x1="24" y1="26" x2="22" y2="31" stroke="#3b82f6" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<circle cx="19" cy="19" r="18" fill="var(--navy-weak)"/>' +
+      '<ellipse cx="15" cy="19" rx="7" ry="6" fill="var(--navy-weak)" stroke="var(--navy)" stroke-width="1.5"/>' +
+      '<ellipse cx="22" cy="17" rx="6" ry="5" fill="var(--navy-weak)" stroke="var(--navy)" stroke-width="1.5"/>' +
+      '<rect x="10" y="20" width="16" height="5" rx="2.5" fill="var(--navy-weak)"/>' +
+      '<line x1="14" y1="26" x2="12" y2="31" stroke="var(--navy)" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<line x1="19" y1="26" x2="17" y2="31" stroke="var(--navy)" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<line x1="24" y1="26" x2="22" y2="31" stroke="var(--navy)" stroke-width="1.8" stroke-linecap="round"/>' +
       '</svg>';
   }
   if (w.indexOf('曇') !== -1) {
     return '<svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-      '<circle cx="19" cy="19" r="18" fill="#f1f5f9"/>' +
-      '<ellipse cx="14" cy="21" rx="7" ry="6" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.5"/>' +
-      '<ellipse cx="22" cy="19" rx="6" ry="5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.5"/>' +
-      '<rect x="8" y="21" width="20" height="6" rx="3" fill="#cbd5e1"/>' +
+      '<circle cx="19" cy="19" r="18" fill="var(--bg)"/>' +
+      '<ellipse cx="14" cy="21" rx="7" ry="6" fill="var(--line)" stroke="var(--line)" stroke-width="1.5"/>' +
+      '<ellipse cx="22" cy="19" rx="6" ry="5" fill="var(--line)" stroke="var(--line)" stroke-width="1.5"/>' +
+      '<rect x="8" y="21" width="20" height="6" rx="3" fill="var(--line)"/>' +
       '</svg>';
   }
   return '<svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-    '<circle cx="19" cy="19" r="18" fill="#fef9c3"/>' +
-    '<circle cx="19" cy="19" r="7" fill="#fbbf24"/>' +
-    '<line x1="19" y1="7" x2="19" y2="4" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>' +
-    '<line x1="19" y1="31" x2="19" y2="34" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>' +
-    '<line x1="7" y1="19" x2="4" y2="19" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>' +
-    '<line x1="31" y1="19" x2="34" y2="19" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>' +
-    '<line x1="10.8" y1="10.8" x2="8.7" y2="8.7" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>' +
-    '<line x1="27.2" y1="27.2" x2="29.3" y2="29.3" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>' +
-    '<line x1="27.2" y1="10.8" x2="29.3" y2="8.7" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>' +
-    '<line x1="10.8" y1="27.2" x2="8.7" y2="29.3" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="19" cy="19" r="18" fill="var(--gold-weak)"/>' +
+    '<circle cx="19" cy="19" r="7" fill="var(--gold)"/>' +
+    '<line x1="19" y1="7" x2="19" y2="4" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round"/>' +
+    '<line x1="19" y1="31" x2="19" y2="34" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round"/>' +
+    '<line x1="7" y1="19" x2="4" y2="19" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round"/>' +
+    '<line x1="31" y1="19" x2="34" y2="19" stroke="var(--gold)" stroke-width="2.5" stroke-linecap="round"/>' +
+    '<line x1="10.8" y1="10.8" x2="8.7" y2="8.7" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>' +
+    '<line x1="27.2" y1="27.2" x2="29.3" y2="29.3" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>' +
+    '<line x1="27.2" y1="10.8" x2="29.3" y2="8.7" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>' +
+    '<line x1="10.8" y1="27.2" x2="8.7" y2="29.3" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>' +
     '</svg>';
 }
 
@@ -466,12 +466,12 @@ function buildOriginalTable(predictions, aiLocked) {
   if (aiLocked) {
     // 予測順位は表示し、1着確率だけ鍵をかける
     var lock = document.createElement('div');
-    lock.style.cssText = 'font-size:12px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:8px 12px; margin-bottom:8px;';
+    lock.style.cssText = 'font-size:12px; color:var(--gold); background:var(--gold-weak); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:8px;';
     lock.appendChild(document.createTextNode('🔒 1着確率は Standard / Premium 会員限定です。 '));
     var a = document.createElement('a');
     a.href = 'mypage.php#planCardStandard';
     a.textContent = 'プランをアップグレード';
-    a.style.cssText = 'color:#d97706; font-weight:700;';
+    a.style.cssText = 'color:var(--gold); font-weight:700;';
     lock.appendChild(a);
     wrap.appendChild(lock);
   }

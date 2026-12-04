@@ -1,0 +1,69 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+/**
+ * 見た目の統一(2026-12-05〜)の静的チェック。
+ *  - 色は style.css の :root にまとめ、各ページ(インラインの <style>・JS の色指定を含む)は var(--…) だけを使う
+ *  - Tailwind の初期色(#16a34a #dc2626 #2563eb など)を使わない
+ */
+final class DesignTokensTest extends TestCase
+{
+    private function root(): string
+    {
+        return dirname(__DIR__);
+    }
+
+    private function src(string $f): string
+    {
+        return file_get_contents($this->root() . '/' . $f);
+    }
+
+    /** 画面を作るファイル(PHP・HTML・CSS・JS。tests・vendor・tools は除く) */
+    private function uiFiles(): array
+    {
+        $out = [];
+        foreach (glob($this->root() . '/*.{php,html,css,js}', GLOB_BRACE) as $p) {
+            $f = basename($p);
+            if ($f === 'config.php') continue;
+            $out[] = $f;
+        }
+        $this->assertNotEmpty($out);
+        return $out;
+    }
+
+    public function test_palette_is_defined_in_root(): void
+    {
+        $css = $this->src('style.css');
+        $expect = [
+            'navy' => '#0055a4', 'ink' => '#1d2430', 'sub' => '#5b6472', 'line' => '#d9dee5', 'bg' => '#f4f6f9',
+            'surface' => '#ffffff', 'gold' => '#b8860b', 'minus' => '#c0392b',
+            'lane1' => '#ffffff', 'lane2' => '#1a1a1a', 'lane3' => '#e60012', 'lane4' => '#0068b7', 'lane5' => '#ffd800', 'lane6' => '#00a040',
+        ];
+        foreach ($expect as $name => $hex) {
+            $this->assertStringContainsString("--$name: $hex;", $css, "--$name");
+        }
+    }
+
+    public function test_pages_use_variables_not_hex_colors(): void
+    {
+        foreach ($this->uiFiles() as $f) {
+            $s = $this->src($f);
+            if ($f === 'style.css') {
+                $s = preg_replace('/:root\s*\{[^}]*\}/', '', $s, 1);   // パレットの定義そのものは除く
+            }
+            // &#128274; のような文字参照・href="#id" は色ではない
+            preg_match_all('/(?<![&\w])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/', $s, $m);
+            $this->assertSame([], $m[0], "$f に16進の色指定が残っている");
+        }
+    }
+
+    public function test_lane_colors_follow_the_official_six(): void
+    {
+        foreach (['ai-predict.php', 'predict.php', 'predictions.php', 'racelist.php', 'races.php', 'result.php'] as $f) {
+            $s = $this->src($f);
+            for ($n = 1; $n <= 6; $n++) {
+                $this->assertMatchesRegularExpression("/\\.waku-$n \\{ background: var\\(--lane$n\\);/", $s, "$f .waku-$n");
+            }
+        }
+    }
+}

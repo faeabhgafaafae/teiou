@@ -54,33 +54,33 @@ function av_render_page(string $title, string $purpose, string $json_url, string
 * { margin: 0; padding: 0; box-sizing: border-box; }
 .container { max-width: 1000px; margin: 0 auto; padding: 20px 16px; }
 .av-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
-.av-back { color: #0055a4; text-decoration: none; font-size: 20px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
-.av-back:hover { background: #e8f0fd; }
-.av-json { margin-left: auto; font-size: 12px; color: #0055a4; border: 1px solid #c7d7f0; border-radius: 6px; padding: 4px 10px; text-decoration: none; background: #fff; }
-.av-json:hover { background: #f0f5ff; }
-.av-purpose { font-size: 13px; color: #555; line-height: 1.7; background: #f7f8fa; border: 1px solid #e0e3e8; border-radius: 8px; padding: 10px 14px; margin-bottom: 18px; }
-h2.av-h { font-size: 14px; font-weight: 700; color: #333; margin: 22px 0 6px; }
-.av-desc { font-size: 12px; color: #777; line-height: 1.6; margin-bottom: 8px; }
-.av-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid #e0e3e8; border-radius: 8px; }
+.av-back { color: var(--navy); text-decoration: none; font-size: 20px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
+.av-back:hover { background: var(--navy-weak); }
+.av-json { margin-left: auto; font-size: 12px; color: var(--navy); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; text-decoration: none; background: var(--surface); }
+.av-json:hover { background: var(--navy-weak); }
+.av-purpose { font-size: 13px; color: var(--sub); line-height: 1.7; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px; }
+h2.av-h { font-size: 14px; font-weight: 700; color: var(--ink); margin: 22px 0 6px; }
+.av-desc { font-size: 12px; color: var(--sub); line-height: 1.6; margin-bottom: 8px; }
+.av-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 8px; }
 .av-wrap.tall { max-height: 520px; overflow-y: auto; }
-table.av { width: 100%; border-collapse: collapse; background: #fff; }
-table.av th { background: #f7f8fa; font-size: 11px; font-weight: 700; color: #777; padding: 7px 10px; border-bottom: 2px solid #e0e3e8; white-space: nowrap; text-align: center; position: sticky; top: 0; }
-table.av td { padding: 6px 10px; font-size: 13px; border-bottom: 1px solid #f0f0f0; text-align: right; white-space: nowrap; }
+table.av { width: 100%; border-collapse: collapse; background: var(--surface); }
+table.av th { background: var(--bg); font-size: 11px; font-weight: 700; color: var(--sub); padding: 7px 10px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; position: sticky; top: 0; }
+table.av td { padding: 6px 10px; font-size: 13px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 table.av td.l { text-align: left; }
 table.av td.c { text-align: center; }
 table.av tr:last-child td { border-bottom: none; }
-table.av tr.total td { font-weight: 700; background: #f7f8fa; }
-table.av tr.muted td { color: #94a3b8; background: #f8fafc; }
-table.av tr.alert td { background: #fef2f2; }
-.av-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; background: #f1f5f9; color: #64748b; }
-.av-badge.v3w { background: #e0ecff; color: #0055a4; }
-.av-badge.v2 { background: #fef3c7; color: #b45309; }
-.av-note { font-size: 11px; color: #888; line-height: 1.6; margin-top: 6px; }
-.av-warn { font-size: 12px; color: #92400e; background: #fffbeb; border: 1px solid #f59e0b; border-radius: 8px; padding: 8px 12px; margin: 8px 0; line-height: 1.6; }
-.av-good { color: #16a34a; font-weight: 700; }
-.av-bad { color: #dc2626; font-weight: 700; }
-.av-tabs a { display: inline-block; font-size: 12px; margin: 0 6px 6px 0; padding: 4px 10px; border: 1px solid #e0e3e8; border-radius: 14px; text-decoration: none; color: #0055a4; background: #fff; }
-.av-tabs a.on { background: #0055a4; color: #fff; border-color: #0055a4; }
+table.av tr.total td { font-weight: 700; background: var(--bg); }
+table.av tr.muted td { color: var(--sub); background: var(--bg); }
+table.av tr.alert td { background: var(--minus-weak); }
+.av-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; background: var(--bg); color: var(--sub); }
+.av-badge.v3w { background: var(--navy-weak); color: var(--navy); }
+.av-badge.v2 { background: var(--gold-weak); color: var(--gold); }
+.av-note { font-size: 11px; color: var(--sub); line-height: 1.6; margin-top: 6px; }
+.av-warn { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--gold); border-radius: 8px; padding: 8px 12px; margin: 8px 0; line-height: 1.6; }
+.av-good { color: var(--navy); font-weight: 700; }
+.av-bad { color: var(--minus); font-weight: 700; }
+.av-tabs a { display: inline-block; font-size: 12px; margin: 0 6px 6px 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--navy); background: var(--surface); }
+.av-tabs a.on { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 </style>
 </head>
 <body>

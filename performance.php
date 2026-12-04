@@ -35,74 +35,74 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-.back-btn { color: #0055a4; text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; }
-.back-btn:hover { background: #e8f0fd; }
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.15s; }
+.back-btn:hover { background: var(--navy-weak); }
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .container { max-width: 1000px; margin: 0 auto; padding: 20px 16px; }
 
-.note { font-size: 11px; color: #a0724b; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
 
 /* 期間フィルタ(全体サマリー・日別推移・会場別内訳・戦略比較表に連動) */
-.period-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; padding: 12px 14px; background: #f0f5ff; border: 1px solid #d6e4ff; border-radius: 10px; }
-.period-filter label { font-size: 12px; font-weight: 700; color: #0055a4; flex-shrink: 0; }
-.period-filter select { flex: 1 1 240px; min-width: 0; padding: 9px 12px; border: 1px solid #b3ccf5; border-radius: 8px; font-size: 14px; color: #222; background: #fff; }
-.period-desc { flex: 1 1 100%; font-size: 11px; color: #555; line-height: 1.6; margin: 0; }
-.period-desc.caution { color: #a0724b; font-weight: 600; }
-.loading { text-align: center; padding: 30px; color: #999; font-size: 13px; }
-.error-msg { background: #fef2f2; border: 1px solid #fca5a5; border-radius: 10px; padding: 14px; color: #dc2626; font-size: 13px; }
+.period-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; padding: 12px 14px; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 10px; }
+.period-filter label { font-size: 12px; font-weight: 700; color: var(--navy); flex-shrink: 0; }
+.period-filter select { flex: 1 1 240px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; color: var(--ink); background: var(--surface); }
+.period-desc { flex: 1 1 100%; font-size: 11px; color: var(--sub); line-height: 1.6; margin: 0; }
+.period-desc.caution { color: var(--gold); font-weight: 600; }
+.loading { text-align: center; padding: 30px; color: var(--sub); font-size: 13px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 14px; color: var(--minus); font-size: 13px; }
 
 /* 戦略カード(サマリー) */
 .strategy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .strategy-card { margin-bottom: 0; }
-.strategy-card-name { font-size: 13px; font-weight: 800; color: #0055a4; margin-bottom: 8px; }
-.strategy-card-row { display: flex; justify-content: space-between; font-size: 12px; color: #555; padding: 3px 0; }
-.strategy-card-row strong { color: #222; font-variant-numeric: tabular-nums; }
-.strategy-card-row.profit-plus strong { color: #16a34a; }
-.strategy-card-row.profit-minus strong { color: #dc2626; }
+.strategy-card-name { font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
+.strategy-card-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); padding: 3px 0; }
+.strategy-card-row strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.strategy-card-row.profit-plus strong { color: var(--ink); }
+.strategy-card-row.profit-minus strong { color: var(--minus); }
 
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid #e0e3e8; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--line); }
 table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 480px; }
-table.data-table th { background: #f7f8fa; font-size: 10px; font-weight: 700; color: #999; padding: 8px 6px; border-bottom: 2px solid #e0e3e8; white-space: nowrap; text-align: center; }
-table.data-table td { padding: 8px 6px; border-bottom: 1px solid #f0f0f0; text-align: center; white-space: nowrap; }
+table.data-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+table.data-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 table.data-table tr:last-child td { border-bottom: none; }
-.roi-plus { color: #16a34a; font-weight: 700; }
-.roi-minus { color: #dc2626; font-weight: 700; }
+.roi-plus { color: var(--ink); font-weight: 700; }
+.roi-minus { color: var(--minus); font-weight: 700; }
 
 /* プレミアム限定バナー */
 .premium-lock { text-align: center; padding: 30px 16px; }
 .premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; }
-.premium-lock p { font-size: 13px; color: #666; margin-bottom: 14px; }
-.premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: #d97706; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
-.premium-lock a:hover { background: #b45309; }
+.premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
+.premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
+.premium-lock a:hover { background: var(--gold); }
 
 /* 会場別内訳・会場横断比較のフィルタ */
 .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
-.filter-row select { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; color: #333; }
-.filter-row label { font-size: 12px; color: #666; font-weight: 600; }
+.filter-row select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; color: var(--ink); }
+.filter-row label { font-size: 12px; color: var(--sub); font-weight: 600; }
 svg.bar-chart { width: 100%; height: auto; }
 
 /* 個別レース詳細(スコア内訳) */
-.race-detail-row { border: 1px solid #e0e3e8; border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
-.race-detail-hdr { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; background: #fff; flex-wrap: wrap; }
-.race-detail-hdr:hover { background: #fafbfc; }
-.race-detail-venue { font-size: 12px; font-weight: 700; color: #222; }
-.race-detail-strat { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: #e2e8f0; color: #4a5568; }
+.race-detail-row { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+.race-detail-hdr { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; background: var(--surface); flex-wrap: wrap; }
+.race-detail-hdr:hover { background: var(--bg); }
+.race-detail-venue { font-size: 12px; font-weight: 700; color: var(--ink); }
+.race-detail-strat { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: var(--line); color: var(--sub); }
 .race-detail-hit { font-size: 11px; font-weight: 700; }
-.race-detail-hit.hit { color: #16a34a; }
-.race-detail-hit.miss { color: #999; }
-.race-detail-toggle { margin-left: auto; font-size: 11px; color: #777; border: 1px solid #e0e3e8; border-radius: 6px; padding: 4px 8px; background: #fff; cursor: pointer; }
-.race-detail-body { display: none; border-top: 1px solid #f0f0f0; padding: 10px 14px; }
+.race-detail-hit.hit { color: var(--navy); }
+.race-detail-hit.miss { color: var(--sub); }
+.race-detail-toggle { margin-left: auto; font-size: 11px; color: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: var(--surface); cursor: pointer; }
+.race-detail-body { display: none; border-top: 1px solid var(--line); padding: 10px 14px; }
 .race-detail-body.open { display: block; }
 
 .bk-section { margin-top: 0; }
-.bk-lock { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px 12px; text-align: center; font-size: 11px; color: #92400e; }
-.bk-lock a { color: #d97706; font-weight: 700; text-decoration: none; }
-.bk-group-title { font-size: 10px; font-weight: 700; color: #888; letter-spacing: 0.04em; margin: 7px 0 3px; border-left: 2px solid #cbd5e1; padding-left: 5px; }
-.bk-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 11px; color: #333; }
-.bk-label { width: 116px; flex-shrink: 0; color: #666; }
-.bk-value { font-weight: 700; color: #222; font-variant-numeric: tabular-nums; }
-.bk-sub { color: #999; font-size: 10px; }
-.bk-chip { background: #eef2ff; color: #3b4fd8; border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bk-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; text-align: center; font-size: 11px; color: var(--gold); }
+.bk-lock a { color: var(--gold); font-weight: 700; text-decoration: none; }
+.bk-group-title { font-size: 10px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin: 7px 0 3px; border-left: 2px solid var(--line); padding-left: 5px; }
+.bk-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 11px; color: var(--ink); }
+.bk-label { width: 116px; flex-shrink: 0; color: var(--sub); }
+.bk-value { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bk-sub { color: var(--sub); font-size: 10px; }
+.bk-chip { background: var(--navy-weak); color: var(--navy); border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* 折れ線グラフ */
 .chart-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11px; }
@@ -447,7 +447,7 @@ function buildTrendChart(daily, metricKey, metricSuffix) {
   svgParts.push('<svg class="trend-chart" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">');
   // 0ライン
   var zeroY = yPos(0);
-  svgParts.push('<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="#e0e3e8" stroke-width="1" />');
+  svgParts.push('<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="var(--line)" stroke-width="1" />');
 
   Object.keys(strategies).forEach(function(type) {
     var color = strategyColor(type);
@@ -463,8 +463,8 @@ function buildTrendChart(daily, metricKey, metricSuffix) {
 
   // x軸ラベル(先頭・末尾のみ)
   if (dates.length > 0) {
-    svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="10" fill="#999">' + dates[0] + '</text>');
-    svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="10" fill="#999" text-anchor="end">' + dates[dates.length - 1] + '</text>');
+    svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="10" fill="var(--line)">' + dates[0] + '</text>');
+    svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="10" fill="var(--line)" text-anchor="end">' + dates[dates.length - 1] + '</text>');
   }
 
   svgParts.push('</svg>');
@@ -525,14 +525,14 @@ async function loadDaily() {
     el.appendChild(note);
 
     var titleR1 = document.createElement('div');
-    titleR1.style.fontSize = '12px'; titleR1.style.fontWeight = '700'; titleR1.style.color = '#555'; titleR1.style.margin = '8px 0 4px';
+    titleR1.style.fontSize = '12px'; titleR1.style.fontWeight = '700'; titleR1.style.color = 'var(--sub)'; titleR1.style.margin = '8px 0 4px';
     titleR1.textContent = '的中率(%)の推移';
     el.appendChild(titleR1);
     el.appendChild(buildLegend(types));
     el.appendChild(buildTrendChart(data.daily, 'hit_rate'));
 
     var titleR2 = document.createElement('div');
-    titleR2.style.fontSize = '12px'; titleR2.style.fontWeight = '700'; titleR2.style.color = '#555'; titleR2.style.margin = '18px 0 4px';
+    titleR2.style.fontSize = '12px'; titleR2.style.fontWeight = '700'; titleR2.style.color = 'var(--sub)'; titleR2.style.margin = '18px 0 4px';
     // グラフは収支トントン(0%)の線を基準に上下で見せるため、回収率ではなく損益率(回収率−100%)で描く
     titleR2.textContent = '損益率(%)の推移(回収率−100%。0% で収支トントン)';
     el.appendChild(titleR2);
@@ -755,11 +755,11 @@ function buildVenueCmpBarChart(rows) {
     var y = GAP + i * (BAR_H + GAP);
     var rate = Math.max(0, Math.min(100, row.hit_rate)) / 100;
     var barW = Math.max(2, rate * plotW);
-    var color = row.hit_rate >= 30 ? '#16a34a' : row.hit_rate >= 15 ? '#d97706' : '#dc2626';
-    svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + plotW + '" height="' + BAR_H + '" rx="4" fill="#f0f4f8" />');
+    var color = 'var(--navy)';
+    svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + plotW + '" height="' + BAR_H + '" rx="4" fill="var(--bg)" />');
     svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + barW + '" height="' + BAR_H + '" rx="4" fill="' + color + '" />');
-    svgParts.push('<text x="' + (padL - 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="11" fill="#555" text-anchor="end">' + venueDisplayName(row.venue) + '</text>');
-    svgParts.push('<text x="' + (padL + barW + 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="10" fill="#555">' + row.hit_rate.toFixed(1) + '% (' + row.total_races + '件)</text>');
+    svgParts.push('<text x="' + (padL - 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="11" fill="var(--line)" text-anchor="end">' + venueDisplayName(row.venue) + '</text>');
+    svgParts.push('<text x="' + (padL + barW + 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="10" fill="var(--line)">' + row.hit_rate.toFixed(1) + '% (' + row.total_races + '件)</text>');
   });
   svgParts.push('</svg>');
   var wrap = document.createElement('div');
@@ -830,7 +830,7 @@ loadVenueComparison();
 function renderRaceBreakdown(container, pred) {
   container.textContent = '';
   var head = document.createElement('div');
-  head.style.cssText = 'font-size:12px;font-weight:700;color:#222;margin-bottom:4px;';
+  head.style.cssText = 'font-size:12px;font-weight:700;color:var(--ink);margin-bottom:4px;';
   head.textContent = pred.name + '(' + pred.lane + '号艇・予測' + pred.predicted_rank + '位' +
     (pred.score_total != null ? '・1着確率 ' + Number(pred.score_total).toFixed(1) + '%' : '') + ')';
   container.appendChild(head);
@@ -864,7 +864,7 @@ async function toggleRaceDetail(row, body, race) {
       var box = document.createElement('div');
       box.className = 'bk-section';
       if (idx > 0) {
-        box.style.borderTop = '1px dashed #e0e3e8';
+        box.style.borderTop = '1px dashed var(--line)';
         box.style.paddingTop = '8px';
         box.style.marginTop = '8px';
       }
@@ -902,7 +902,7 @@ function renderRaceDetailRow(race) {
 
   if (race.combination) {
     var comboEl = document.createElement('span');
-    comboEl.style.cssText = 'font-size:11px;color:#888;';
+    comboEl.style.cssText = 'font-size:11px;color:var(--sub);';
     comboEl.textContent = '結果 ' + race.combination;
     hdr.appendChild(comboEl);
   }

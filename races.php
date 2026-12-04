@@ -10,19 +10,19 @@
 <script src="venue-display.js"></script>
 <style>
 /* グレード badge */
-.grade-sg { background: #fed7d7; color: #e53e3e; }
-.grade-g1 { background: #feebc8; color: #dd6b20; }
-.grade-g2 { background: #ebf8ff; color: #2b6cb0; }
-.grade-g3 { background: #e6fffa; color: #319795; }
-.grade-ippan { background: #edf2f7; color: #718096; }
+.grade-sg { background: var(--gold-weak); color: var(--gold); }
+.grade-g1 { background: var(--navy); color: var(--surface); }
+.grade-g2 { background: var(--navy-weak); color: var(--navy); }
+.grade-g3 { background: var(--navy-weak); color: var(--navy); }
+.grade-ippan { background: var(--bg); color: var(--sub); }
 
 /* R数クイックナビ */
 .race-nav-sticky {
   position: sticky;
   top: 0;
-  background: #ffffff;
+  background: var(--surface);
   z-index: 100;
-  border-bottom: 2px solid #0055a4;
+  border-bottom: 2px solid var(--navy);
   padding: 8px 12px;
   margin-bottom: 20px;
   overflow-x: auto;
@@ -34,9 +34,9 @@
 .race-nav-sticky::-webkit-scrollbar { display: none; }
 
 .race-nav-btn {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #0055a4;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--navy);
   font-weight: 800;
   padding: 6px 14px;
   border-radius: 20px;
@@ -46,7 +46,7 @@
   text-align: center;
   transition: all 0.15s ease;
 }
-.race-nav-btn:hover { background: #0055a4; color: #ffffff; border-color: #0055a4; }
+.race-nav-btn:hover { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 
 /* ページトップボタン */
 .page-top-btn {
@@ -55,8 +55,8 @@
   right: 20px;
   width: 46px;
   height: 46px;
-  background: #0055a4;
-  color: #ffffff;
+  background: var(--navy);
+  color: var(--surface);
   border: none;
   border-radius: 50%;
   font-size: 20px;
@@ -83,74 +83,74 @@
   100% { transform: scale(1); opacity: 1; }
 }
 
-.loading { text-align: center; padding: 60px 20px; color: #999; }
-.loading-spinner { width: 32px; height: 32px; border: 3px solid #e0e3e8; border-top-color: #0055a4; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+.loading { text-align: center; padding: 60px 20px; color: var(--sub); }
+.loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.error-msg { background: #fef2f2; border: 1px solid #fca5a5; border-radius: 10px; padding: 16px; color: #dc2626; font-size: 14px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 10px; padding: 16px; color: var(--minus); font-size: 14px; }
 
-.venue-banner { background: linear-gradient(135deg, #0055a4, #0070cc); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; color: #fff; display: flex; align-items: center; justify-content: space-between; }
+.venue-banner { background: linear-gradient(135deg, var(--navy), var(--navy)); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; color: var(--surface); display: flex; align-items: center; justify-content: space-between; }
 .venue-banner-left h2 { font-size: 18px; font-weight: 700; }
 .venue-banner-left p { font-size: 12px; opacity: 0.8; margin-top: 2px; }
 .venue-banner-right { text-align: right; }
 .venue-banner-right .race-total { font-size: 22px; font-weight: 800; }
 .venue-banner-right .race-total-label { font-size: 10px; opacity: 0.7; }
 
-.race-card { background: #fff; border: 1px solid #e0e3e8; border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
-.race-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #eee; }
+.race-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+.race-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .race-header-left { display: flex; align-items: center; gap: 10px; }
-.race-no { font-size: 16px; font-weight: 800; color: #0055a4; min-width: 36px; }
+.race-no { font-size: 16px; font-weight: 800; color: var(--navy); min-width: 36px; }
 .race-time-block { display: flex; flex-direction: column; gap: 2px; }
-.race-time { font-size: 14px; color: #333; font-weight: 700; font-variant-numeric: tabular-nums; }
-.race-time-label { font-size: 10px; color: #999; font-weight: 400; margin-right: 2px; }
+.race-time { font-size: 14px; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.race-time-label { font-size: 10px; color: var(--sub); font-weight: 400; margin-right: 2px; }
 .time-remaining { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; display: inline-block; width: fit-content; }
-.time-remaining.time-bright-green { color: #f8fafc; background: #22c55e; }
-.time-remaining.time-light-green { color: #064e3b; background: #86efac; }
-.time-remaining.time-yellow { color: #451a03; background: #eab308; }
-.time-remaining.time-red { color: #f8fafc; background: #ef4444; animation: pulse 1s infinite alternate; }
-.time-remaining.closed { color: #6b7280; background: #f3f4f6; }
+.time-remaining.time-bright-green { color: var(--sub); background: var(--navy); }
+.time-remaining.time-light-green { color: var(--navy); background: var(--navy-weak); }
+.time-remaining.time-yellow { color: var(--ink); background: var(--gold); }
+.time-remaining.time-red { color: var(--surface); background: var(--minus); animation: pulse 1s infinite alternate; }
+.time-remaining.closed { color: var(--sub); background: var(--bg); }
 @keyframes pulse { 0% { opacity: 0.85; } 100% { opacity: 1; } }
 
 .race-header-right { display: flex; align-items: center; gap: 8px; }
 .status-badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
-.status-yosen { background: #e0f2fe; color: #0369a1; }
-.status-kakutei { background: #f3f4f6; color: #6b7280; }
-.status-live { background: #fee2e2; color: #dc2626; }
+.status-yosen { background: var(--navy-weak); color: var(--navy); }
+.status-kakutei { background: var(--bg); color: var(--sub); }
+.status-live { background: var(--navy-weak); color: var(--navy); }
 
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
 /* 選手一覧 */
-.player-row { display: flex; align-items: center; padding: 7px 16px; border-bottom: 1px solid #f5f5f5; gap: 8px; }
+.player-row { display: flex; align-items: center; padding: 7px 16px; border-bottom: 1px solid var(--line); gap: 8px; }
 .player-row:last-child { border-bottom: none; }
-.player-row:hover { background: #fafbfc; }
+.player-row:hover { background: var(--bg); }
 .waku { width: 26px; height: 26px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; flex-shrink: 0; }
-.waku-1 { background: #fff; color: #222; border: 2px solid #ccc; }
-.waku-2 { background: #222; color: #fff; }
-.waku-3 { background: #e53e3e; color: #fff; }
-.waku-4 { background: #2563eb; color: #fff; }
-.waku-5 { background: #eab308; color: #222; }
-.waku-6 { background: #16a34a; color: #fff; }
-.player-id { font-size: 11px; color: #999; min-width: 36px; flex-shrink: 0; }
-.player-name { flex: 1; font-size: 14px; font-weight: 600; color: #222; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.waku-1 { background: var(--lane1); color: var(--ink); border: 1px solid var(--ink); }
+.waku-2 { background: var(--lane2); color: var(--surface); }
+.waku-3 { background: var(--lane3); color: var(--surface); }
+.waku-4 { background: var(--lane4); color: var(--surface); }
+.waku-5 { background: var(--lane5); color: var(--lane2); }
+.waku-6 { background: var(--lane6); color: var(--surface); }
+.player-id { font-size: 11px; color: var(--sub); min-width: 36px; flex-shrink: 0; }
+.player-name { flex: 1; font-size: 14px; font-weight: 600; color: var(--ink); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player-grade { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; }
-.pg-A1 { background: #fff3cd; color: #b8860b; }
-.pg-A2 { background: #dbeafe; color: #2563eb; }
-.pg-B1 { background: #f3f4f6; color: #666; }
-.pg-B2 { background: #f3f4f6; color: #aaa; }
+.pg-A1 { background: var(--gold-weak); color: var(--gold); }
+.pg-A2 { background: var(--navy-weak); color: var(--navy); }
+.pg-B1 { background: var(--bg); color: var(--sub); }
+.pg-B2 { background: var(--bg); color: var(--sub); }
 .player-stats { display: flex; gap: 12px; flex-shrink: 0; }
-.player-stat { font-size: 11px; color: #999; text-align: right; }
-.player-stat strong { color: #333; font-weight: 600; }
-.player-stat-label { font-size: 9px; color: #bbb; display: block; }
-.player-loading { padding: 24px 16px; text-align: center; color: #bbb; font-size: 13px; }
+.player-stat { font-size: 11px; color: var(--sub); text-align: right; }
+.player-stat strong { color: var(--ink); font-weight: 600; }
+.player-stat-label { font-size: 9px; color: var(--sub); display: block; }
+.player-loading { padding: 24px 16px; text-align: center; color: var(--sub); font-size: 13px; }
 
 /* アクションボタン */
-.race-actions { display: flex; gap: 6px; padding: 8px 16px; border-top: 1px solid #f0f0f0; }
-.action-btn { flex: 1; padding: 8px 2px; border: 1px solid #e0e3e8; border-radius: 8px; background: #fff; font-size: 11px; font-weight: 600; color: #555; cursor: pointer; text-align: center; text-decoration: none; transition: all 0.15s; }
-.action-btn:hover { border-color: #0055a4; color: #0055a4; background: #f0f5ff; }
-.action-btn.primary { background: #0055a4; color: #fff; border-color: #0055a4; }
-.action-btn.primary:hover { background: #003d7a; }
-.action-btn.result { background: #16a34a; color: #fff; border-color: #16a34a; }
-.action-btn.result:hover { background: #12833c; }
+.race-actions { display: flex; gap: 6px; padding: 8px 16px; border-top: 1px solid var(--line); }
+.action-btn { flex: 1; padding: 8px 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 11px; font-weight: 600; color: var(--sub); cursor: pointer; text-align: center; text-decoration: none; transition: all 0.15s; }
+.action-btn:hover { border-color: var(--navy); color: var(--navy); background: var(--navy-weak); }
+.action-btn.primary { background: var(--navy); color: var(--surface); border-color: var(--navy); }
+.action-btn.primary:hover { background: var(--navy); }
+.action-btn.result { background: var(--navy); color: var(--surface); border-color: var(--navy); }
+.action-btn.result:hover { background: var(--navy); }
 
 @media (max-width: 600px) {
   .venue-banner { flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px; }

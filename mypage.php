@@ -19,34 +19,34 @@ if (!current_user()) {
   <script src="plan-features.js"></script>
   <style>
     /* マイページ固有のスタイル */
-    .profile-section { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #edf2f7; }
-    .profile-avatar { width: 64px; height: 64px; background: #0055a4; color: #fff; font-size: 24px; font-weight: bold; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+    .profile-section { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+    .profile-avatar { width: 64px; height: 64px; background: var(--navy); color: var(--surface); font-size: 24px; font-weight: bold; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
     .form-group { margin-bottom: 16px; }
-    .form-group label { display: block; font-size: 13px; font-weight: 600; color: #4a5568; margin-bottom: 6px; }
-    .form-group input[type="password"] { width: 100%; max-width: 400px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 14px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; color: var(--sub); margin-bottom: 6px; }
+    .form-group input[type="password"] { width: 100%; max-width: 400px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
     .alert-msg { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 16px; display: none; }
     /* プランカード */
     .plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 8px; }
-    .plan-card { border: 2px solid #e2e8f0; border-radius: 10px; padding: 20px 16px; text-align: center; position: relative; transition: border-color 0.2s; }
-    .plan-card.current { border-color: #0055a4; background: #f0f7ff; }
-    .plan-card.premium-card { border-color: #d97706; }
-    .plan-card.premium-card.current { background: #fffbeb; }
-    .plan-card-name { font-size: 18px; font-weight: 800; color: #1a202c; margin-bottom: 4px; }
-    .plan-card-price { font-size: 22px; font-weight: 900; color: #0055a4; margin-bottom: 12px; }
-    .plan-card-price span { font-size: 13px; font-weight: 500; color: #718096; }
-    .plan-card-price.price-premium { color: #d97706; }
-    .plan-card-features { list-style: none; padding: 0; margin: 0 0 16px; text-align: left; font-size: 13px; color: #4a5568; }
+    .plan-card { border: 2px solid var(--line); border-radius: 10px; padding: 20px 16px; text-align: center; position: relative; transition: border-color 0.2s; }
+    .plan-card.current { border-color: var(--navy); background: var(--navy-weak); }
+    .plan-card.premium-card { border-color: var(--gold); }
+    .plan-card.premium-card.current { background: var(--gold-weak); }
+    .plan-card-name { font-size: 18px; font-weight: 800; color: var(--ink); margin-bottom: 4px; }
+    .plan-card-price { font-size: 22px; font-weight: 900; color: var(--navy); margin-bottom: 12px; }
+    .plan-card-price span { font-size: 13px; font-weight: 500; color: var(--sub); }
+    .plan-card-price.price-premium { color: var(--gold); }
+    .plan-card-features { list-style: none; padding: 0; margin: 0 0 16px; text-align: left; font-size: 13px; color: var(--sub); }
     .plan-card-features li { padding: 3px 0; }
-    .plan-card-features li::before { content: '✓ '; color: #22c55e; font-weight: bold; }
-    .plan-card-features li.disabled { color: #cbd5e1; }
-    .plan-card-features li.disabled::before { content: '✗ '; color: #cbd5e1; }
-    .plan-current-badge { display: inline-block; background: #0055a4; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; margin-bottom: 8px; }
-    .plan-current-badge.badge-premium { background: #d97706; }
-    .btn-plan-change { width: 100%; padding: 9px 0; border-radius: 6px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; background: #0055a4; color: #fff; transition: background 0.2s; }
-    .btn-plan-change:hover { background: #003f7d; }
-    .btn-plan-change.btn-premium { background: #d97706; }
-    .btn-plan-change.btn-premium:hover { background: #b45309; }
-    .btn-plan-change:disabled { background: #e2e8f0; color: #a0aec0; cursor: default; }
+    .plan-card-features li::before { content: '✓ '; color: var(--navy); font-weight: bold; }
+    .plan-card-features li.disabled { color: var(--sub); }
+    .plan-card-features li.disabled::before { content: '✗ '; color: var(--sub); }
+    .plan-current-badge { display: inline-block; background: var(--navy); color: var(--surface); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; margin-bottom: 8px; }
+    .plan-current-badge.badge-premium { background: var(--gold); }
+    .btn-plan-change { width: 100%; padding: 9px 0; border-radius: 6px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; background: var(--navy); color: var(--surface); transition: background 0.2s; }
+    .btn-plan-change:hover { background: var(--navy); }
+    .btn-plan-change.btn-premium { background: var(--gold); }
+    .btn-plan-change.btn-premium:hover { background: var(--gold); }
+    .btn-plan-change:disabled { background: var(--line); color: var(--sub); cursor: default; }
     .plan-alert-msg { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 12px; display: none; }
 
     /* スマホ幅対応 */
@@ -75,24 +75,24 @@ if (!current_user()) {
         <div class="profile-section">
           <div class="profile-avatar" id="userAvatar">-</div>
           <div>
-            <h3 style="font-size: 18px; font-weight: 800; color: #2d3748; margin-bottom: 4px;" id="profileName">ユーザー名</h3>
-            <p style="font-size: 13px; color: #718096;" id="profileEmail">email@example.com</p>
+            <h3 style="font-size: 18px; font-weight: 800; color: var(--ink); margin-bottom: 4px;" id="profileName">ユーザー名</h3>
+            <p style="font-size: 13px; color: var(--sub);" id="profileEmail">email@example.com</p>
           </div>
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
           <div>
-            <span style="font-size: 12px; color: #a0aec0; display: block; margin-bottom: 2px;">現在のプラン</span>
-            <span style="font-size: 15px; font-weight: bold; color: #2b6cb0;" id="profilePlan">- 会員</span>
+            <span style="font-size: 12px; color: var(--sub); display: block; margin-bottom: 2px;">現在のプラン</span>
+            <span style="font-size: 15px; font-weight: bold; color: var(--navy);" id="profilePlan">- 会員</span>
           </div>
           <div>
-            <span style="font-size: 12px; color: #a0aec0; display: block; margin-bottom: 2px;">登録日</span>
-            <span style="font-size: 15px; font-weight: bold; color: #2d3748;" id="profileDate">----年--月--日</span>
+            <span style="font-size: 12px; color: var(--sub); display: block; margin-bottom: 2px;">登録日</span>
+            <span style="font-size: 15px; font-weight: bold; color: var(--ink);" id="profileDate">----年--月--日</span>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h3 style="font-size: 15px; font-weight: 800; color: #1a202c; margin-bottom: 16px;"><i class="fas fa-lock" style="margin-right: 8px; color: #718096;"></i>パスワードの変更</h3>
+        <h3 style="font-size: 15px; font-weight: 800; color: var(--ink); margin-bottom: 16px;"><i class="fas fa-lock" style="margin-right: 8px; color: var(--sub);"></i>パスワードの変更</h3>
         <div class="alert-msg" id="passwordMessage"></div>
         <div class="form-group">
           <label for="newPasswordInput">新しいパスワード (8文字以上)</label>
@@ -106,8 +106,8 @@ if (!current_user()) {
       </div>
 
       <div class="card">
-        <h3 style="font-size: 15px; font-weight: 800; color: #1a202c; margin-bottom: 4px;"><i class="fas fa-crown" style="margin-right: 8px; color: #d97706;"></i>プランの変更</h3>
-        <p style="font-size: 13px; color: #718096; margin-bottom: 16px;">現在のプランを変更できます。</p>
+        <h3 style="font-size: 15px; font-weight: 800; color: var(--ink); margin-bottom: 4px;"><i class="fas fa-crown" style="margin-right: 8px; color: var(--gold);"></i>プランの変更</h3>
+        <p style="font-size: 13px; color: var(--sub); margin-bottom: 16px;">現在のプランを変更できます。</p>
         <div class="plan-alert-msg" id="planMessage"></div>
         <div class="plan-cards">
 
@@ -136,13 +136,13 @@ if (!current_user()) {
       </div>
 
       <div class="card">
-        <h3 style="font-size: 15px; font-weight: 800; color: #1a202c; margin-bottom: 4px;"><i class="fas fa-trophy" style="margin-right: 8px; color: #d97706;"></i>マイ的中トラッカー <span class="nav-premium-badge">PREMIUM</span></h3>
-        <p style="font-size: 13px; color: #718096; margin-bottom: 16px;">自分の買い目を登録して、的中実績を記録・管理できます。</p>
+        <h3 style="font-size: 15px; font-weight: 800; color: var(--ink); margin-bottom: 4px;"><i class="fas fa-trophy" style="margin-right: 8px; color: var(--gold);"></i>マイ的中トラッカー <span class="nav-premium-badge">PREMIUM</span></h3>
+        <p style="font-size: 13px; color: var(--sub); margin-bottom: 16px;">自分の買い目を登録して、的中実績を記録・管理できます。</p>
         <a href="my-picks.php" class="btn-primary" style="display: inline-block; width: auto; max-width: 220px; padding: 10px 20px; text-align: center; text-decoration: none;">マイ的中トラッカーを開く</a>
       </div>
 
       <div class="section-header" id="favoritesSection" style="margin-top: 32px;">
-        <h2 class="section-title"><i class="fas fa-star" style="color: #d97706; margin-right: 6px;"></i>お気に入りのレース場</h2>
+        <h2 class="section-title"><i class="fas fa-star" style="color: var(--gold); margin-right: 6px;"></i>お気に入りのレース場</h2>
       </div>
       <div id="mypageFavoriteList" class="venue-grid"></div>
 
@@ -179,16 +179,16 @@ if (!current_user()) {
       if (!container) return;
       if (favoriteVenues.length === 0) {
         container.style.display = 'block'; 
-        container.innerHTML = '<span style="color:#a0aec0; font-size:13px;">登録されているお気に入りはありません。</span>';
+        container.innerHTML = '<span style="color:var(--sub); font-size:13px;">登録されているお気に入りはありません。</span>';
         return;
       }
       container.style.display = 'grid';
       container.innerHTML = favoriteVenues.map(function(name) {
         var imgSrc = name + '.jpg';
         var displayName = venueDisplayName(name);
-        return '<div style="background: #fff; border: 1px solid #edf2f7; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.05); text-align: center; position: relative;">' +
+        return '<div style="background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.05); text-align: center; position: relative;">' +
                  '<img src="' + imgSrc + '" alt="' + displayName + '" style="width: 100%; height: 110px; object-fit: cover; display: block;">' +
-                 '<div style="padding: 8px 6px; font-size: 13px; font-weight: bold; color: #2d3748; background: #fff; border-top: 1px solid #edf2f7;">' +
+                 '<div style="padding: 8px 6px; font-size: 13px; font-weight: bold; color: var(--ink); background: var(--surface); border-top: 1px solid var(--line);">' +
                    '★ ' + displayName +
                  '</div>' +
                '</div>';
@@ -236,8 +236,8 @@ if (!current_user()) {
               '<span class="plan-badge ' + planClass + '">' + (planLabel[user.plan] || 'Free') + '</span>' +
             '</button>' +
             '<div class="dropdown" id="userDropdown">' +
-              '<button class="dropdown-item" onclick="location.href=\'mypage.php\'"><i class="fas fa-user-cog" style="margin-right: 8px; color: #718096;"></i>マイページ</button>' +
-              '<button class="dropdown-item logout" id="logoutBtn" style="border-top: 1px solid #edf2f7; color: #dc2626;"><i class="fas fa-sign-out-alt" style="margin-right: 8px; color: #dc2626;"></i>ログアウト</button>' +
+              '<button class="dropdown-item" onclick="location.href=\'mypage.php\'"><i class="fas fa-user-cog" style="margin-right: 8px; color: var(--sub);"></i>マイページ</button>' +
+              '<button class="dropdown-item logout" id="logoutBtn" style="border-top: 1px solid var(--line); color: var(--sub);"><i class="fas fa-sign-out-alt" style="margin-right: 8px; color: var(--minus);"></i>ログアウト</button>' +
             '</div>' +
           '</div>';
 
@@ -307,21 +307,21 @@ if (!current_user()) {
             if (res.ok && data.success) {
               currentUserPlan = plan;
               var planLabel = { free: 'Free', standard: 'Standard', premium: 'Premium' };
-              msgEl.style.background = '#c6f6d5'; msgEl.style.color = '#22543d';
+              msgEl.style.background = 'var(--navy-weak)'; msgEl.style.color = 'var(--navy)';
               msgEl.textContent = '✓ プランを ' + planLabel[plan] + ' に変更しました！';
               if (document.getElementById('profilePlan')) {
                 document.getElementById('profilePlan').textContent = planLabel[plan] + ' 会員';
               }
               updatePlanCards(plan);
             } else {
-              msgEl.style.background = '#fed7d7'; msgEl.style.color = '#c53030';
+              msgEl.style.background = 'var(--minus-weak)'; msgEl.style.color = 'var(--minus)';
               msgEl.textContent = data.error || 'プランの変更に失敗しました。';
               updatePlanCards(currentUserPlan);
             }
           } catch (err) {
             var msgEl2 = document.getElementById('planMessage');
             msgEl2.style.display = 'block';
-            msgEl2.style.background = '#fed7d7'; msgEl2.style.color = '#c53030';
+            msgEl2.style.background = 'var(--minus-weak)'; msgEl2.style.color = 'var(--minus)';
             msgEl2.textContent = '通信エラーが発生しました。';
             updatePlanCards(currentUserPlan);
           }
@@ -341,11 +341,11 @@ if (!current_user()) {
 
         messageEl.style.display = 'block';
         if (!password || password.length < 8) {
-          messageEl.style.background = '#fed7d7'; messageEl.style.color = '#c53030';
+          messageEl.style.background = 'var(--minus-weak)'; messageEl.style.color = 'var(--minus)';
           messageEl.textContent = 'パスワードは8文字以上で入力してください。'; return;
         }
         if (password !== confirmPassword) {
-          messageEl.style.background = '#fed7d7'; messageEl.style.color = '#c53030';
+          messageEl.style.background = 'var(--minus-weak)'; messageEl.style.color = 'var(--minus)';
           messageEl.textContent = '入力されたパスワードが一致しません。'; return;
         }
 
@@ -357,15 +357,15 @@ if (!current_user()) {
           });
           var data = await res.json();
           if (res.ok) {
-            messageEl.style.background = '#c6f6d5'; messageEl.style.color = '#22543d';
+            messageEl.style.background = 'var(--navy-weak)'; messageEl.style.color = 'var(--navy)';
             messageEl.textContent = '✓ パスワードを正常に変更しました！';
             passwordInput.value = ''; confirmInput.value = '';
           } else {
-            messageEl.style.background = '#fed7d7'; messageEl.style.color = '#c53030';
+            messageEl.style.background = 'var(--minus-weak)'; messageEl.style.color = 'var(--minus)';
             messageEl.textContent = data.error || '変更に失敗しました。';
           }
         } catch (err) {
-          messageEl.style.background = '#fed7d7'; messageEl.style.color = '#c53030';
+          messageEl.style.background = 'var(--minus-weak)'; messageEl.style.color = 'var(--minus)';
           messageEl.textContent = '通信エラーが発生しました。';
         }
       });

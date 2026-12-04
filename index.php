@@ -41,8 +41,8 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
        追加: まもなく締切レースカード用のCSS
        ========================================== */
     .urgent-card-box {
-      background: var(--card-bg, #f8fafc);
-      border: 1px solid var(--border-color, #e2e8f0);
+      background: var(--card-bg, var(--bg));
+      border: 1px solid var(--border-color, var(--line));
       border-radius: 8px;
       margin-bottom: 12px;
       padding: 10px;
@@ -54,8 +54,8 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       margin-bottom: 8px;
     }
     .urgent-venue {
-      background: #0055a4;
-      color: #fff;
+      background: var(--navy);
+      color: var(--surface);
       font-weight: bold;
       font-size: 11px;
       padding: 2px 6px;
@@ -64,7 +64,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
     .urgent-no {
       font-size: 13px;
       font-weight: bold;
-      color: var(--text-main, #4a5568);
+      color: var(--text-main, var(--sub));
     }
     .urgent-time {
       font-size: 11px;
@@ -72,19 +72,19 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       padding: 2px 6px;
       border-radius: 4px;
     }
-    .urgent-time.time-red { color: #fff; background: #ef4444; }
-    .urgent-time.time-yellow { color: #451a03; background: #eab308; }
-    .urgent-time.time-green { color: #fff; background: #22c55e; }
-    .urgent-time.closed { color: #fff; background: #718096; }
+    .urgent-time.time-red { color: var(--surface); background: var(--minus); }
+    .urgent-time.time-yellow { color: var(--ink); background: var(--gold); }
+    .urgent-time.time-green { color: var(--surface); background: var(--navy); }
+    .urgent-time.closed { color: var(--surface); background: var(--line); }
 
     .urgent-players {
       display: flex;
       flex-wrap: wrap;
       gap: 4px;
-      background: var(--bg-nest, #fff);
+      background: var(--bg-nest, var(--surface));
       padding: 6px;
       border-radius: 4px;
-      border: 1px solid var(--border-color, #edf2f7);
+      border: 1px solid var(--border-color, var(--line));
       margin-bottom: 8px;
     }
     .urgent-player-dot {
@@ -92,22 +92,22 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       display: flex;
       align-items: center;
       gap: 3px;
-      background: var(--card-bg, #f1f5f9);
+      background: var(--card-bg, var(--bg));
       padding: 1px 4px;
       border-radius: 3px;
-      color: var(--text-main, #4a5568);
+      color: var(--text-main, var(--sub));
     }
     .w-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
-    .wd-1 { background: #ccc; border: 1px solid #999; }
-    .wd-2 { background: #222; }
-    .wd-3 { background: #e53e3e; }
-    .wd-4 { background: #2563eb; }
-    .wd-5 { background: #eab308; }
-    .wd-6 { background: #16a34a; }
+    .wd-1 { background: var(--lane1); border: 1px solid var(--ink); }
+    .wd-2 { background: var(--lane2); }
+    .wd-3 { background: var(--lane3); }
+    .wd-4 { background: var(--lane4); }
+    .wd-5 { background: var(--lane5); }
+    .wd-6 { background: var(--lane6); }
 
     .urgent-btn-group { display: flex; gap: 4px; }
-    .urgent-btn { flex: 1; text-align: center; font-size: 11px; padding: 5px 0; border: 1px solid var(--border-color, #e2e8f0); border-radius: 4px; color: var(--text-main, #4a5568); text-decoration: none; background: var(--bg-nest, #fff); }
-    .urgent-btn.main-btn { background: #0055a4; color: #fff; border-color: #0055a4; }
+    .urgent-btn { flex: 1; text-align: center; font-size: 11px; padding: 5px 0; border: 1px solid var(--border-color, var(--line)); border-radius: 4px; color: var(--text-main, var(--sub)); text-decoration: none; background: var(--bg-nest, var(--surface)); }
+    .urgent-btn.main-btn { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 
     /* 3カラム等幅に並べるためのメディアクエリ設定 */
     @media (min-width: 992px) {
@@ -122,8 +122,8 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       justify-content: space-between;
       margin-bottom: 16px;
       padding: 14px 20px;
-      background: var(--card-bg, #ffffff);
-      border: 1px solid var(--border-color, #e2e8f0);
+      background: var(--card-bg, var(--surface));
+      border: 1px solid var(--border-color, var(--line));
       border-radius: 12px;
       box-shadow: 0 1px 4px rgba(0,0,0,0.06);
     }
@@ -133,16 +133,16 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       justify-content: center;
       width: 38px;
       height: 38px;
-      background: var(--bg-nest, #f8fafc);
-      border: 1px solid var(--border-color, #e2e8f0);
+      background: var(--bg-nest, var(--bg));
+      border: 1px solid var(--border-color, var(--line));
       border-radius: 50%;
-      color: #0055a4;
+      color: var(--navy);
       text-decoration: none;
       font-size: 14px;
       flex-shrink: 0;
     }
     .date-nav-arrow.disabled {
-      color: #cbd5e0;
+      color: var(--sub);
       cursor: not-allowed;
       pointer-events: none;
     }
@@ -152,8 +152,8 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       gap: 8px;
     }
     .date-nav-today-badge {
-      background: #0055a4;
-      color: #fff;
+      background: var(--navy);
+      color: var(--surface);
       font-size: 10px;
       font-weight: bold;
       padding: 2px 8px;
@@ -163,17 +163,17 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
     .date-nav-date {
       font-size: 20px;
       font-weight: bold;
-      color: var(--text-main, #1a202c);
+      color: var(--text-main, var(--ink));
     }
     .date-nav-dow {
       font-size: 14px;
       font-weight: 500;
-      color: var(--text-sub, #718096);
+      color: var(--text-sub, var(--sub));
     }
     .badge-past {
       display: inline-block;
-      background: #718096;
-      color: #fff;
+      background: var(--line);
+      color: var(--surface);
       font-size: 11px;
       font-weight: bold;
       padding: 2px 8px;
@@ -209,20 +209,20 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
 
         <section id="favoriteVenueSection" style="display: none; margin-bottom: 24px;">
           <div class="section-header">
-            <h2 class="section-title"><i class="fas fa-star" style="color: #d97706; margin-right: 6px;"></i>お気に入りレース場</h2>
+            <h2 class="section-title"><i class="fas fa-star" style="color: var(--gold); margin-right: 6px;"></i>お気に入りレース場</h2>
           </div>
           <div class="venue-grid" id="favoriteVenueGrid"></div>
         </section>
 
         <!-- はじめての方へ(艇王について) -->
-        <a href="about.php" style="display:flex; align-items:center; gap:8px; background:#f0f5ff; border:1px solid #d6e4ff; border-radius:10px; padding:10px 14px; margin-bottom:12px; text-decoration:none; color:#0055a4; font-size:13px; font-weight:700;">
+        <a href="about.php" style="display:flex; align-items:center; gap:8px; background:var(--navy-weak); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:12px; text-decoration:none; color:var(--navy); font-size:13px; font-weight:700;">
           <i class="fas fa-info-circle"></i><span>はじめての方へ: 艇王の使い方と予想の仕組み</span><span style="margin-left:auto;">&rsaquo;</span>
         </a>
 
         <div class="date-nav">
           <a class="date-nav-arrow" href="?date=<?php echo $prevDate; ?>"><i class="fas fa-chevron-left"></i></a>
           <div class="date-nav-center">
-            <i class="fas fa-calendar-alt" style="color:#0055a4; font-size:15px;"></i>
+            <i class="fas fa-calendar-alt" style="color:var(--navy); font-size:15px;"></i>
             <?php if ($pageDate === $today): ?><span class="date-nav-today-badge">今日</span><?php endif; ?>
             <span class="date-nav-date"><?php echo htmlspecialchars($displayDay, ENT_QUOTES, 'UTF-8'); ?></span>
             <span class="date-nav-dow">（<?php echo $displayDow; ?>）</span>
@@ -235,7 +235,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
         </div>
 
         <?php if ($fallbackFromToday): ?>
-        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:13px; color:#92400e; line-height:1.6;">
+        <div style="background:var(--gold-weak); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:13px; color:var(--gold); line-height:1.6;">
           本日(<?php echo date('n/j', strtotime($today)); ?>)のレース情報はまだありません(非開催、または出走表の取込み前)。
           <b>前回開催日(<?php echo date('n/j', strtotime($pageDate)); ?>)</b>のレースと結果を表示しています。
         </div>
@@ -268,30 +268,30 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
 
         <div class="bottom-row">
           <div class="bottom-card">
-            <h3><i class="fas fa-fire" style="color: #e53e3e;"></i>注目のレース</h3>
+            <h3><i class="fas fa-fire" style="color: var(--navy);"></i>注目のレース</h3>
             <div id="featuredBanner">
-              <div style="font-size:12px; color:#718096;">データを読み込み中...</div>
+              <div style="font-size:12px; color:var(--sub);">データを読み込み中...</div>
             </div>
           </div>
 
           <div class="bottom-card"<?php if ($isPast): ?> style="display:none;"<?php endif; ?>>
-            <h3><i class="fas fa-hourglass-half" style="color: #eab308;"></i>まもなく締切</h3>
+            <h3><i class="fas fa-hourglass-half" style="color: var(--gold);"></i>まもなく締切</h3>
             <div id="urgentRaceList">
-              <div style="text-align:center; color:#999; font-size:12px; padding:20px 0;">レースを集計中...</div>
+              <div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">レースを集計中...</div>
             </div>
           </div>
 
           <div class="bottom-card">
-            <h3><i class="fas fa-bullseye" style="color: #e53e3e; margin-right: 6px;"></i><span id="hitsHeading">今日の的中</span></h3>
+            <h3><i class="fas fa-bullseye" style="color: var(--gold); margin-right: 6px;"></i><span id="hitsHeading">今日の的中</span></h3>
             <div id="hitsList" style="max-height:480px; overflow-y:auto;">
-              <div style="text-align:center; color:#999; font-size:12px; padding:20px 0;">読み込み中...</div>
+              <div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">読み込み中...</div>
             </div>
           </div>
         </div>
 
       </div>
 
-      <div id="contentMypage" style="display: none; padding: 20px; background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;">
+      <div id="contentMypage" style="display: none; padding: 20px; background: var(--surface); border-radius: 12px; border: 1px solid var(--line);">
         <p>マイページへ遷移します...</p>
       </div>
 

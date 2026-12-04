@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * 戦略の表示色をサイト全体で1か所(strategy-colors.js)にまとめていることの静的チェック。
- *  - 正の色: 的中特化=青 / バランス=緑 / 一撃重視=赤 / 絞り込み=紫
+ *  - 正の色: 的中特化=青 / バランス=緑 / 一撃重視=赤 / 絞り込み=金(実体は style.css の --st-*。枠番色とロゴの金を借りる)
  *  - 戦略色を使うページは strategy-colors.js を読み込み、独自の色定義を持たない
  *  - WAF 制約: テンプレートリテラル不可
  */
@@ -19,9 +19,14 @@ final class StrategyColorsTest extends TestCase
     public function test_palette_defines_the_four_strategy_colors(): void
     {
         $js = $this->src('strategy-colors.js');
-        $expect = ['的中特化' => '#2563eb', 'バランス' => '#16a34a', '一撃重視' => '#dc2626', '絞り込み' => '#7c3aed'];
-        foreach ($expect as $type => $main) {
-            $this->assertMatchesRegularExpression("/'" . $type . "':\s*\{\s*main:\s*'" . $main . "'/u", $js, $type);
+        $expect = ['的中特化' => 'tokka', 'バランス' => 'balance', '一撃重視' => 'ichigeki', '絞り込み' => 'shibori'];
+        foreach ($expect as $type => $key) {
+            $this->assertMatchesRegularExpression("/'" . $type . "':\s*\{\s*main:\s*'var\(--st-" . $key . "\)'/u", $js, $type);
+        }
+        // 色の実体は style.css の :root(枠番の青・緑・赤とロゴの金)
+        $css = $this->src('style.css');
+        foreach (['tokka' => 'var(--lane4)', 'balance' => 'var(--lane6)', 'ichigeki' => 'var(--lane3)', 'shibori' => 'var(--gold)'] as $key => $v) {
+            $this->assertStringContainsString("--st-$key: $v;", $css, $key);
         }
         $this->assertStringContainsString('function strategyColor(', $js);
         $this->assertStringContainsString('function strategyBgColor(', $js);

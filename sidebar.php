@@ -130,9 +130,9 @@ window.getMe = function() {
       if (promoBtn && user && user.plan === 'premium') {
         promoBtn.textContent = '現在プレミアム会員です';
         promoBtn.removeAttribute('href');
-        promoBtn.style.background = '#e2e8f0';
-        promoBtn.style.color = '#a0aec0';
-        promoBtn.style.border = '1px solid #cbd5e1';
+        promoBtn.style.background = 'var(--line)';
+        promoBtn.style.color = 'var(--sub)';
+        promoBtn.style.border = '1px solid var(--line)';
         promoBtn.style.cursor = 'default';
         promoBtn.style.pointerEvents = 'none';
       }

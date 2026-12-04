@@ -68,7 +68,7 @@ function createVenueCard(venueName, venueData) {
   var displayName = venueDisplayName(venueName);
 
   var isFav = favoriteVenues.indexOf(venueName) !== -1;
-  var starStyle = isFav ? 'color: #d97706; font-weight: 900;' : 'color: #cbd5e1; font-weight: 400;';
+  var starStyle = isFav ? 'color: var(--gold); font-weight: 900;' : 'color: var(--sub); font-weight: 400;';
 
   var starButton = '<span class="fav-star-btn" style="font-size:18px; ' + starStyle + ' cursor:pointer; z-index:10; position:relative; transition: transform 0.1s;" ' +
                    'onclick="event.stopPropagation(); event.preventDefault(); toggleFavoriteVenue(\'' + venueName + '\'); return false;">★</span>';
@@ -81,7 +81,7 @@ function createVenueCard(venueName, venueData) {
         '</div>' +
         '<div class="card-main-info">' +
           '<div class="card-text-side">' +
-            '<div style="color:#aaa; font-size:12px; margin-top:4px;">非開催</div>' +
+            '<div style="color:var(--sub); font-size:12px; margin-top:4px;">非開催</div>' +
           '</div>' +
           '<img src="' + imgSrc + '" alt="' + displayName + '" class="card-venue-img" style="opacity: 0.5;">' +
         '</div>' +
@@ -137,7 +137,7 @@ function renderFeaturedBanner(venues) {
     var msg = venues.length === 0
       ? (isTodayPage ? '本日の開催はありません。' : 'この日の開催はありません。')
       : (isTodayPage ? '本日の注目レースはありません。' : 'この日の注目レースはありません。');
-    banner.innerHTML = '<div style="font-size:12px; color:#718096;">' + msg + '</div>';
+    banner.innerHTML = '<div style="font-size:12px; color:var(--sub);">' + msg + '</div>';
     return;
   }
 
@@ -151,7 +151,7 @@ function renderFeaturedBanner(venues) {
         '<div class="featured-left">' +
           '<span class="venue-name">' + venueDisplayName(featured.venue) + '</span>' +
           '<span class="grade-badge ' + gradeClass + '">' + grade + '</span>' +
-          '<span style="font-size:11px; color:#718096; font-weight:normal;">' + featured.race_count + 'R開催</span>' +
+          '<span style="font-size:11px; color:var(--sub); font-weight:normal;">' + featured.race_count + 'R開催</span>' +
         '</div>' +
         '<a href="' + href + '" class="btn-predict" style="text-decoration:none;">予測を見る</a>' +
       '</div>';
@@ -176,7 +176,7 @@ function renderVenueGrid() {
   document.getElementById('venueCount').textContent = activeCount + '場 開催中 / 該当' + filteredVenues.length + '場';
 
   if (filteredVenues.length === 0) {
-    grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; color:#a0aec0; padding:40px;">該当するレース場が見つかりません。</div>';
+    grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; color:var(--sub); padding:40px;">該当するレース場が見つかりません。</div>';
   } else {
     grid.innerHTML = filteredVenues.map(function(name) { 
       return createVenueCard(name, venueMap[name]); 
@@ -298,8 +298,8 @@ async function checkAuth() {
           '<span class="plan-badge ' + planClass + '">' + (planLabel[user.plan] || 'Free') + '</span>' +
         '</button>' +
         '<div class="dropdown" id="userDropdown">' +
-          '<button class="dropdown-item" id="dropMypageBtn"><i class="fas fa-user-cog" style="margin-right: 8px; color: #718096;"></i>マイページ</button>' +
-          '<button class="dropdown-item logout" id="logoutBtn" style="border-top: 1px solid #edf2f7; color: #dc2626;"><i class="fas fa-sign-out-alt" style="margin-right: 8px; color: #dc2626;"></i>ログアウト</button>' +
+          '<button class="dropdown-item" id="dropMypageBtn"><i class="fas fa-user-cog" style="margin-right: 8px; color: var(--sub);"></i>マイページ</button>' +
+          '<button class="dropdown-item logout" id="logoutBtn" style="border-top: 1px solid var(--line); color: var(--sub);"><i class="fas fa-sign-out-alt" style="margin-right: 8px; color: var(--minus);"></i>ログアウト</button>' +
         '</div>' +
       '</div>';
 
@@ -325,9 +325,9 @@ async function checkAuth() {
     if (promoBtn && user.plan === 'premium') {
       promoBtn.textContent = '現在プレミアム会員です';
       promoBtn.removeAttribute('href');
-      promoBtn.style.background = '#e2e8f0';
-      promoBtn.style.color = '#a0aec0';
-      promoBtn.style.border = '1px solid #cbd5e1';
+      promoBtn.style.background = 'var(--line)';
+      promoBtn.style.color = 'var(--sub)';
+      promoBtn.style.border = '1px solid var(--line)';
       promoBtn.style.cursor = 'default';
       promoBtn.style.pointerEvents = 'none';
     }
