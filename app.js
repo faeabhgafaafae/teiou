@@ -173,7 +173,10 @@ function renderVenueGrid() {
     return !!venueMap[name];
   }).length;
 
-  document.getElementById('venueCount').textContent = activeCount + '場 開催中 / 該当' + filteredVenues.length + '場';
+  // 今日以外の日は「開催中」ではなく「開催」(見出しも日付になる。index.php)
+  var _jstToday = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  var _countLabel = (!window.PAGE_DATE || window.PAGE_DATE === _jstToday) ? '場 開催中 / 該当' : '場 開催 / 該当';
+  document.getElementById('venueCount').textContent = activeCount + _countLabel + filteredVenues.length + '場';
 
   if (filteredVenues.length === 0) {
     grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; color:var(--sub); padding:40px;">該当するレース場が見つかりません。</div>';

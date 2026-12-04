@@ -105,6 +105,20 @@ final class DesignTokensTest extends TestCase
         }
     }
 
+    public function test_wording_and_auth_pages_match_site(): void
+    {
+        $idx = $this->src('index.php');
+        $this->assertStringContainsString("echo \$pageDate === \$today ? '開催中のレース場' : htmlspecialchars(date('n/j', strtotime(\$pageDate))", $idx,
+            '表示日が今日でない時は見出しを日付にする');
+        $this->assertStringContainsString("'場 開催 / 該当'", $this->src('app.js'));
+        foreach (['login.html', 'register.html'] as $f) {
+            $s = $this->src($f);
+            $this->assertStringContainsString('<link rel="stylesheet" href="style.css">', $s, "$f: 共通のヘッダー・背景");
+            $this->assertStringContainsString('<img src="艇王.jpg"', $s, "$f: ロゴ入りヘッダー");
+            $this->assertDoesNotMatchRegularExpression('/^header \{/m', $s, "$f: 独自のヘッダー装飾を持たない");
+        }
+    }
+
     public function test_lane_colors_follow_the_official_six(): void
     {
         foreach (['ai-predict.php', 'predict.php', 'predictions.php', 'racelist.php', 'races.php', 'result.php'] as $f) {

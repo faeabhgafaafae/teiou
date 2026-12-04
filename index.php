@@ -241,7 +241,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
         <?php endif; ?>
 
         <div class="section-header">
-          <h2 class="section-title">開催中のレース場 <span class="venue-count" id="venueCount">0場 開催中</span><?php if ($isPast): ?><span class="badge-past">開催済み</span><?php endif; ?></h2>
+          <h2 class="section-title"><?php /* 今日以外を表示している時は「開催中」ではなく日付で見出しを出す */ echo $pageDate === $today ? '開催中のレース場' : htmlspecialchars(date('n/j', strtotime($pageDate)), ENT_QUOTES, 'UTF-8') . 'のレース場'; ?> <span class="venue-count" id="venueCount">0場 開催中</span><?php if ($isPast): ?><span class="badge-past">開催済み</span><?php endif; ?></h2>
         </div>
 
         <div class="filter-bar">
