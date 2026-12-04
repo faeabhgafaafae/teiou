@@ -151,7 +151,7 @@ function renderFeaturedBanner(venues) {
         '<div class="featured-left">' +
           '<span class="venue-name">' + venueDisplayName(featured.venue) + '</span>' +
           '<span class="grade-badge ' + gradeClass + '">' + grade + '</span>' +
-          '<span style="font-size:11px; color:var(--sub); font-weight:normal;">' + featured.race_count + 'R開催</span>' +
+          '<span style="font-size:12px; color:var(--sub); font-weight:normal;">' + featured.race_count + 'R開催</span>' +
         '</div>' +
         '<a href="' + href + '" class="btn-predict" style="text-decoration:none;">予測を見る</a>' +
       '</div>';

@@ -17,7 +17,7 @@
 .header-venue-info { display: flex; flex-direction: column; }
 .header-venue-row { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
 .header-page-title { font-size: 18px; font-weight: 700; color: var(--ink); }
-.gh-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; }
+.gh-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; }
 .header-main-date { font-size: 14px; color: var(--sub); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* グレード badge カラーマスタ */
@@ -67,7 +67,7 @@
 .loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
-footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 11px; }
+footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 12px; }
 
 .race-bar { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 14px 20px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .race-bar-left { display: flex; align-items: center; gap: 14px; }
@@ -80,13 +80,13 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .stats-tab:hover { color: var(--sub); background: var(--line); }
 .stats-tab.active { background: var(--navy); color: var(--surface); }
 
-.pred-table-header { display: flex; align-items: center; padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px 8px 0 0; gap: 8px; font-size: 10px; font-weight: 700; color: var(--sub); }
+.pred-table-header { display: flex; align-items: center; padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px 8px 0 0; gap: 8px; font-size: 12px; font-weight: 700; color: var(--sub); }
 .th-waku { width: 28px; flex-shrink: 0; text-align: center; }
 .th-name { width: 90px; flex-shrink: 0; }
 .th-score { width: 50px; flex-shrink: 0; text-align: center; }
 .th-breakdown { width: 100px; flex-grow: 1; min-width: 80px; }
 .th-rates { display: flex; gap: 4px; flex-shrink: 0; }
-.th-rates > div { width: 52px; text-align: center; }
+.th-rates > div { width: 60px; text-align: center; }
 .th-top3 { color: var(--navy); }
 
 .pred-card { background: var(--surface); border-left: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -109,7 +109,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .pred-name-area { width: 90px; flex-shrink: 0; }
 .pred-player-name { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pred-player-sub { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
-.pred-player-grade { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+.pred-player-grade { font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
 .pg-A1 { background: var(--gold-weak); color: var(--gold); }
 .pg-A2 { background: var(--navy-weak); color: var(--navy); }
 .pg-B1 { background: var(--bg); color: var(--sub); }
@@ -124,15 +124,15 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .seg-course { background: var(--navy); }
 .seg-daily { background: var(--gold); }
 .seg-weather { background: var(--navy); }
-.accordion-chevron { font-size: 9px; color: var(--sub); flex-shrink: 0; transition: color 0.15s; }
+.accordion-chevron { font-size: 12px; color: var(--sub); flex-shrink: 0; transition: color 0.15s; }
 .pred-row:hover .accordion-chevron { color: var(--sub); }
 
 .pred-rates { display: flex; gap: 4px; flex-shrink: 0; }
-.pred-rate-box { width: 52px; text-align: center; padding: 4px 2px; border-radius: 4px; background: var(--bg); }
+.pred-rate-box { width: 60px; text-align: center; padding: 4px 2px; border-radius: 4px; background: var(--bg); }
 .pred-rate-box.top3 { background: var(--navy-weak); }
 .pred-rate-pct { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.2; }
 .pred-rate-box.top3 .pred-rate-pct { color: var(--navy); }
-.pred-rate-count { font-size: 9px; color: var(--sub); margin-top: 1px; }
+.pred-rate-count { font-size: 12px; color: var(--sub); margin-top: 1px; white-space: nowrap; }
 /* 各数字の見出し。PC は表の見出し行があるので出さず、スマホ(見出し行を隠す幅)だけ出す */
 .pred-rate-label { display: none; font-size: 12px; color: var(--sub); line-height: 1.2; margin-bottom: 2px; }
 /* 未ログイン・無料会員: 1着確率とバーの列を出さない(鍵は一覧の上に1回だけ) */
@@ -158,7 +158,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .score-detail-value { width: 90px; flex-shrink: 0; font-size: 12px; color: var(--sub); text-align: right; font-variant-numeric: tabular-nums; }
 
 .score-legend { display: flex; gap: 12px; padding: 10px 16px; flex-wrap: wrap; }
-.legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--sub); }
+.legend-item { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sub); }
 .legend-dot { width: 10px; height: 10px; border-radius: 4px; }
 
 .bottom-actions { display: flex; gap: 6px; margin-top: 16px; }
@@ -177,16 +177,16 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .strat-bar { width: 4px; min-height: 38px; border-radius: 4px; flex-shrink: 0; align-self: stretch; }
 .strat-name-wrap { flex: 1; min-width: 0; }
 .strat-name { font-size: 15px; font-weight: 800; }
-.strat-desc { font-size: 10px; color: var(--sub); margin-top: 2px; }
+.strat-desc { font-size: 12px; color: var(--sub); margin-top: 2px; }
 .strat-stats-wrap { display: flex; gap: 14px; flex-shrink: 0; }
 .strat-stat { text-align: center; }
-.strat-stat-lbl { font-size: 9px; color: var(--sub); font-weight: 700; letter-spacing: 0.04em; display: block; }
+.strat-stat-lbl { font-size: 12px; color: var(--sub); font-weight: 700; letter-spacing: 0.04em; display: block; }
 .strat-stat-val { font-size: 14px; font-weight: 900; display: block; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .strat-stat-val.pos { color: var(--ink); }
 .strat-stat-val.neg { color: var(--minus); }
 .strat-stat-val.neu { color: var(--navy); }
 .strat-stat-val.dim { color: var(--sub); }
-.strat-toggle { border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 11px; color: var(--sub); padding: 5px 8px; cursor: pointer; white-space: nowrap; flex-shrink: 0; line-height: 1; }
+.strat-toggle { border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 12px; color: var(--sub); padding: 5px 8px; cursor: pointer; white-space: nowrap; flex-shrink: 0; line-height: 1; }
 .strat-toggle:hover { border-color: var(--line); }
 .strat-body { border-top: 1px solid var(--line); }
 .strat-empty { padding: 20px 16px; text-align: center; color: var(--sub); font-size: 13px; }
@@ -194,7 +194,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .result-banner { padding: 11px 16px 9px; border-bottom: 1px solid rgba(0,0,0,0.07); }
 .banner-hit { background: var(--minus-weak); }
 .banner-miss { background: var(--bg); }
-.banner-label { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; margin-bottom: 5px; }
+.banner-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; margin-bottom: 5px; }
 .banner-hit .banner-label { color: var(--gold); }
 .banner-miss .banner-label { color: var(--sub); }
 .banner-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -208,7 +208,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 
 .filter-bar { display: flex; gap: 6px; padding: 7px 12px; background: var(--bg); border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
 .filter-group { display: flex; align-items: center; gap: 3px; }
-.filter-pos-lbl { font-size: 11px; font-weight: 700; color: var(--sub); margin-right: 2px; white-space: nowrap; }
+.filter-pos-lbl { font-size: 12px; font-weight: 700; color: var(--sub); margin-right: 2px; white-space: nowrap; }
 .filter-btn { width: 44px; height: 44px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); color: var(--sub); font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0; }
 .filter-btn:hover { border-color: var(--line); }
 .filter-divider { width: 1px; height: 18px; background: var(--line); margin: 0 2px; flex-shrink: 0; }
@@ -225,13 +225,13 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .ct-col-cost   { width: 50px; text-align: right; flex-shrink: 0; }
 .ct-col-payout { width: 74px; text-align: right; flex-shrink: 0; }
 .ct-col-rate   { width: 52px; text-align: right; flex-shrink: 0; }
-.ct-th { font-size: 10px; font-weight: 700; color: var(--sub); }
-.ct-sep { font-size: 11px; color: var(--sub); }
+.ct-th { font-size: 12px; font-weight: 700; color: var(--sub); }
+.ct-sep { font-size: 12px; color: var(--sub); }
 .ct-waku { width: 22px; height: 22px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0; }
 .ct-odds-val { font-size: 13px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
 .ct-odds-val.ct-max { color: var(--gold); }
 .ct-odds-none { font-size: 13px; color: var(--sub); }
-.ct-icon { font-size: 11px; margin-left: 1px; color: var(--gold); }
+.ct-icon { font-size: 12px; margin-left: 1px; color: var(--gold); }
 .ct-cost-val { font-size: 12px; color: var(--sub); }
 .ct-payout-val { font-size: 12px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ct-rate-val { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
@@ -240,9 +240,9 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .banner-uncounted { background: var(--bg); border: 1px dashed var(--line); }
 .banner-uncounted .banner-label { color: var(--sub); font-weight: 700; }
 .banner-uncounted .banner-title { color: var(--sub); font-size: 14px; }
-.banner-uncounted .banner-note { font-size: 11px; color: var(--sub); margin-top: 4px; }
+.banner-uncounted .banner-note { font-size: 12px; color: var(--sub); margin-top: 4px; }
 .ct-row.ct-matched { background: var(--bg); border-left: 3px dashed var(--line); padding-left: 13px; }
-.ct-matched-mark { font-size: 10px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; margin-right: 4px; }
+.ct-matched-mark { font-size: 12px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; margin-right: 4px; }
 .ct-pika-mark { font-size: 13px; margin-right: 2px; color: var(--gold); }
 
 .show-all-btn { display: block; width: 100%; padding: 11px 16px; border: none; border-top: 1px solid var(--line); background: var(--bg); font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; text-align: center; }
@@ -262,7 +262,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   .race-bar { flex-direction: column; align-items: flex-start; }
   .race-bar-right { width: 100%; }
   .nav-btn { flex: 1; text-align: center; }
-  .stats-tab { font-size: 11px; padding: 7px 2px; }
+  .stats-tab { font-size: 12px; padding: 7px 2px; }
   .pred-table-header { display: none; }
   .pred-row { flex-wrap: wrap; padding: 10px 10px; gap: 6px; }
   .pred-name-area { width: auto; flex: 1; min-width: 0; }
@@ -275,8 +275,8 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   .pred-rate-label { display: block; }
   .waku { width: 24px; height: 24px; font-size: 12px; }
   .pred-detail { padding: 0 10px 10px 10px; }
-  .score-detail-label { width: 60px; font-size: 11px; }
-  .score-detail-value { width: 80px; font-size: 11px; }
+  .score-detail-label { width: 60px; font-size: 12px; }
+  .score-detail-value { width: 80px; font-size: 12px; }
   .strat-stats-wrap { gap: 10px; }
   .strat-stat-val { font-size: 13px; }
   .ct-col-cost { display: none; }
@@ -285,24 +285,24 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 
 /* ─── Premium スコア内訳 ─── */
 .bk-section { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
-.bk-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; text-align: center; font-size: 11px; color: var(--gold); }
+.bk-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; text-align: center; font-size: 12px; color: var(--gold); }
 .bk-lock a { color: var(--gold); font-weight: 700; text-decoration: none; }
-.bk-title { font-size: 11px; font-weight: 700; color: var(--sub); margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
-.bk-badge { background: var(--gold); color: var(--surface); font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px; vertical-align: middle; }
-.bk-group-title { font-size: 10px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin: 7px 0 3px; border-left: 2px solid var(--line); padding-left: 5px; }
-.bk-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 11px; color: var(--ink); }
+.bk-title { font-size: 12px; font-weight: 700; color: var(--sub); margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+.bk-badge { background: var(--gold); color: var(--surface); font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 4px; vertical-align: middle; }
+.bk-group-title { font-size: 12px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin: 7px 0 3px; border-left: 2px solid var(--line); padding-left: 5px; }
+.bk-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 12px; color: var(--ink); }
 .bk-label { width: 116px; flex-shrink: 0; color: var(--sub); }
 .bk-value { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-.bk-sub { color: var(--sub); font-size: 10px; }
-.bk-chip { background: var(--navy-weak); color: var(--navy); border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bk-sub { color: var(--sub); font-size: 12px; }
+.bk-chip { background: var(--navy-weak); color: var(--navy); border-radius: 4px; padding: 1px 7px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ─── 戦略比較ビュー ─── */
 .comp-wrap { background:var(--surface); border:1px solid var(--line); border-radius:8px; margin-top:14px; overflow:hidden; }
 .comp-hdr { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
 .comp-hdr-text { flex:1; min-width:0; }
 .comp-hdr-title { font-size:14px; font-weight:800; color:var(--ink); }
-.comp-hdr-desc { font-size:11px; color:var(--sub); margin-top:2px; }
-.comp-prem-badge { background:var(--gold); color:var(--surface); font-size:9px; font-weight:700; padding:2px 6px; border-radius:4px; }
+.comp-hdr-desc { font-size:12px; color:var(--sub); margin-top:2px; }
+.comp-prem-badge { background:var(--gold); color:var(--surface); font-size:12px; font-weight:700; padding:2px 6px; border-radius:4px; }
 .comp-lock { padding:32px 16px; text-align:center; }
 .comp-lock-msg { font-size:13px; color:var(--sub); margin-bottom:12px; }
 .comp-lock-btn { display:inline-block; padding:9px 22px; border-radius:4px; background:var(--gold); color:var(--surface); font-size:13px; font-weight:700; text-decoration:none; }
@@ -311,24 +311,24 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .comp-col { border:1px solid var(--line); border-radius:8px; overflow:hidden; min-width:0; }
 .comp-col-hdr { padding:7px 8px; text-align:center; color:var(--surface); }
 .comp-col-name { font-size:12px; font-weight:800; }
-.comp-col-sub { font-size:9px; opacity:0.9; display:block; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.comp-col-sub { font-size:12px; opacity:0.9; display:block; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .comp-row { display:flex; align-items:center; justify-content:space-between; padding:4px 6px; border-top:1px solid var(--line); gap:3px; }
 .comp-row-hl4 { background:var(--gold-weak); }
 .comp-row-hl3 { background:var(--navy-weak); }
 .comp-row-hit { background:var(--gold-weak); }
 .comp-waku-grp { display:flex; align-items:center; gap:1px; }
 .comp-right { display:flex; align-items:center; gap:2px; flex-shrink:0; }
-.comp-ov { font-size:9px; font-weight:700; padding:1px 3px; border-radius:4px; }
+.comp-ov { font-size:12px; font-weight:700; padding:1px 3px; border-radius:4px; }
 .comp-ov4 { background:var(--gold-weak); color:var(--gold); }
 .comp-ov3 { background:var(--navy-weak); color:var(--navy); }
 .comp-ov2 { background:var(--line); color:var(--sub); }
-.comp-odds-sm { font-size:10px; font-weight:700; color:var(--navy); font-variant-numeric:tabular-nums; }
-.comp-more { padding:3px 8px; font-size:10px; color:var(--sub); text-align:center; border-top:1px solid var(--line); }
+.comp-odds-sm { font-size:12px; font-weight:700; color:var(--navy); font-variant-numeric:tabular-nums; }
+.comp-more { padding:3px 8px; font-size:12px; color:var(--sub); text-align:center; border-top:1px solid var(--line); }
 .comp-consensus { padding:10px 12px; border-top:1px solid var(--line); background:var(--bg); }
-.comp-con-title { font-size:11px; font-weight:700; color:var(--sub); margin-bottom:6px; }
+.comp-con-title { font-size:12px; font-weight:700; color:var(--sub); margin-bottom:6px; }
 .comp-con-row { display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px dashed var(--line); }
 .comp-con-row:last-child { border-bottom:none; }
-.comp-cnt { font-size:11px; font-weight:800; padding:2px 7px; border-radius:4px; flex-shrink:0; }
+.comp-cnt { font-size:12px; font-weight:800; padding:2px 7px; border-radius:4px; flex-shrink:0; }
 .comp-cnt4 { background:var(--gold); color:var(--surface); }
 .comp-cnt3 { background:var(--navy); color:var(--surface); }
 .comp-cnt2 { background:var(--line); color:var(--sub); }
@@ -762,7 +762,7 @@ async function loadData() {
     topScoreValue = results.length && results[0].score != null ? Number(results[0].score) : 0;
     var legend = document.createElement('div');
     legend.className = 'score-legend';
-    legend.style.cssText = 'font-size:11px; color:var(--sub);';
+    legend.style.cssText = 'font-size:12px; color:var(--sub);';
     legend.textContent = canViewDetails
       ? '予測順位の順に表示。1着確率は統計モデル(ロジスティック回帰)の計算値で、バーはレース内で最も高い艇を基準にした長さです。各艇をタップすると予想の根拠を表示します。'
       : '予測順位の順に表示しています。1着確率と予想の根拠は Standard / Premium 会員が見られます。';
@@ -1209,7 +1209,7 @@ function renderStrategySection(strat, def, statRow, ctx) {
 
   if (strat.stake_scheme === 'prob') {
     var tiltNote = document.createElement('div');
-    tiltNote.style.cssText = 'font-size:11px;color:var(--navy);background:var(--navy-weak);padding:5px 14px;border-bottom:1px solid var(--line);';
+    tiltNote.style.cssText = 'font-size:12px;color:var(--navy);background:var(--navy-weak);padding:5px 14px;border-bottom:1px solid var(--line);';
     tiltNote.textContent = '予測確率(統計モデル)に応じて賭け金を配分しています';
     body.appendChild(tiltNote);
   }
@@ -1494,12 +1494,12 @@ function renderComparisonView(comboData, statsMap) {
       for (var pi = 0; pi < parts.length; pi++) {
         var wk = document.createElement('span');
         wk.className = 'ct-waku';
-        wk.style.cssText = (WAKU_STYLES[Number(parts[pi])] || 'background:var(--line);color:var(--ink)') + ';width:18px;height:18px;font-size:10px;border-radius:4px;';
+        wk.style.cssText = (WAKU_STYLES[Number(parts[pi])] || 'background:var(--line);color:var(--ink)') + ';width:18px;height:18px;font-size:12px;border-radius:4px;';
         wk.textContent = parts[pi];
         wakuGrp.appendChild(wk);
         if (pi < parts.length - 1) {
           var spEl = document.createElement('span');
-          spEl.style.cssText = 'font-size:9px;color:var(--sub);';
+          spEl.style.cssText = 'font-size:12px;color:var(--sub);';
           spEl.textContent = '-';
           wakuGrp.appendChild(spEl);
         }
@@ -1579,7 +1579,7 @@ function renderComparisonView(comboData, statsMap) {
         cCombo.appendChild(cwk);
         if (cpi < cparts.length - 1) {
           var csp = document.createElement('span');
-          csp.style.cssText = 'font-size:11px;color:var(--sub);';
+          csp.style.cssText = 'font-size:12px;color:var(--sub);';
           csp.textContent = '-';
           cCombo.appendChild(csp);
         }

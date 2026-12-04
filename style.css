@@ -35,6 +35,8 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
   font-family: -apple-system, 'Hiragino Sans', 'Meiryo', sans-serif;
+  font-size: 15px;   /* 本文。補足ラベルも最小 12px */
+  font-variant-numeric: tabular-nums;   /* 確率・オッズ・金額の桁をそろえる */
   color: var(--ink);
   min-height: 100vh;
   background: var(--bg);
@@ -49,7 +51,7 @@ header::after {
 }
 header { background: var(--surface); border-bottom: 3px solid var(--navy); padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .logo h1 { font-size: 22px; font-weight: 800; color: var(--navy); display: inline-block; vertical-align: middle; }
-.logo-sub { font-size: 11px; color: var(--sub); margin-left: 8px; }
+.logo-sub { font-size: 12px; color: var(--sub); margin-left: 8px; }
 .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .header-date { font-size: 13px; color: var(--sub); font-weight: 600; }
 .header-auth { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -60,8 +62,8 @@ header { background: var(--surface); border-bottom: 3px solid var(--navy); paddi
   .logo h1 { font-size: 17px; }
   .logo-sub { display: none; }
   .header-right { gap: 8px; }
-  .header-date { font-size: 11px; }
-  .auth-link { font-size: 11px; padding: 5px 9px; }
+  .header-date { font-size: 12px; }
+  .auth-link { font-size: 12px; padding: 5px 9px; }
 }
 
 /* ログイン・登録ボタン */
@@ -85,30 +87,32 @@ header { background: var(--surface); border-bottom: 3px solid var(--navy); paddi
 .sidebar::-webkit-scrollbar { width: 0px; }
 
 .side-nav { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 16px; }
-.nav-item { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: var(--sub); text-decoration: none; font-size: 13px; font-weight: 600; border-radius: 4px; margin-bottom: 4px; border-left: 4px solid transparent; }
+.nav-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 12px 16px; color: var(--sub); text-decoration: none; font-size: 13px; font-weight: 600; border-radius: 4px; margin-bottom: 4px; border-left: 4px solid transparent; }
 .nav-item:hover { background: var(--navy); color: var(--surface); }
 .nav-item.active { background: var(--navy-weak); color: var(--navy); border-left: 4px solid var(--navy); }
 .nav-item .icon { width: 18px; height: 18px; flex-shrink: 0; }
-.nav-premium-badge { font-size: 8px; font-weight: 800; background: var(--gold-weak); color: var(--gold); padding: 1px 5px; border-radius: 4px; margin-left: auto; }
+/* 「一部STANDARD+」が入りきらない時は、ラベルを折り返さずバッジを次の行に出す */
+.nav-item { white-space: nowrap; }
+.nav-premium-badge { font-size: 12px; font-weight: 700; background: var(--gold-weak); color: var(--gold); padding: 1px 5px; border-radius: 4px; margin-left: 28px; white-space: nowrap; }
 .nav-item:hover .nav-premium-badge { background: var(--surface); color: var(--gold); }
-.nav-standard-badge { font-size: 8px; font-weight: 800; background: var(--navy-weak); color: var(--navy); padding: 1px 5px; border-radius: 4px; margin-left: auto; }
+.nav-standard-badge { font-size: 12px; font-weight: 700; background: var(--navy-weak); color: var(--navy); padding: 1px 5px; border-radius: 4px; margin-left: 28px; white-space: nowrap; }
 .nav-item:hover .nav-standard-badge { background: var(--surface); color: var(--navy); }
 
 /* プレミアム広告箱 */
 .premium-box { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
 .premium-box h3 { font-size: 12px; color: var(--ink); margin-bottom: 10px; line-height: 1.4; }
-.premium-box ul { list-style: none; font-size: 11px; color: var(--sub); margin-bottom: 12px; }
+.premium-box ul { list-style: none; font-size: 12px; color: var(--sub); margin-bottom: 12px; }
 .premium-box li { margin-bottom: 4px; color: var(--navy); }
 .premium-box ul li i { margin-right: 6px; color: var(--navy); }
 .btn-primary { width: 100%; background: var(--navy); color: var(--surface); border: none; padding: 8px; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; }
 
 /* レース数統計箱 */
 .stats-box { background: var(--surface); border-radius: 8px; padding: 16px; border: 1px solid var(--line); text-align: center; margin-bottom: 16px; }
-.stats-title { font-size: 11px; color: var(--sub); margin-bottom: 6px; }
+.stats-title { font-size: 12px; color: var(--sub); margin-bottom: 6px; }
 .stats-badge { background: var(--navy-weak); color: var(--navy); font-size: 12px; font-weight: bold; padding: 6px; border-radius: 4px; margin-bottom: 8px; }
-.btn-refresh { width: 100%; background: var(--navy); color: var(--surface); border: none; padding: 6px; border-radius: 4px; font-size: 11px; cursor: pointer; }
+.btn-refresh { width: 100%; background: var(--navy); color: var(--surface); border: none; padding: 6px; border-radius: 4px; font-size: 12px; cursor: pointer; }
 
-.sidebar-footer { font-size: 11px; color: var(--sub); line-height: 1.8; padding-left: 10px; }
+.sidebar-footer { font-size: 12px; color: var(--sub); line-height: 1.8; padding-left: 10px; }
 .sidebar-footer a { color: var(--sub); text-decoration: none; margin-right: 8px; }
 
 /* メインエリア */
@@ -149,12 +153,12 @@ header { background: var(--surface); border-bottom: 3px solid var(--navy); paddi
 .card-venue-img { width: 80px; height: 54px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
 
 .venue-name { font-size: 16px; font-weight: 800; color: var(--ink); margin-right: 6px; }
-.status-indicator { font-size: 11px; color: var(--navy); font-weight: bold; display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
-.status-indicator::before { content: '●'; font-size: 9px; }
+.status-indicator { font-size: 12px; color: var(--navy); font-weight: bold; display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+.status-indicator::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .race-round { font-size: 13px; font-weight: 700; color: var(--ink); }
 
 /* 各バッジ色 */
-.grade-badge { font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 4px; text-transform: uppercase; }
+.grade-badge { font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 4px; text-transform: uppercase; }
 .grade-sg { background: var(--gold-weak); color: var(--gold); }
 .grade-g1 { background: var(--navy); color: var(--surface); }
 .grade-g2 { background: var(--navy-weak); color: var(--navy); }
@@ -172,7 +176,7 @@ header { background: var(--surface); border-bottom: 3px solid var(--navy); paddi
 /* 注目レースアイテム */
 .featured-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--bg); border-radius: 8px; margin-bottom: 8px; text-decoration: none; color: inherit; }
 .featured-left { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: bold; }
-.btn-predict { background: var(--navy); color: var(--surface); border: none; padding: 6px 12px; border-radius: 4px; font-size: 11px; font-weight: bold; cursor: pointer; }
+.btn-predict { background: var(--navy); color: var(--surface); border: none; padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; }
 
 /* ユーザーメニュー等のドロップダウン */
 .user-menu { position: relative; }
@@ -187,7 +191,7 @@ header { background: var(--surface); border-bottom: 3px solid var(--navy); paddi
 .loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; grid-column: 1 / -1; }
-footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 11px; }
+footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 12px; }
 
 /* ハンバーガーボタン */
 .hamburger-btn {

@@ -38,7 +38,7 @@
         '<span class="urgent-time ' + countdown.cls + '">' + countdown.text + '</span>' +
       '</div>' +
       '<div class="urgent-players" id="urg-p-' + race.venue + '-' + race.race_no + '">' +
-        '<div style="font-size:10px; color:var(--sub);">選手読込中...</div>' +
+        '<div style="font-size:12px; color:var(--sub);">選手読込中...</div>' +
       '</div>' +
       '<div class="urgent-btn-group">' +
         '<a class="urgent-btn" href="racelist.php?venue=' + encodeURIComponent(race.venue) + '&date=' + currentDate + '&race_no=' + race.race_no + '">出走表</a>' +
@@ -141,7 +141,7 @@
     if (inner) {
       chip.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + inner + '</svg>';
     } else {
-      chip.style.fontSize = '10px';
+      chip.style.fontSize = '12px';
       chip.style.fontWeight = 'bold';
       chip.textContent = type.charAt(0);
     }
@@ -158,7 +158,7 @@
     // 右上の「的中」バッジ
     var badge = document.createElement('span');
     badge.style.cssText = 'position:absolute; top:10px; right:0; background:var(--gold); color:var(--surface);' +
-      ' font-size:10px; font-weight:bold; line-height:1; padding:4px 7px; border-radius:4px;';
+      ' font-size:12px; font-weight:bold; line-height:1; padding:4px 7px; border-radius:4px;';
     badge.textContent = '的中';
     card.appendChild(badge);
 

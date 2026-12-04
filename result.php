@@ -14,7 +14,7 @@
 .header-info h1 { font-size: 18px; font-weight: 700; color: var(--ink); }
 .header-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .header-meta .date { font-size: 12px; color: var(--sub); }
-.grade-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+.grade-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
 .grade-sg { background: var(--gold-weak); color: var(--gold); }
 .grade-g1 { background: var(--navy); color: var(--surface); }
 .grade-g2 { background: var(--navy-weak); color: var(--navy); }
@@ -25,7 +25,7 @@
 .loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
-footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 11px; }
+footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 12px; }
 
 .race-bar { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 14px 20px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .race-bar-left { display: flex; align-items: center; gap: 14px; }
@@ -45,7 +45,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .result-table, .payout-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .result-table { min-width: 560px; }
 .payout-table { min-width: 480px; }
-.result-table th, .payout-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+.result-table th, .payout-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 .result-table td, .payout-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; }
 .result-table tr:last-child td, .payout-table tr:last-child td { border-bottom: none; }
 

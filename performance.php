@@ -41,13 +41,13 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
 .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .container { max-width: 1000px; margin: 0 auto; padding: 20px 16px; }
 
-.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+.note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
 
 /* 期間フィルタ(全体サマリー・日別推移・会場別内訳・戦略比較表に連動) */
 .period-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; padding: 12px 14px; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 4px; }
 .period-filter label { font-size: 12px; font-weight: 700; color: var(--navy); flex-shrink: 0; }
 .period-filter select { flex: 1 1 240px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; color: var(--ink); background: var(--surface); }
-.period-desc { flex: 1 1 100%; font-size: 11px; color: var(--sub); line-height: 1.6; margin: 0; }
+.period-desc { flex: 1 1 100%; font-size: 12px; color: var(--sub); line-height: 1.6; margin: 0; }
 .period-desc.caution { color: var(--gold); font-weight: 600; }
 .loading { text-align: center; padding: 30px; color: var(--sub); font-size: 13px; }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 14px; color: var(--minus); font-size: 13px; }
@@ -58,13 +58,13 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
 .strategy-card.card { margin: 0; border: 0; border-radius: 0; background: var(--surface); padding: 12px 16px; }
 .strategy-card-name { font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
 .strategy-card-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); padding: 3px 0; }
-.strategy-card-row strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.strategy-card-row strong { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .strategy-card-row.profit-plus strong { color: var(--ink); }
 .strategy-card-row.profit-minus strong { color: var(--ink); }  /* 回収率は赤を常用しない */
 
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); }
 table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 480px; }
-table.data-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+table.data-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 table.data-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 table.data-table tr:last-child td { border-bottom: none; }
 .roi-plus { color: var(--ink); font-weight: 700; }
@@ -88,32 +88,32 @@ svg.bar-chart { width: 100%; height: auto; }
 .race-detail-hdr { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; background: var(--surface); flex-wrap: wrap; }
 .race-detail-hdr:hover { background: var(--bg); }
 .race-detail-venue { font-size: 12px; font-weight: 700; color: var(--ink); }
-.race-detail-strat { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--line); color: var(--sub); }
-.race-detail-hit { font-size: 11px; font-weight: 700; }
+.race-detail-strat { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--line); color: var(--sub); }
+.race-detail-hit { font-size: 12px; font-weight: 700; }
 .race-detail-hit.hit { color: var(--navy); }
 .race-detail-hit.miss { color: var(--sub); }
-.race-detail-toggle { margin-left: auto; font-size: 11px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; background: var(--surface); cursor: pointer; }
+.race-detail-toggle { margin-left: auto; font-size: 12px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; background: var(--surface); cursor: pointer; }
 .race-detail-body { display: none; border-top: 1px solid var(--line); padding: 10px 14px; }
 .race-detail-body.open { display: block; }
 
 .bk-section { margin-top: 0; }
-.bk-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; text-align: center; font-size: 11px; color: var(--gold); }
+.bk-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; text-align: center; font-size: 12px; color: var(--gold); }
 .bk-lock a { color: var(--gold); font-weight: 700; text-decoration: none; }
-.bk-group-title { font-size: 10px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin: 7px 0 3px; border-left: 2px solid var(--line); padding-left: 5px; }
-.bk-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 11px; color: var(--ink); }
+.bk-group-title { font-size: 12px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin: 7px 0 3px; border-left: 2px solid var(--line); padding-left: 5px; }
+.bk-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 12px; color: var(--ink); }
 .bk-label { width: 116px; flex-shrink: 0; color: var(--sub); }
 .bk-value { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-.bk-sub { color: var(--sub); font-size: 10px; }
-.bk-chip { background: var(--navy-weak); color: var(--navy); border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bk-sub { color: var(--sub); font-size: 12px; }
+.bk-chip { background: var(--navy-weak); color: var(--navy); border-radius: 4px; padding: 1px 7px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* 折れ線グラフ */
-.chart-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11px; }
+.chart-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; }
 .chart-legend-item { display: flex; align-items: center; gap: 4px; }
 .chart-legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 svg.trend-chart { width: 100%; height: auto; }
 
 @media (max-width: 600px) {
-  .strategy-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .strategy-grid { grid-template-columns: 1fr; }  /* 12px 以上の文字では2列だと項目名が折り返すので1列 */
 }
 </style>
 <script src="venue-display.js"></script>
@@ -465,8 +465,8 @@ function buildTrendChart(daily, metricKey, metricSuffix) {
 
   // x軸ラベル(先頭・末尾のみ)
   if (dates.length > 0) {
-    svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="10" fill="var(--line)">' + dates[0] + '</text>');
-    svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="10" fill="var(--line)" text-anchor="end">' + dates[dates.length - 1] + '</text>');
+    svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="12" fill="var(--line)">' + dates[0] + '</text>');
+    svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="12" fill="var(--line)" text-anchor="end">' + dates[dates.length - 1] + '</text>');
   }
 
   svgParts.push('</svg>');
@@ -760,8 +760,8 @@ function buildVenueCmpBarChart(rows) {
     var color = 'var(--navy)';
     svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + plotW + '" height="' + BAR_H + '" rx="4" fill="var(--bg)" />');
     svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + barW + '" height="' + BAR_H + '" rx="4" fill="' + color + '" />');
-    svgParts.push('<text x="' + (padL - 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="11" fill="var(--line)" text-anchor="end">' + venueDisplayName(row.venue) + '</text>');
-    svgParts.push('<text x="' + (padL + barW + 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="10" fill="var(--line)">' + row.hit_rate.toFixed(1) + '% (' + row.total_races + '件)</text>');
+    svgParts.push('<text x="' + (padL - 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="12" fill="var(--line)" text-anchor="end">' + venueDisplayName(row.venue) + '</text>');
+    svgParts.push('<text x="' + (padL + barW + 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="12" fill="var(--line)">' + row.hit_rate.toFixed(1) + '% (' + row.total_races + '件)</text>');
   });
   svgParts.push('</svg>');
   var wrap = document.createElement('div');
@@ -904,7 +904,7 @@ function renderRaceDetailRow(race) {
 
   if (race.combination) {
     var comboEl = document.createElement('span');
-    comboEl.style.cssText = 'font-size:11px;color:var(--sub);';
+    comboEl.style.cssText = 'font-size:12px;color:var(--sub);';
     comboEl.textContent = '結果 ' + race.combination;
     hdr.appendChild(comboEl);
   }

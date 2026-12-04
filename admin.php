@@ -222,9 +222,9 @@ h2.sub { font-size: 14px; font-weight: 700; margin: 22px 0 10px; color: var(--in
 h2.sub:first-of-type { margin-top: 4px; }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .dcard { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-.dcard-label { font-size: 11px; color: var(--sub); margin-bottom: 4px; }
+.dcard-label { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
 .dcard-val { font-size: 22px; font-weight: 700; color: var(--navy); line-height: 1.2; }
-.dcard-sub { font-size: 11px; color: var(--sub); margin-top: 3px; }
+.dcard-sub { font-size: 12px; color: var(--sub); margin-top: 3px; }
 .dcard.ok     .dcard-val { color: var(--navy); }
 .dcard.warn   { border-color: var(--gold); background: var(--gold-weak); }
 .dcard.warn   .dcard-val { color: var(--gold); }
@@ -234,26 +234,26 @@ h2.sub:first-of-type { margin-top: 4px; }
 .better { color: var(--navy); font-weight: 700; }
 .worse  { color: var(--minus); }
 .no-data { color: var(--sub); }
-.note { font-size: 11px; color: var(--sub); margin-top: 8px; line-height: 1.6; }
+.note { font-size: 12px; color: var(--sub); margin-top: 8px; line-height: 1.6; }
 .error-box { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 4px; padding: 12px 16px; color: var(--minus); margin-bottom: 16px; font-size: 12px; }
 
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); }
 .table-wrap.scroll-y { max-height: 360px; overflow-y: auto; }
 table.dash { width: 100%; min-width: 480px; border-collapse: collapse; background: var(--surface); }
-table.dash th { background: var(--bg); font-size: 11px; font-weight: 700; color: var(--sub); padding: 7px 10px; text-align: center; border-bottom: 2px solid var(--line); white-space: nowrap; }
+table.dash th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 7px 10px; text-align: center; border-bottom: 2px solid var(--line); white-space: nowrap; }
 table.dash td { padding: 7px 10px; text-align: center; font-size: 13px; border-bottom: 1px solid var(--line); }
 table.dash tr:last-child td { border-bottom: none; }
 table.dash tr.total-row td { font-weight: 700; background: var(--bg); }
 table.dash tr.issue-row td { color: var(--sub); background: var(--bg); font-size: 12px; }
 
-.job-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+.job-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; }
 .job-badge.success { background: var(--navy-weak); color: var(--navy); }
 .job-badge.failure { background: var(--minus-weak); color: var(--minus); }
 .job-badge.cancelled { background: var(--bg); color: var(--sub); }
 .job-badge.running { background: var(--navy-weak); color: var(--navy); }
 .job-badge.unknown { background: var(--bg); color: var(--sub); }
 
-.model-badge { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+.model-badge { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; }
 .model-badge.v3w { background: var(--navy-weak); color: var(--navy); }
 .model-badge.v2  { background: var(--gold-weak); color: var(--gold); }
 .model-badge.other { background: var(--bg); color: var(--sub); }
@@ -267,12 +267,12 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
 .dq-list { list-style: none; }
 .dq-item { border: 1px solid var(--gold); background: var(--gold-weak); border-radius: 4px; padding: 10px 14px; margin-bottom: 8px; font-size: 12px; line-height: 1.6; color: var(--ink); }
 .dq-item.gap { border-color: var(--line); background: var(--bg); }
-.dq-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 4px; margin-right: 6px; background: var(--gold-weak); color: var(--gold); }
+.dq-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 4px; margin-right: 6px; background: var(--gold-weak); color: var(--gold); }
 .dq-item.gap .dq-tag { background: var(--line); color: var(--sub); }
 .dq-period { font-weight: 700; margin-right: 6px; }
 
 .tool-group { margin-bottom: 22px; }
-.tool-group h3 { font-size: 11px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin-bottom: 8px; border-left: 2px solid var(--line); padding-left: 6px; }
+.tool-group h3 { font-size: 12px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin-bottom: 8px; border-left: 2px solid var(--line); padding-left: 6px; }
 .tool-link { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 8px; text-decoration: none; color: var(--ink); background: var(--surface); transition: background 0.15s; }
 .tool-link:hover { background: var(--bg); }
 .tool-link strong { display: block; font-size: 14px; margin-bottom: 2px; color: var(--navy); }
@@ -735,7 +735,7 @@ window.addEventListener('DOMContentLoaded', function() {
     }).join('');
     var latestHtml = badge(latest.conclusion, latest.status);
     if (failStreak >= 2) {
-      latestHtml += ' <span class="worse" style="font-size:11px;">連続失敗' + failStreak + '回</span>';
+      latestHtml += ' <span class="worse" style="font-size:12px;">連続失敗' + failStreak + '回</span>';
     }
     tr.innerHTML = name +
       '<td>' + latestHtml + '</td>' +

@@ -23,9 +23,9 @@ $displayDate = date('n月j日', strtotime($today)) . ' (' . $weekDays[date('w', 
 .loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
-footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 11px; }
+footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 12px; }
 
-.grade-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+.grade-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
 .grade-sg { background: var(--gold-weak); color: var(--gold); }
 .grade-g1 { background: var(--navy); color: var(--surface); }
 .grade-g2 { background: var(--navy-weak); color: var(--navy); }
@@ -44,7 +44,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .filter-card { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; margin-bottom: 16px; }
 .filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .filter-row + .filter-row { margin-top: 10px; }
-.filter-label { font-size: 11px; font-weight: 700; color: var(--sub); margin-right: 4px; white-space: nowrap; }
+.filter-label { font-size: 12px; font-weight: 700; color: var(--sub); margin-right: 4px; white-space: nowrap; }
 .chip { padding: 6px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); font-size: 12px; font-weight: 600; color: var(--sub); cursor: pointer; white-space: nowrap; transition: all 0.15s; }
 .chip:hover { border-color: var(--navy); color: var(--navy); }
 .chip.active { background: var(--navy); border-color: var(--navy); color: var(--surface); }
@@ -60,22 +60,22 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .prc-card.prc-finished { border-left-color: var(--line); }
 
 .prc-header { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-.prc-venue { background: var(--navy); color: var(--surface); font-weight: bold; font-size: 11px; padding: 2px 7px; border-radius: 4px; }
+.prc-venue { background: var(--navy); color: var(--surface); font-weight: bold; font-size: 12px; padding: 2px 7px; border-radius: 4px; }
 .prc-no { font-size: 14px; font-weight: 800; color: var(--ink); }
-.prc-deadline { margin-left: auto; font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 4px; }
+.prc-deadline { margin-left: auto; font-size: 12px; font-weight: bold; padding: 3px 8px; border-radius: 4px; }
 .prc-deadline.time-red { color: var(--surface); background: var(--minus); }
 .prc-deadline.time-yellow { color: var(--ink); background: var(--gold); }
 .prc-deadline.time-green { color: var(--surface); background: var(--navy); }
 .prc-deadline.closed { color: var(--surface); background: var(--line); }
 .prc-deadline.finished { color: var(--surface); background: var(--line); }
-.prc-urgent-tag { font-size: 10px; font-weight: 800; color: var(--minus); background: var(--minus-weak); padding: 2px 6px; border-radius: 4px; }
+.prc-urgent-tag { font-size: 12px; font-weight: 800; color: var(--minus); background: var(--minus-weak); padding: 2px 6px; border-radius: 4px; }
 
 .prc-pick-row { display: flex; align-items: center; gap: 8px; background: var(--bg); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
 .prc-pick-name { font-size: 13px; font-weight: 700; color: var(--ink); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prc-pick-score { font-size: 13px; font-weight: 700; color: var(--navy); flex-shrink: 0; }
 .prc-pick-placeholder { font-size: 12px; color: var(--sub); }
 
-.prc-confidence { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 4px; }
+.prc-confidence { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 4px; }
 .conf-high { background: var(--navy-weak); color: var(--navy); }
 .conf-mid  { background: var(--navy-weak); color: var(--navy); }
 .conf-low  { background: var(--gold-weak); color: var(--gold); }

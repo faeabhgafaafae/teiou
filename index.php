@@ -57,7 +57,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       background: var(--navy);
       color: var(--surface);
       font-weight: bold;
-      font-size: 11px;
+      font-size: 12px;
       padding: 2px 6px;
       border-radius: 4px;
     }
@@ -67,7 +67,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       color: var(--text-main, var(--sub));
     }
     .urgent-time {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: bold;
       padding: 2px 6px;
       border-radius: 4px;
@@ -88,7 +88,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       margin-bottom: 8px;
     }
     .urgent-player-dot {
-      font-size: 11px;
+      font-size: 12px;
       display: flex;
       align-items: center;
       gap: 3px;
@@ -106,7 +106,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
     .wd-6 { background: var(--lane6); }
 
     .urgent-btn-group { display: flex; gap: 4px; }
-    .urgent-btn { flex: 1; text-align: center; font-size: 11px; padding: 5px 0; border: 1px solid var(--border-color, var(--line)); border-radius: 4px; color: var(--text-main, var(--sub)); text-decoration: none; background: var(--bg-nest, var(--surface)); }
+    .urgent-btn { flex: 1; text-align: center; font-size: 12px; padding: 5px 0; border: 1px solid var(--border-color, var(--line)); border-radius: 4px; color: var(--text-main, var(--sub)); text-decoration: none; background: var(--bg-nest, var(--surface)); }
     .urgent-btn.main-btn { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 
     /* 3カラム等幅に並べるためのメディアクエリ設定 */
@@ -153,7 +153,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
     .date-nav-today-badge {
       background: var(--navy);
       color: var(--surface);
-      font-size: 10px;
+      font-size: 12px;
       font-weight: bold;
       padding: 2px 8px;
       border-radius: 4px;
@@ -173,7 +173,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       display: inline-block;
       background: var(--line);
       color: var(--surface);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: bold;
       padding: 2px 8px;
       border-radius: 4px;
@@ -187,9 +187,9 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
       .date-nav-arrow { width: 32px; height: 32px; font-size: 12px; }
       .date-nav-date { font-size: 16px; }
       .date-nav-dow { font-size: 12px; }
-      .date-nav-today-badge { font-size: 9px; padding: 2px 6px; }
+      .date-nav-today-badge { font-size: 12px; padding: 2px 6px; }
       .urgent-players { gap: 3px; }
-      .urgent-btn { font-size: 10px; padding: 5px 0; }
+      .urgent-btn { font-size: 12px; padding: 5px 0; }
     }
   </style>
 </head>

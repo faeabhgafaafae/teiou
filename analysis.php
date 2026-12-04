@@ -33,7 +33,7 @@ $isPremium       = ($plan === 'premium');
 .player-search-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; text-align: left; background: var(--surface); }
 .player-search-item:hover { border-color: var(--navy); background: var(--navy-weak); }
 .player-search-item .psi-name { font-weight: 700; color: var(--ink); font-size: 13px; }
-.player-search-item .psi-sub { font-size: 11px; color: var(--sub); }
+.player-search-item .psi-sub { font-size: 12px; color: var(--sub); }
 
 .player-detail-close { float: right; background: none; border: none; font-size: 16px; color: var(--sub); cursor: pointer; }
 .player-detail-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
@@ -41,7 +41,7 @@ $isPremium       = ($plan === 'premium');
 .player-detail-sub { font-size: 12px; color: var(--sub); }
 .stat-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .stat-box { flex: 1; min-width: 90px; background: var(--bg); border-radius: 8px; padding: 10px; text-align: center; }
-.stat-box-label { font-size: 10px; color: var(--sub); margin-bottom: 4px; }
+.stat-box-label { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
 .stat-box-value { font-size: 16px; font-weight: 800; color: var(--navy); }
 
 /* タブ */
@@ -73,19 +73,19 @@ $isPremium       = ($plan === 'premium');
 
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid var(--line); }  /* カードの中なので枠は付けず罫線で区切る */
 table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
-table.data-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+table.data-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 table.data-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 table.data-table tr:last-child td { border-bottom: none; }
 table.data-table tr.rank-1 { background: var(--gold-weak); }
 .td-player { text-align: left; padding-left: 10px; }
 .player-name { font-weight: 700; color: var(--ink); }
-.eg { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+.eg { font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
 .eg-A1 { background: var(--gold-weak); color: var(--gold); }
 .eg-A2 { background: var(--navy-weak); color: var(--navy); }
 .eg-B1 { background: var(--bg); color: var(--sub); }
 .eg-B2 { background: var(--bg); color: var(--sub); }
 
-.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+.note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
 .loading { text-align: center; padding: 30px; color: var(--sub); font-size: 13px; }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 14px; color: var(--minus); font-size: 13px; }
 
@@ -97,7 +97,7 @@ table.data-table tr.rank-1 { background: var(--gold-weak); }
 
 .kimarite-row { display: flex; gap: 10px; margin-bottom: 6px; }
 .kimarite-item { flex: 1; background: var(--bg); border-radius: 8px; padding: 10px; text-align: center; }
-.kimarite-label { font-size: 11px; color: var(--sub); margin-bottom: 4px; }
+.kimarite-label { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
 .kimarite-value { font-size: 18px; font-weight: 800; color: var(--navy); }
 
 .race-search-list { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -109,10 +109,10 @@ table.data-table tr.rank-1 { background: var(--gold-weak); }
 /* 高度検索 */
 .adv-divider { border: none; border-top: 1px dashed var(--line); margin: 16px 0; }
 .adv-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.adv-prem-badge { background: var(--gold); color: var(--surface); font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.adv-prem-badge { background: var(--gold); color: var(--surface); font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
 .adv-lock { background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 10px 14px; font-size: 12px; color: var(--gold); line-height: 1.6; }
 .adv-lock a { color: var(--gold); font-weight: 700; text-decoration: none; }
-.adv-section-lbl { font-size: 11px; font-weight: 700; color: var(--sub); margin: 8px 0 4px; letter-spacing: 0.03em; }
+.adv-section-lbl { font-size: 12px; font-weight: 700; color: var(--sub); margin: 8px 0 4px; letter-spacing: 0.03em; }
 .adv-venue-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 10px; }
 .adv-venue-cb { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--ink); cursor: pointer; white-space: nowrap; }
 .adv-venue-cb input { cursor: pointer; accent-color: var(--gold); }
@@ -125,7 +125,7 @@ table.data-table tr.rank-1 { background: var(--gold-weak); }
 .adv-btn-export:hover { background: var(--navy); }
 .adv-result-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); margin-top: 12px; }
 table.adv-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 500px; }
-table.adv-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 7px 5px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+table.adv-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 7px 5px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 table.adv-table td { padding: 7px 5px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 table.adv-table tr:last-child td { border-bottom: none; }
 table.adv-table tr.adv-rank1 { background: var(--gold-weak); }

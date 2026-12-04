@@ -91,7 +91,7 @@
 .venue-banner-left p { font-size: 12px; opacity: 0.8; margin-top: 2px; }
 .venue-banner-right { text-align: right; }
 .venue-banner-right .race-total { font-size: 22px; font-weight: 800; }
-.venue-banner-right .race-total-label { font-size: 10px; opacity: 0.7; }
+.venue-banner-right .race-total-label { font-size: 12px; opacity: 0.7; }
 
 .race-card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
 .race-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); }
@@ -99,8 +99,8 @@
 .race-no { font-size: 16px; font-weight: 800; color: var(--navy); min-width: 36px; }
 .race-time-block { display: flex; flex-direction: column; gap: 2px; }
 .race-time { font-size: 14px; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.race-time-label { font-size: 10px; color: var(--sub); font-weight: 400; margin-right: 2px; }
-.time-remaining { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; display: inline-block; width: fit-content; }
+.race-time-label { font-size: 12px; color: var(--sub); font-weight: 400; margin-right: 2px; }
+.time-remaining { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 4px; display: inline-block; width: fit-content; }
 .time-remaining.time-bright-green { color: var(--sub); background: var(--navy); }
 .time-remaining.time-light-green { color: var(--navy); background: var(--navy-weak); }
 .time-remaining.time-yellow { color: var(--ink); background: var(--gold); }
@@ -109,7 +109,7 @@
 @keyframes pulse { 0% { opacity: 0.85; } 100% { opacity: 1; } }
 
 .race-header-right { display: flex; align-items: center; gap: 8px; }
-.status-badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+.status-badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
 .status-yosen { background: var(--navy-weak); color: var(--navy); }
 .status-kakutei { background: var(--bg); color: var(--sub); }
 .status-live { background: var(--navy-weak); color: var(--navy); }
@@ -128,22 +128,22 @@
 .waku-4 { background: var(--lane4); color: var(--surface); }
 .waku-5 { background: var(--lane5); color: var(--lane2); }
 .waku-6 { background: var(--lane6); color: var(--surface); }
-.player-id { font-size: 11px; color: var(--sub); min-width: 36px; flex-shrink: 0; }
+.player-id { font-size: 12px; color: var(--sub); min-width: 36px; flex-shrink: 0; }
 .player-name { flex: 1; font-size: 14px; font-weight: 600; color: var(--ink); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player-grade { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; flex-shrink: 0; }
+.player-grade { font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 4px; flex-shrink: 0; }
 .pg-A1 { background: var(--gold-weak); color: var(--gold); }
 .pg-A2 { background: var(--navy-weak); color: var(--navy); }
 .pg-B1 { background: var(--bg); color: var(--sub); }
 .pg-B2 { background: var(--bg); color: var(--sub); }
 .player-stats { display: flex; gap: 12px; flex-shrink: 0; }
-.player-stat { font-size: 11px; color: var(--sub); text-align: right; }
+.player-stat { font-size: 12px; color: var(--sub); text-align: right; }
 .player-stat strong { color: var(--ink); font-weight: 600; }
-.player-stat-label { font-size: 9px; color: var(--sub); display: block; }
+.player-stat-label { font-size: 12px; color: var(--sub); display: block; }
 .player-loading { padding: 24px 16px; text-align: center; color: var(--sub); font-size: 13px; }
 
 /* アクションボタン */
 .race-actions { display: flex; gap: 6px; padding: 8px 16px; border-top: 1px solid var(--line); }
-.action-btn { flex: 1; padding: 8px 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 11px; font-weight: 600; color: var(--sub); cursor: pointer; text-align: center; text-decoration: none; transition: all 0.15s; }
+.action-btn { flex: 1; padding: 8px 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 12px; font-weight: 600; color: var(--sub); cursor: pointer; text-align: center; text-decoration: none; transition: all 0.15s; }
 .action-btn:hover { border-color: var(--navy); color: var(--navy); background: var(--navy-weak); }
 .action-btn.primary { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 .action-btn.primary:hover { background: var(--navy); }
@@ -157,7 +157,7 @@
   .player-name { font-size: 13px; }
   .player-id, .player-stats { display: none; }
   .race-actions { gap: 4px; padding: 8px 12px; }
-  .action-btn { font-size: 10px; padding: 7px 1px; }
+  .action-btn { font-size: 12px; padding: 7px 1px; }
   .page-top-btn { bottom: 16px; right: 16px; width: 40px; height: 40px; font-size: 16px; }
   .race-nav-btn { min-width: 44px; padding: 6px 10px; font-size: 12px; }
 }

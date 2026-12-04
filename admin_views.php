@@ -64,7 +64,7 @@ h2.av-h { font-size: 14px; font-weight: 700; color: var(--ink); margin: 22px 0 6
 .av-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 8px; }
 .av-wrap.tall { max-height: 520px; overflow-y: auto; }
 table.av { width: 100%; border-collapse: collapse; background: var(--surface); }
-table.av th { background: var(--bg); font-size: 11px; font-weight: 700; color: var(--sub); padding: 7px 10px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; position: sticky; top: 0; }
+table.av th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 7px 10px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; position: sticky; top: 0; }
 table.av td { padding: 6px 10px; font-size: 13px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 table.av td.l { text-align: left; }
 table.av td.c { text-align: center; }
@@ -72,10 +72,10 @@ table.av tr:last-child td { border-bottom: none; }
 table.av tr.total td { font-weight: 700; background: var(--bg); }
 table.av tr.muted td { color: var(--sub); background: var(--bg); }
 table.av tr.alert td { background: var(--minus-weak); }
-.av-badge { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; background: var(--bg); color: var(--sub); }
+.av-badge { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; background: var(--bg); color: var(--sub); }
 .av-badge.v3w { background: var(--navy-weak); color: var(--navy); }
 .av-badge.v2 { background: var(--gold-weak); color: var(--gold); }
-.av-note { font-size: 11px; color: var(--sub); line-height: 1.6; margin-top: 6px; }
+.av-note { font-size: 12px; color: var(--sub); line-height: 1.6; margin-top: 6px; }
 .av-warn { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--gold); border-radius: 4px; padding: 8px 12px; margin: 8px 0; line-height: 1.6; }
 .av-good { color: var(--navy); font-weight: 700; }
 .av-bad { color: var(--minus); font-weight: 700; }

@@ -14,7 +14,7 @@
 .header-info h1 { font-size: 18px; font-weight: 700; color: var(--ink); }
 .header-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .header-meta .date { font-size: 12px; color: var(--sub); }
-.grade-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+.grade-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
 .grade-sg { background: var(--gold-weak); color: var(--gold); }
 .grade-g1 { background: var(--navy); color: var(--surface); }
 .grade-g2 { background: var(--navy-weak); color: var(--navy); }
@@ -25,7 +25,7 @@
 .loading-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--navy); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
-footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 11px; }
+footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 12px; }
 
 .race-bar { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 14px 20px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .race-bar-left { display: flex; align-items: center; gap: 14px; }
@@ -41,7 +41,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
 .entry-table { width: 100%; border-collapse: collapse; min-width: 700px; font-size: 13px; }
-.entry-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+.entry-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 .entry-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; }
 .entry-table tr:last-child td { border-bottom: none; }
 
@@ -55,8 +55,8 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 
 .td-player { text-align: left; padding-left: 10px; }
 .player-name { font-size: 14px; font-weight: 700; color: var(--ink); }
-.player-sub { font-size: 10px; color: var(--sub); margin-top: 1px; }
-.eg { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+.player-sub { font-size: 12px; color: var(--sub); margin-top: 1px; }
+.eg { font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
 .eg-A1 { background: var(--gold-weak); color: var(--gold); }
 .eg-A2 { background: var(--navy-weak); color: var(--navy); }
 .eg-B1 { background: var(--bg); color: var(--sub); }
@@ -70,7 +70,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 
 @media (max-width: 600px) {
   .race-bar { flex-direction: column; align-items: flex-start; }
-  .race-tab { padding: 6px 8px; min-width: 34px; font-size: 11px; }
+  .race-tab { padding: 6px 8px; min-width: 34px; font-size: 12px; }
   .header-info h1 { font-size: 16px; }
   .entry-table { font-size: 12px; }
   .player-name { font-size: 13px; }

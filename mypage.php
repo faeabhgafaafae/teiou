@@ -40,7 +40,7 @@ if (!current_user()) {
     .plan-card-features li::before { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; margin-right: 6px; color: var(--navy); }
     .plan-card-features li.disabled { color: var(--sub); }
     .plan-card-features li.disabled::before { content: '\f00d'; color: var(--sub); }
-    .plan-current-badge { display: inline-block; background: var(--navy); color: var(--surface); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-bottom: 8px; }
+    .plan-current-badge { display: inline-block; background: var(--navy); color: var(--surface); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-bottom: 8px; }
     .plan-current-badge.badge-premium { background: var(--gold); }
     .btn-plan-change { width: 100%; padding: 9px 0; border-radius: 4px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; background: var(--navy); color: var(--surface); transition: background 0.2s; }
     .btn-plan-change:hover { background: var(--navy); }

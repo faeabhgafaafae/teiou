@@ -35,7 +35,7 @@ $pre_combo    = htmlspecialchars($_GET['combo']    ?? '', ENT_QUOTES);
 .premium-lock-icon { font-size: 28px; margin-bottom: 10px; display: block; color: var(--sub); }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
-.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+.note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
 .loading { text-align: center; padding: 24px; color: var(--sub); font-size: 13px; }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 12px; color: var(--minus); font-size: 13px; }
 .success-msg { background: var(--navy-weak); border: 1px solid var(--line); border-radius: 8px; padding: 12px; color: var(--navy); font-size: 13px; }
@@ -43,7 +43,7 @@ $pre_combo    = htmlspecialchars($_GET['combo']    ?? '', ENT_QUOTES);
 /* サマリー */
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
 .summary-box { background: var(--bg); border-radius: 8px; padding: 12px; text-align: center; }
-.summary-label { font-size: 10px; color: var(--sub); margin-bottom: 4px; }
+.summary-label { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
 .summary-value { font-size: 20px; font-weight: 800; color: var(--navy); }
 .summary-value.positive { color: var(--ink); }
 .summary-value.negative { color: var(--minus); }
@@ -69,7 +69,7 @@ $pre_combo    = htmlspecialchars($_GET['combo']    ?? '', ENT_QUOTES);
 /* 一覧テーブル */
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); }
 table.picks-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
-table.picks-table th { background: var(--bg); font-size: 10px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+table.picks-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
 table.picks-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 table.picks-table tr:last-child td { border-bottom: none; }
 .hit-icon { font-size: 15px; }
@@ -80,14 +80,14 @@ table.picks-table tr:last-child td { border-bottom: none; }
 /* フィルタ */
 .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .filter-row select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; color: var(--ink); }
-.filter-row label { font-size: 11px; color: var(--sub); }
+.filter-row label { font-size: 12px; color: var(--sub); }
 
 /* グラフ */
 .chart-section-title { font-size: 12px; font-weight: 700; color: var(--sub); margin: 10px 0 4px; }
 svg.trend-chart { width: 100%; height: auto; }
 
 /* 削除ボタン */
-.btn-delete { padding: 3px 8px; border-radius: 4px; background: var(--minus-weak); color: var(--minus); border: 1px solid var(--line); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn-delete { padding: 3px 8px; border-radius: 4px; background: var(--minus-weak); color: var(--minus); border: 1px solid var(--line); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .btn-delete:hover { background: var(--minus); color: var(--surface); }
 
 /* CSVエクスポートボタン */
@@ -507,7 +507,7 @@ async function loadStrategyCompare() {
       th.textContent = h;
       th.style.padding = '8px 6px';
       th.style.borderBottom = '2px solid var(--line)';
-      th.style.fontSize = '11px';
+      th.style.fontSize = '12px';
       th.style.color = 'var(--sub)';
       th.style.whiteSpace = 'nowrap';
       th.style.textAlign = i === 0 ? 'left' : 'center';
@@ -527,7 +527,7 @@ async function loadStrategyCompare() {
 
     var note = document.createElement('div');
     note.style.marginTop = '8px';
-    note.style.fontSize = '11px';
+    note.style.fontSize = '12px';
     note.style.color = 'var(--sub)';
     note.textContent = '対象は結果確定済みの購入レース ' + data.total_races + '件（うち戦略買い目が生成されていたのは ' + data.strategy_coverage + '件）。戦略側は各戦略の推奨全点購入時の収支です。';
     el.appendChild(note);
@@ -562,10 +562,10 @@ function renderSummary(s) {
     '<div class="summary-box"><div class="summary-label">総記録数</div><div class="summary-value">' + s.total + '<span style="font-size:12px;color:var(--sub);"> 件</span></div></div>' +
     '<div class="summary-box"><div class="summary-label">的中率</div><div class="summary-value ' + (s.hit_rate !== null && s.hit_rate >= 30 ? 'positive' : '') + '">' + hitRate + '</div></div>' +
     '<div class="summary-box"><div class="summary-label">回収率</div><div class="summary-value ' + roiClass + '">' + roi + '</div></div>' +
-    '<div class="summary-box"><div class="summary-label">総購入額(確定分)</div><div class="summary-value neutral">' + (s.total_cost || 0).toLocaleString() + '<span style="font-size:11px;color:var(--sub);"> 円</span></div></div>' +
-    '<div class="summary-box"><div class="summary-label">総払戻額</div><div class="summary-value ' + (s.total_payout > 0 ? 'positive' : '') + '">' + (s.total_payout || 0).toLocaleString() + '<span style="font-size:11px;color:var(--sub);"> 円</span></div></div>' +
+    '<div class="summary-box"><div class="summary-label">総購入額(確定分)</div><div class="summary-value neutral">' + (s.total_cost || 0).toLocaleString() + '<span style="font-size:12px;color:var(--sub);"> 円</span></div></div>' +
+    '<div class="summary-box"><div class="summary-label">総払戻額</div><div class="summary-value ' + (s.total_payout > 0 ? 'positive' : '') + '">' + (s.total_payout || 0).toLocaleString() + '<span style="font-size:12px;color:var(--sub);"> 円</span></div></div>' +
     '</div>' +
-    '<div style="margin-top:8px;font-size:11px;color:var(--sub);">未確定 ' + (s.total - s.decided) + '件を除いた ' + s.decided + '件で集計</div>';
+    '<div style="margin-top:8px;font-size:12px;color:var(--sub);">未確定 ' + (s.total - s.decided) + '件を除いた ' + s.decided + '件で集計</div>';
 }
 
 function isInDateRange(dateStr, range) {
@@ -622,17 +622,17 @@ function buildPnlChart(picks) {
   svgParts.push('<svg class="trend-chart" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">');
   var zeroY = yPos(0);
   svgParts.push('<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="var(--line)" stroke-width="1" />');
-  if (maxV !== 0) svgParts.push('<text x="' + (padL - 4) + '" y="' + (padT + 5) + '" font-size="9" fill="var(--line)" text-anchor="end">' + Math.round(maxV).toLocaleString() + '円</text>');
-  if (minV !== 0) svgParts.push('<text x="' + (padL - 4) + '" y="' + (padT + plotH) + '" font-size="9" fill="var(--line)" text-anchor="end">' + Math.round(minV).toLocaleString() + '円</text>');
-  svgParts.push('<text x="' + (padL - 4) + '" y="' + (zeroY + 4) + '" font-size="9" fill="var(--line)" text-anchor="end">0</text>');
+  if (maxV !== 0) svgParts.push('<text x="' + (padL - 4) + '" y="' + (padT + 5) + '" font-size="12" fill="var(--line)" text-anchor="end">' + Math.round(maxV).toLocaleString() + '円</text>');
+  if (minV !== 0) svgParts.push('<text x="' + (padL - 4) + '" y="' + (padT + plotH) + '" font-size="12" fill="var(--line)" text-anchor="end">' + Math.round(minV).toLocaleString() + '円</text>');
+  svgParts.push('<text x="' + (padL - 4) + '" y="' + (zeroY + 4) + '" font-size="12" fill="var(--line)" text-anchor="end">0</text>');
   var pts = dates.map(function(d, i) { return xPos(i) + ',' + yPos(dateMap[d]); });
   if (pts.length > 1) svgParts.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--navy)" stroke-width="2" stroke-linejoin="round" />');
   dates.forEach(function(d, i) {
     var v = dateMap[d];
     svgParts.push('<circle cx="' + xPos(i) + '" cy="' + yPos(v) + '" r="3" fill="' + (v >= 0 ? 'var(--navy)' : 'var(--minus)') + '" />');
   });
-  svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="9" fill="var(--line)">' + dates[0] + '</text>');
-  if (dates.length > 1) svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="9" fill="var(--line)" text-anchor="end">' + dates[dates.length - 1] + '</text>');
+  svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="12" fill="var(--line)">' + dates[0] + '</text>');
+  if (dates.length > 1) svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="12" fill="var(--line)" text-anchor="end">' + dates[dates.length - 1] + '</text>');
   svgParts.push('</svg>');
   var wrap = document.createElement('div');
   wrap.innerHTML = svgParts.join('');
@@ -667,8 +667,8 @@ function buildBetTypeChart(picks) {
     var color = 'var(--navy)';
     svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + plotW + '" height="' + BAR_H + '" rx="4" fill="var(--bg)" />');
     svgParts.push('<rect x="' + padL + '" y="' + y + '" width="' + barW + '" height="' + BAR_H + '" rx="4" fill="' + color + '" />');
-    svgParts.push('<text x="' + (padL - 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="11" fill="var(--line)" text-anchor="end">' + type + '</text>');
-    svgParts.push('<text x="' + (padL + barW + 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="10" fill="var(--line)">' + Math.round(rate * 100) + '% (' + d.hit + '/' + d.total + '件)</text>');
+    svgParts.push('<text x="' + (padL - 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="12" fill="var(--line)" text-anchor="end">' + type + '</text>');
+    svgParts.push('<text x="' + (padL + barW + 6) + '" y="' + (y + BAR_H / 2 + 4) + '" font-size="12" fill="var(--line)">' + Math.round(rate * 100) + '% (' + d.hit + '/' + d.total + '件)</text>');
   });
   svgParts.push('</svg>');
   var wrap = document.createElement('div');

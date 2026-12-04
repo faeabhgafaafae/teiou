@@ -137,6 +137,22 @@ final class DesignTokensTest extends TestCase
         $this->assertStringContainsString('var showInactiveVenues = false;', $app, '初期表示では隠す');
     }
 
+    /** 本文は 15px、補足ラベルも最小 12px。確率・オッズ・金額の数字は等幅(tabular-nums) */
+    public function test_type_sizes(): void
+    {
+        $css = $this->src('style.css');
+        $body = substr($css, strpos($css, 'body {'), 400);
+        $this->assertStringContainsString('font-size: 15px;', $body);
+        $this->assertStringContainsString('font-variant-numeric: tabular-nums;', $body);
+        foreach ($this->uiFiles() as $f) {
+            $s = $this->src($f);
+            preg_match_all('/font-size\s*[:=]\s*["\']?(\d+(?:\.\d+)?)(px)?/', $s, $m);
+            foreach ($m[1] as $v) {
+                $this->assertGreaterThanOrEqual(12, (float)$v, "$f: font-size {$v}px は 12px 未満");
+            }
+        }
+    }
+
     public function test_lane_colors_follow_the_official_six(): void
     {
         foreach (['ai-predict.php', 'predict.php', 'predictions.php', 'racelist.php', 'races.php', 'result.php'] as $f) {

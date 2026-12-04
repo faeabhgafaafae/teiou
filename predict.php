@@ -20,7 +20,7 @@
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
 .card h2 { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 10px; }
 
-.note { font-size: 11px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-top: 10px; line-height: 1.6; }
+.note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-top: 10px; line-height: 1.6; }
 
 /* 水面気象情報 */
 .wx-top { display: flex; gap: 10px; margin-bottom: 10px; }
@@ -29,18 +29,18 @@
 .wx-vals { flex: 1; min-width: 0; }
 .wx-row { display: flex; align-items: baseline; gap: 5px; margin-bottom: 5px; }
 .wx-row:last-child { margin-bottom: 0; }
-.wx-lbl { font-size: 11px; color: var(--sub); white-space: nowrap; }
+.wx-lbl { font-size: 12px; color: var(--sub); white-space: nowrap; }
 .wx-num { font-size: 18px; font-weight: 800; color: var(--navy); }
 .wx-num-sm { font-size: 14px; }
-.wx-unit { font-size: 11px; color: var(--sub); }
+.wx-unit { font-size: 12px; color: var(--sub); }
 .wx-water-bar { position: relative; background: var(--navy); border-radius: 4px; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; margin-bottom: 10px; overflow: hidden; }
 .wx-wave-deco { position: absolute; top: 0; left: 0; width: 100%; height: 22px; }
 .wx-water-center { flex: 1; text-align: center; position: relative; z-index: 1; }
 .wx-water-row { display: flex; align-items: baseline; justify-content: center; gap: 5px; margin-bottom: 3px; }
 .wx-water-row:last-child { margin-bottom: 0; }
-.wx-water-lbl { font-size: 11px; color: rgba(255,255,255,0.82); }
+.wx-water-lbl { font-size: 12px; color: rgba(255,255,255,0.82); }
 .wx-water-num { font-size: 19px; font-weight: 800; color: var(--surface); }
-.wx-water-unit { font-size: 11px; color: rgba(255,255,255,0.82); }
+.wx-water-unit { font-size: 12px; color: rgba(255,255,255,0.82); }
 @media (max-width: 480px) {
   .wx-mini-card { padding: 10px; gap: 8px; }
   .wx-num { font-size: 15px; }
@@ -49,13 +49,13 @@
 
 .pred-table-wrap { overflow-x: auto; }
 .pred-table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 13px; }
-.pred-table th { background: var(--bg); font-size: 11px; font-weight: 700; color: var(--sub); padding: 8px 6px; text-align: center; border-bottom: 2px solid var(--line); white-space: nowrap; }
+.pred-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 8px 6px; text-align: center; border-bottom: 2px solid var(--line); white-space: nowrap; }
 .pred-table td { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .pred-table tr:last-child td { border-bottom: none; }
 .pred-table tr:hover { background: var(--bg); }
 .td-name { text-align: left; }
 .td-name-inner { font-weight: 600; color: var(--ink); }
-.td-grade { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 6px; }
+.td-grade { font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 6px; }
 .pg-A1 { background: var(--gold-weak); color: var(--gold); }
 .pg-A2 { background: var(--navy-weak); color: var(--navy); }
 .pg-B1 { background: var(--bg); color: var(--sub); }
@@ -78,7 +78,7 @@
 .start-track-row { display: flex; align-items: center; gap: 8px; }
 .start-track-bar { flex: 1; height: 30px; background: var(--navy-weak); border-radius: 4px; position: relative; overflow: hidden; }
 .start-track-line { position: absolute; right: 8px; top: 0; bottom: 0; width: 2px; background: var(--navy); opacity: 0.4; }
-.start-track-boat { position: absolute; top: 3px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; transition: left 0.2s; }
+.start-track-boat { position: absolute; top: 3px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; transition: left 0.2s; }
 .start-track-st { width: 54px; text-align: right; font-size: 12px; font-weight: 700; color: var(--ink); flex-shrink: 0; }
 .start-track-st.flying { color: var(--minus); }
 
@@ -87,8 +87,8 @@
 .nearby-card { flex-shrink: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; text-decoration: none; text-align: center; min-width: 84px; }
 .nearby-card:hover { border-color: var(--navy); background: var(--navy-weak); }
 .nearby-card-venue { font-size: 12px; font-weight: 700; color: var(--ink); }
-.nearby-card-race { font-size: 11px; color: var(--navy); font-weight: 700; margin-top: 2px; }
-.nearby-card-time { font-size: 10px; color: var(--sub); margin-top: 2px; }
+.nearby-card-race { font-size: 12px; color: var(--navy); font-weight: 700; margin-top: 2px; }
+.nearby-card-time { font-size: 12px; color: var(--sub); margin-top: 2px; }
 
 .loading { text-align: center; padding: 40px; color: var(--sub); font-size: 14px; }
 .error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: var(--minus); font-size: 14px; }
@@ -102,9 +102,9 @@
 @media (max-width: 600px) {
   .pred-table { font-size: 12px; }
   .pred-table th, .pred-table td { padding: 6px 4px; }
-  .waku { width: 22px; height: 22px; font-size: 11px; }
+  .waku { width: 22px; height: 22px; font-size: 12px; }
   .start-track-bar { height: 26px; }
-  .start-track-boat { width: 20px; height: 20px; font-size: 10px; }
+  .start-track-boat { width: 20px; height: 20px; font-size: 12px; }
 }
 </style>
 </head>
@@ -375,7 +375,7 @@ function buildOfficialTable(predictions) {
 
     var tdParts = document.createElement('td');
     if (p.parts_exchange) {
-      tdParts.style.fontSize = '11px';
+      tdParts.style.fontSize = '12px';
       tdParts.textContent = p.parts_exchange;
     } else {
       tdParts.className = 'na';
