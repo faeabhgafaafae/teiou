@@ -171,6 +171,27 @@ final class HealthCheckTest extends TestCase
         $this->assertStringContainsString('races_with_entries', substr($yml, $rl, 1500), '出走表がある日は取り直さない(締切時刻の書き換え防止)');
     }
 
+    /** 2026-12-05 前日の成績が未取込みの日に中止確認だけで制限時間を使い切り、キャンセル(通知なし)で終わった(#746・#747) */
+    public function test_healthcheck_finishes_within_time_limit(): void
+    {
+        $yml = $this->src('.github/workflows/healthcheck.yml');
+        $this->assertStringContainsString("PYTHONUNBUFFERED: '1'", $yml, '打ち切られてもログを残す');
+        $this->assertMatchesRegularExpression('/timeout-minutes: 5\b/', $yml);
+        $step = substr($yml, strpos($yml, 'name: ヘルスチェック・自動再実行'));
+        $this->assertMatchesRegularExpression('/^\s+timeout-minutes: 4\s*$/m', $step,
+            'ステップをジョブ(5分)より先に打ち切り、キャンセルではなく失敗にして通知する');
+
+        $py = $this->src('healthcheck.py');
+        $this->assertStringContainsString('CANCEL_CHECK_BUDGET = 90', $py, '中止確認に時間の上限');
+        $this->assertStringContainsString('deadline = time.monotonic() + budget_sec', $py);
+        $this->assertMatchesRegularExpression('/if left <= 0:.*?break/s', $py, '上限を超えたら確認を打ち切る');
+        $this->assertStringContainsString('return unsettled >= MIN_BAD and unsettled * 2 >= past_deadline', $py,
+            '未清算が半数以上なら取込み停止とみなす');
+        $stalled = strpos($py, "if results_stalled(unsettled, sm['past_deadline']):");
+        $check   = strpos($py, "cancelled_races(date, st.get('unsettled_races', []))");
+        $this->assertTrue($stalled !== false && $check !== false && $stalled < $check, '取込み停止なら中止確認をせずに再実行へ進む');
+    }
+
     public function test_roi_means_payout_over_cost(): void
     {
         foreach (['performance.php', 'strategy.php', 'my-picks.php', 'ai-predict.php'] as $f) {

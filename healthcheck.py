@@ -38,28 +38,44 @@ MAX_ATTEMPTS = 2
 WAIT_MIN     = 75     # 再実行してからこの分数は結果待ち(boatrace.yml の各ジョブは長いもので約60分)
 MIN_BAD      = 3      # 中止レース等の誤検知を避けるため、これ未満の欠けは問題にしない
 JST          = dt.timezone(dt.timedelta(hours=9))
+CANCEL_CHECK_BUDGET = 90   # 中止確認(boatrace.jp を1件ずつ)に使う時間の上限(秒)。ジョブの制限時間は 5分
 
 
 JCD_OF = {name: jcd for jcd, name in VENUES.items()}
 
 
-def cancelled_races(date: str, races: list) -> set:
+def cancelled_races(date: str, races: list, budget_sec: float = CANCEL_CHECK_BUDGET) -> set:
     """未清算レースのうち、boatrace.jp の結果ページが「レース中止」のもの(race_id の集合)。
-    中止レースは結果が出ないため、未清算として再実行・警告の対象にしない(11-06 常滑の全レース中止で判明)"""
+    中止レースは結果が出ないため、未清算として再実行・警告の対象にしない(11-06 常滑の全レース中止で判明)
+    [2026-12-05] 全体で budget_sec 秒を超えたら確認を打ち切る(未清算が多い日にこれだけでジョブの制限時間を
+    使い切り、再実行まで進まずキャンセルされた。#746・#747)。打ち切り後のレースは中止扱いにしない"""
     out = set()
     hd = date.replace('-', '')
-    for r in races[:40]:
+    deadline = time.monotonic() + budget_sec
+    targets = races[:40]
+    for i, r in enumerate(targets):
+        left = deadline - time.monotonic()
+        if left <= 0:
+            print(f'  中止確認を打ち切り({budget_sec:.0f}秒超過、{i}/{len(targets)}R 確認済み)')
+            break
         jcd = JCD_OF.get(r['venue'])
         if not jcd:
             continue
         try:
-            html = fetch(f'https://www.boatrace.jp/owpc/pc/race/raceresult?rno={r["race_no"]}&jcd={jcd}&hd={hd}').text
+            html = fetch(f'https://www.boatrace.jp/owpc/pc/race/raceresult?rno={r["race_no"]}&jcd={jcd}&hd={hd}',
+                         timeout=max(1.0, min(15.0, left))).text
             if 'レース中止' in html:
                 out.add(r['race_id'])
         except Exception as e:
             print(f'  [{r["venue"]}] {r["race_no"]}R 中止確認に失敗: {e}')
         time.sleep(1)
     return out
+
+
+def results_stalled(unsettled: int, past_deadline: int) -> bool:
+    """締切済みレースの半数以上が未清算 = 中止ではなく成績の取込み自体が動いていない。
+    この場合は1件ずつの中止確認をせず、すぐ再実行する(2026-12-05 #746・#747)"""
+    return unsettled >= MIN_BAD and unsettled * 2 >= past_deadline
 
 
 def get_status(date: str) -> dict:
@@ -171,7 +187,9 @@ def main() -> int:
         parts = []
         unsettled = sm['unsettled_past_deadline']
         n_cancel = 0
-        if unsettled >= MIN_BAD:
+        if results_stalled(unsettled, sm['past_deadline']):
+            print(f'  [{date} results] 締切済み {sm["past_deadline"]}R中 {unsettled}R が未清算。取込みが動いていないとみなし中止確認を省略')
+        elif unsettled >= MIN_BAD:
             n_cancel = len(cancelled_races(date, st.get('unsettled_races', [])))
             unsettled -= n_cancel
         if unsettled >= MIN_BAD:

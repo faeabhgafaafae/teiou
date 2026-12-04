@@ -33,8 +33,12 @@ jobs:
       - name: Install dependencies
         run: pip install requests beautifulsoup4
 
+      # timeout-minutes: ジョブ全体(5分)より先にこのステップを打ち切り、「キャンセル」ではなく「失敗」にして
+      # 通知メールが届くようにする。PYTHONUNBUFFERED: 打ち切られてもそこまでのログを残す(2026-12-05 #746・#747)
       - name: ヘルスチェック・自動再実行
+        timeout-minutes: 4
         env:
+          PYTHONUNBUFFERED: '1'
           API_KEY: ${{ secrets.API_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: python healthcheck.py
