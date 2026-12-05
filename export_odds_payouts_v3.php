@@ -81,7 +81,7 @@ if ($mode === 'odds') {
         SELECT s.race_id, s.lane, s.code
         FROM race_lane_status s
         JOIN races r ON s.race_id = r.id
-        WHERE r.date BETWEEN ? AND ?
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
     ");
     $stmt->execute([$from, $to]);
     while ($row = $stmt->fetch()) {
@@ -101,7 +101,7 @@ if ($mode === 'odds') {
         FROM strategies s
         JOIN races r ON s.race_id = r.id
         LEFT JOIN strategy_results sr ON sr.strategy_id = s.id
-        WHERE r.date BETWEEN ? AND ?
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
     ");
     $stmt->execute([$from, $to]);
     while ($row = $stmt->fetch()) {
