@@ -5,6 +5,8 @@
  * POST JSON(api_key 必須。管理者ログインでも可):
  *   {"api_key":"...", "mode":"stats"}
  *       … 公開の成績(リーク込み期間・場の取り違えを除く、締切前に作られた買い目)の戦略別の値を、保存されている清算から出す(読み取りのみ)
+ *   {"api_key":"...", "mode":"diff"}
+ *       … 清算し直しで変わった買い目の内訳(払戻0円だった的中が直った・返還を加えた・払戻が増えた・減った)。読み取りのみ
  *   {"api_key":"...", "mode":"plan",  "from":"YYYY-MM-DD", "to":"YYYY-MM-DD"}
  *       … 清算し直したときの変化を出す(読み取りのみ)。公式の払戻が無く清算し直せない(今の値のまま残る)買い目の一覧も出す
  *   {"api_key":"...", "mode":"apply", "from":"YYYY-MM-DD", "to":"YYYY-MM-DD"}
@@ -48,6 +50,35 @@ function resettle_stats(PDO $pdo, string $from, ?string $to): array {
 if ($mode === 'stats') {
     json_response(['all' => resettle_stats($pdo, '2026-06-29', null), 'current' => resettle_stats($pdo, '2026-09-29', null),
                    'nov05_dec01' => resettle_stats($pdo, '2026-11-05', '2026-12-01')]);
+}
+
+// 清算し直しで変わった買い目の内訳(読み取りのみ)。sr_resettle_backup(元の値)と今の値を比べる。公開の成績と同じ範囲
+if ($mode === 'diff') {
+    $ranges = ['all' => ['2026-06-29', null], 'current' => ['2026-09-29', null], 'nov05_dec01' => ['2026-11-05', '2026-12-01']];
+    $out = [];
+    foreach ($ranges as $name => [$f, $t]) {
+        $st = $pdo->prepare("SELECT s.strategy_type, b.is_hit AS old_hit, b.payout AS old_payout, sr.is_hit, sr.payout
+            FROM sr_resettle_backup b JOIN strategy_results sr ON sr.strategy_id = b.strategy_id
+            JOIN strategies s ON s.id = sr.strategy_id JOIN races r ON r.id = sr.race_id
+            WHERE r.date >= ?" . ($t !== null ? ' AND r.date <= ?' : '') . public_exclusion_sql('r.date') . pre_deadline_sql('sr'));
+        $st->execute($t !== null ? [$f, $t] : [$f]);
+        $c = [];
+        foreach (['zero_payout_hit_fixed', 'refund_added', 'hit_increase', 'hit_decrease', 'hit_lost', 'hit_gained'] as $k) $c[$k] = ['n' => 0, 'amount' => 0];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $x) {
+            $d = (int)$x['payout'] - (int)$x['old_payout'];
+            if ((int)$x['old_hit'] === 1 && (int)$x['is_hit'] === 0) $k = 'hit_lost';
+            elseif ((int)$x['old_hit'] === 0 && (int)$x['is_hit'] === 1) $k = 'hit_gained';
+            elseif ((int)$x['old_hit'] === 1 && (int)$x['old_payout'] === 0 && $d > 0) $k = 'zero_payout_hit_fixed';
+            elseif ((int)$x['is_hit'] === 0 && $d > 0) $k = 'refund_added';
+            elseif ($d > 0) $k = 'hit_increase';
+            elseif ($d < 0) $k = 'hit_decrease';
+            else continue;
+            $c[$k]['n']++;
+            $c[$k]['amount'] += $d;
+        }
+        $out[$name] = $c;
+    }
+    json_response($out);
 }
 
 $from = (string)($in['from'] ?? '');

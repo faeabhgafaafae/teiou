@@ -114,6 +114,11 @@ final class OfficialSettlementTest extends TestCase
         $re = $this->src('resettle_official.php');
         $this->assertStringContainsString("in_array(\$mode, ['plan', 'apply'], true)", $re);
         $this->assertStringContainsString('INSERT IGNORE INTO sr_resettle_backup', $re, '元の値を残す');
+        $this->assertStringContainsString("if (\$mode === 'diff') {", $re, '清算し直しの内訳(読み取りのみ)');
+        $this->assertStringContainsString("'zero_payout_hit_fixed'", $re);
+        $this->assertStringContainsString("'--payouts-only'", $this->src('download_results.py'));
+        $this->assertStringContainsString('if j < n and payout_label_pattern.match(lines[j]):', $this->src('download_results.py'),
+            '払戻欄の空行の後の３連単も読む');
         $this->assertStringContainsString("public_exclusion_sql('r.date') . pre_deadline_sql('sr')", $re);
         $this->assertStringContainsString('払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', $this->src('performance.php'));
     }
