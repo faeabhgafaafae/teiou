@@ -16,7 +16,7 @@ require_once __DIR__ . '/data_quality.php';
  * レスポンス: { total: N(まとめた後のレース数), hits: [
  *   { venue, date, race_no, combination: '3-1-4', strategies: ['的中特化', ...],
  *     odds: 15.5(3連単確定払戻÷100), popularity: 5(人気順。不明なら null),
- *     settled_at: 結果が確定した時刻, scheduled_time: 締切時刻 }, ...](新しく的中した順) }
+ *     scheduled_time: 締切時刻 }, ...](締切の新しい順) }
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -59,7 +59,7 @@ try {
 
 try {
     // 的中行(1レースで複数戦略が的中すると複数行)を取得し、hits_lib.php でレース単位にまとめる。
-    // 読み出しは新しいレース順(日付・レース番号の降順)。返す並びは下の hits_sort_recent で新しく的中した順。
+    // 読み出しは新しいレース順(日付・レース番号の降順)。返す並びは下の hits_sort_by_deadline で締切の新しい順。
     // 日付指定時は当日分すべて(最大でも 1日 約170R × 4戦略)、未指定時は必要件数の4倍までを読む。
     $row_cap = $params ? 5000 : ($limit + $offset) * 4;
     $stmtHits = $pdo->prepare("
@@ -69,7 +69,6 @@ try {
             r.date,
             r.race_no,
             r.scheduled_time,
-            sr.created_at AS settled_at,
             s.strategy_type,
             (
                 SELECT GROUP_CONCAT(res2.lane ORDER BY res2.actual_rank SEPARATOR '-')
@@ -85,8 +84,8 @@ try {
         LIMIT $row_cap
     ");
     $stmtHits->execute($params ?: []);
-    // 新しく的中した順(結果確定の時刻 → 締切時刻。hits_lib.php の hits_sort_recent)
-    $groups = hits_sort_recent(hits_group_by_race($stmtHits->fetchAll()));
+    // 締切の新しい順(hits_lib.php の hits_sort_by_deadline。結果の確定時刻は夜の一括取込みで場ごとにまとまるため使わない)
+    $groups = hits_sort_by_deadline(hits_group_by_race($stmtHits->fetchAll()));
     $total  = count($groups);
     $groups = array_slice($groups, $offset, $limit);
 

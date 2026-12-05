@@ -6,7 +6,7 @@ require_once __DIR__ . '/../hits_lib.php';
 /**
  * トップページの「今日の的中」を横スクロールのカード列にした変更(2026-12-06〜)。見た目と動きだけで、
  * 的中の判定・集計(get_hits.php の WHERE)は変えない。
- *  1. 並び: 新しく的中した順(結果確定の時刻 → 締切時刻)
+ *  1. 並び: 締切時刻の新しい順だけ(結果の確定時刻は使わない。12-06 変更)
  *  2. 置き場所: 場の一覧のすぐ下、注目のレースの上。もっと見るボタンは無く、最後に「すべて見る」(hits.php)
  *  3. カード: 全体が予想ページへのリンク、右上の帯(100倍以上は万舟 --gold / それ以外は的中 --navy)
  *  4. 動き: 横スクロール、PC だけ前へ/次へ、自動で流れない
@@ -18,26 +18,27 @@ final class HitsRailTest extends TestCase
         return file_get_contents(dirname(__DIR__) . '/' . $f);
     }
 
-    private function row(int $rid, string $type, ?string $settled, string $time): array
+    private function row(int $rid, string $type, string $time, string $date = '2026-12-06'): array
     {
-        return ['race_id' => $rid, 'venue' => '桐生', 'date' => '2026-12-06', 'race_no' => $rid,
-                'strategy_type' => $type, 'combination' => '1-2-3', 'settled_at' => $settled, 'scheduled_time' => $time];
+        return ['race_id' => $rid, 'venue' => '桐生', 'date' => $date, 'race_no' => $rid,
+                'strategy_type' => $type, 'combination' => '1-2-3', 'scheduled_time' => $time];
     }
 
-    public function test_sort_by_settled_time_then_deadline(): void
+    public function test_sort_by_deadline_only(): void
     {
+        // 入力は get_hits.php の読み出し順(場ごと・レース番号の降順)。確定時刻が場ごとにまとまっていても締切順に並ぶ
         $g = hits_group_by_race([
-            $this->row(1, '的中特化', '2026-12-06 21:31:00', '10:30:00'),
-            $this->row(2, '的中特化', '2026-12-06 21:35:00', '11:00:00'),
-            $this->row(2, 'バランス', '2026-12-06 21:36:00', '11:00:00'),   // 同じレースは遅いほうの確定時刻
-            $this->row(3, '的中特化', null, '20:30:00'),                      // 確定時刻なし → 後ろ、締切の新しい順
-            $this->row(4, '的中特化', null, '20:45:00'),
-            $this->row(5, '的中特化', '2026-12-06 21:31:00', '15:00:00'),     // 確定時刻が同じなら締切の新しい順
+            $this->row(1, '的中特化', '16:40'),
+            $this->row(2, '的中特化', '20:45'),
+            $this->row(2, 'バランス', '20:45'),
+            $this->row(3, '的中特化', '10:30'),
+            $this->row(4, '的中特化', '16:40'),   // 締切が同じなら race_id の大きい順
+            $this->row(5, '的中特化', '21:00', '2026-12-05'),   // 日付が古いものは後ろ
         ]);
-        $this->assertSame('2026-12-06 21:36:00', $g[1]['settled_at']);
         $this->assertSame(['的中特化', 'バランス'], $g[1]['strategies']);
-        $this->assertSame([2, 5, 1, 4, 3], array_column(hits_sort_recent($g), 'race_id'));
-        $this->assertCount(5, hits_sort_recent($g), '並べ替えだけで件数は変えない');
+        $this->assertArrayNotHasKey('settled_at', $g[0]);
+        $this->assertSame([2, 4, 1, 3, 5], array_column(hits_sort_by_deadline($g), 'race_id'));
+        $this->assertCount(5, hits_sort_by_deadline($g), '並べ替えだけで件数は変えない');
     }
 
     public function test_hits_api_keeps_judgement_and_adds_order_fields_only(): void
@@ -45,8 +46,10 @@ final class HitsRailTest extends TestCase
         $api = $this->src('get_hits.php');
         $this->assertStringContainsString("\$where  = 'sr.is_hit = 1 AND sr.payout > 0' . public_exclusion_sql('r.date') . pre_deadline_sql('sr');", $api,
             '的中の条件(締切後の買い目を除く)は変えない');
-        $this->assertStringContainsString('sr.created_at AS settled_at', $api);
-        $this->assertStringContainsString('hits_sort_recent(hits_group_by_race(', $api);
+        $this->assertStringNotContainsString('settled_at', $api, '結果の確定時刻では並べない');
+        $this->assertStringContainsString('r.scheduled_time,', $api);
+        $this->assertStringContainsString('hits_sort_by_deadline(hits_group_by_race(', $api);
+        $this->assertStringContainsString('件(締切の新しい順)', $this->src('hits.php'));
     }
 
     public function test_index_places_rail_below_venue_grid_and_above_featured(): void

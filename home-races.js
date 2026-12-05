@@ -113,7 +113,7 @@
   }
 
   // ─── 的中速報(横スクロールのカード列。2026-12-06〜) ─────────────────
-  // カードの部品は hit-card.js(的中一覧 hits.php と共通)。並びは get_hits.php が新しく的中した順で返す。
+  // カードの部品は hit-card.js(的中一覧 hits.php と共通)。並びは get_hits.php が締切の新しい順で返す。
   var HITS_RAIL_MAX = 10;   // トップに並べる件数。続きは「すべて見る」から hits.php へ
 
   // 'YYYY-MM-DD' → 'MM/DD'

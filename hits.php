@@ -53,7 +53,7 @@ $md = date('n/j', strtotime($date));
     var hits = data.hits || [];
     if (data.excluded) { count.textContent = 'この期間の的中は表示していません'; return; }
     if (hits.length === 0) { count.textContent = 'この日の的中はまだありません'; return; }
-    count.textContent = hits.length + '件(新しく的中した順)。カードを押すと、そのレースの予想ページを開きます。';
+    count.textContent = hits.length + '件(締切の新しい順)。カードを押すと、そのレースの予想ページを開きます。';
     hits.forEach(function(hit) { grid.appendChild(HitCard.render(hit)); });
   }).catch(function() {
     count.textContent = 'データを取得できませんでした';

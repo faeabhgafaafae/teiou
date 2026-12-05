@@ -27,12 +27,7 @@ function hits_group_by_race(array $rows): array {
                 'strategies'  => [],
             ];
         }
-        // 結果が確定した時刻(strategy_results.created_at の最大)と締切時刻。トップの的中の並び(hits_sort_recent)に使う
-        if (array_key_exists('settled_at', $r)) {
-            $cur = $out[$rid]['settled_at'] ?? null;
-            if ($r['settled_at'] !== null && ($cur === null || $r['settled_at'] > $cur)) $cur = $r['settled_at'];
-            $out[$rid]['settled_at'] = $cur;
-        }
+        // 締切時刻。トップの的中・hits.php の並び(hits_sort_by_deadline)に使う
         if (array_key_exists('scheduled_time', $r)) $out[$rid]['scheduled_time'] = $r['scheduled_time'];
         if (!in_array($r['strategy_type'], $out[$rid]['strategies'], true)) {
             $out[$rid]['strategies'][] = $r['strategy_type'];
@@ -94,25 +89,16 @@ function hits_attach_odds(array $groups, array $payouts, array $odds_3t): array 
 }
 
 /**
- * 新しく的中した順に並べる(2026-12-06〜。トップページの「今日の的中」の横スクロール)。
- * 結果が確定した時刻(settled_at)の新しい順。無ければ締切時刻(date + scheduled_time)の新しい順。
- * どちらも同じなら race_id の大きい順。並べ替えだけで、的中の判定・件数は変えない。
+ * 締切時刻(date + scheduled_time)の新しい順に並べる(トップページの「今日の的中」と hits.php)。同じなら race_id の大きい順。
+ * 2026-12-06: 結果の確定時刻はやめた(夜の一括取込みの時刻で、場ごとにまとまってしまうため)。
+ * 並べ替えだけで、的中の判定・件数は変えない。
  */
-function hits_sort_recent(array $groups): array {
-    $key = function (array $g): array {
-        $deadline = (string)($g['date'] ?? '') . ' ' . (string)($g['scheduled_time'] ?? '');
-        return [(string)($g['settled_at'] ?? ''), $deadline, (int)($g['race_id'] ?? 0)];
-    };
-    usort($groups, function ($a, $b) use ($key) {
-        [$sa, $da, $ia] = $key($a);
-        [$sb, $db, $ib] = $key($b);
-        if ($sa !== $sb) {
-            if ($sa === '') return 1;    // 確定時刻が無いものは後ろ
-            if ($sb === '') return -1;
-            return strcmp($sb, $sa);
-        }
+function hits_sort_by_deadline(array $groups): array {
+    usort($groups, function ($a, $b) {
+        $da = (string)($a['date'] ?? '') . ' ' . (string)($a['scheduled_time'] ?? '');
+        $db = (string)($b['date'] ?? '') . ' ' . (string)($b['scheduled_time'] ?? '');
         if ($da !== $db) return strcmp($db, $da);
-        return $ib <=> $ia;
+        return (int)($b['race_id'] ?? 0) <=> (int)($a['race_id'] ?? 0);
     });
     return $groups;
 }
