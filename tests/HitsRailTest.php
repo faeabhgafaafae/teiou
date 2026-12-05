@@ -54,7 +54,7 @@ final class HitsRailTest extends TestCase
         $idx = $this->src('index.php');
         $grid = strpos($idx, 'id="venueGrid"');
         $rail = strpos($idx, 'class="hits-strip"');
-        $featured = strpos($idx, '注目のレース');
+        $featured = strpos($idx, '注目のレース</h3>');
         $this->assertNotFalse($rail);
         $this->assertLessThan($rail, $grid);
         $this->assertLessThan($featured, $rail, '注目のレースは的中の列の下');

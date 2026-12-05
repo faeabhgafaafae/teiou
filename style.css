@@ -291,9 +291,9 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
   padding: 12px 12px 12px; overflow: hidden; scroll-snap-align: start;
   color: var(--ink); text-decoration: none; display: block;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
-.hit-card:hover { border-color: var(--navy); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+.hit-card:hover { border-color: var(--navy); }
 .hit-card:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .hit-card-ribbon {
   position: absolute; top: 0; right: 0; padding: 4px 10px; border-bottom-left-radius: 8px;
