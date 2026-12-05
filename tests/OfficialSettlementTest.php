@@ -116,6 +116,7 @@ final class OfficialSettlementTest extends TestCase
         $this->assertStringContainsString('INSERT IGNORE INTO sr_resettle_backup', $re, '元の値を残す');
         $this->assertStringContainsString("if (\$mode === 'diff') {", $re, '清算し直しの内訳(読み取りのみ)');
         $this->assertStringContainsString("'zero_payout_hit_fixed'", $re);
+        $this->assertStringContainsString("if (\$mode === 'unsettled') {", $re, '未清算レースの一覧(読み取りのみ)');
         $this->assertStringContainsString("'--payouts-only'", $this->src('download_results.py'));
         $this->assertStringContainsString('if j < n and payout_label_pattern.match(lines[j]):', $this->src('download_results.py'),
             '払戻欄の空行の後の３連単も読む');

@@ -81,6 +81,46 @@ if ($mode === 'diff') {
     json_response($out);
 }
 
+// 未清算(買い目はあるが清算の行が無い)・1〜3着がそろわないレースの一覧(読み取りのみ)。内訳を調べるため
+if ($mode === 'unsettled') {
+    $f = (string)($in['from'] ?? '2026-06-29');
+    $t = (string)($in['to'] ?? '2099-12-31');
+    $st = $pdo->prepare("SELECT r.id, r.date, r.venue, r.race_no, r.scheduled_time,
+            (SELECT COUNT(*) FROM strategies s WHERE s.race_id = r.id) AS n_strat,
+            (SELECT COUNT(*) FROM strategy_results sr WHERE sr.race_id = r.id) AS n_sr,
+            (SELECT COALESCE(SUM(sr.cost), 0) FROM strategy_results sr WHERE sr.race_id = r.id) AS sr_cost,
+            (SELECT COALESCE(SUM(sr.payout), 0) FROM strategy_results sr WHERE sr.race_id = r.id) AS sr_payout,
+            (SELECT COUNT(*) FROM results x WHERE x.race_id = r.id) AS n_results,
+            (SELECT GROUP_CONCAT(CONCAT(x.lane, ':', COALESCE(x.actual_rank, '-')) ORDER BY x.lane) FROM results x WHERE x.race_id = r.id) AS ranks,
+            (SELECT COUNT(*) FROM race_payouts p WHERE p.race_id = r.id) AS n_payouts,
+            (SELECT GROUP_CONCAT(CONCAT(p.combo, '=', p.amount)) FROM race_payouts p WHERE p.race_id = r.id AND p.bet_type = '3連単') AS pay3t,
+            (SELECT COUNT(*) FROM entries e WHERE e.race_id = r.id) AS n_entries
+        FROM races r
+        WHERE r.date BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM strategies s WHERE s.race_id = r.id)
+          AND ((SELECT COUNT(DISTINCT x.actual_rank) FROM results x WHERE x.race_id = r.id AND x.actual_rank IN (1, 2, 3)) < 3
+               OR EXISTS (SELECT 1 FROM strategies s LEFT JOIN strategy_results sr ON sr.strategy_id = s.id WHERE s.race_id = r.id AND sr.id IS NULL))
+        ORDER BY r.date, r.venue, r.race_no");
+    $st->execute([$f, $t]);
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    $codes = [];
+    try {
+        $q = $pdo->prepare('SELECT GROUP_CONCAT(CONCAT(lane, ":", code) ORDER BY lane) FROM race_lane_status WHERE race_id = ?');
+        $d = $pdo->prepare('SELECT 1 FROM lane_status_days WHERE date = ?');
+        foreach ($rows as &$r) {
+            $q->execute([$r['id']]);
+            $r['lane_codes'] = $q->fetchColumn() ?: null;
+            $d->execute([substr($r['date'], 0, 10)]);
+            $r['lane_status_day'] = (bool)$d->fetchColumn();
+        }
+        unset($r);
+    } catch (PDOException $e) {}
+    // 公開の成績に入る範囲(リーク込み期間・場の取り違えを除く)か
+    $pub = $pdo->prepare('SELECT 1 FROM races r WHERE r.id = ?' . public_exclusion_sql('r.date'));
+    foreach ($rows as &$r) { $pub->execute([$r['id']]); $r['public_range'] = (bool)$pub->fetchColumn(); }
+    unset($r);
+    json_response(['from' => $f, 'to' => $t, 'n' => count($rows), 'races' => $rows]);
+}
+
 $from = (string)($in['from'] ?? '');
 $to   = (string)($in['to'] ?? '');
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) || $from > $to
