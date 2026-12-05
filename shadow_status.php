@@ -1,0 +1,60 @@
+<?php
+/**
+ * shadow_status.php(読み取り専用・DB書き込みなし。2026-12-05〜)
+ * 1. 較正済み v3w(案A)の影運用と本番を、同じレースで比べた成績(shadow_cal_lib.php の shadow_report)
+ * 2. 締切前オッズの保存件数(odds_snapshot_lib.php。日別)
+ * 3. DB のテーブル別サイズと、odds_snapshots / shadow_predictions の容量の見込み
+ *
+ * 呼び出し: ?api_key=xxx&from=YYYY-MM-DD&to=YYYY-MM-DD(既定: 影運用の初日〜本日)。管理者ログインでも可。
+ */
+require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/admin_views.php';
+require_once __DIR__ . '/shadow_cal_lib.php';
+require_once __DIR__ . '/odds_snapshot_lib.php';
+$AV_PAGE = ['title' => '影運用・締切前オッズ', 'purpose' => '較正済み v3w(実験の案A)の影運用を本番と同じレースで比べた成績と、締切前オッズの保存件数・DB 容量を確認する画面。影運用の予想・買い目は公開ページ・成績・会員の表示には出していない。from/to で期間を指定。'];
+
+header('Content-Type: application/json; charset=utf-8');
+require_admin_or_api_key($_GET['api_key'] ?? '');
+
+$from = $_GET['from'] ?? SHADOW_CAL_FROM;
+$to   = $_GET['to']   ?? date('Y-m-d');
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'from/to不正'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$pdo = get_db();
+$report = shadow_report($pdo, $from, $to);
+$snap   = odds_snapshot_daily_counts($pdo, $from, $to);
+$sizes  = db_table_sizes($pdo);
+
+// 容量の見込み: 実測の1行あたりサイズ × 1日の行数(保存件数が揃った日の平均)
+$proj = [];
+foreach (['odds_snapshots' => ['pred', 'last'], 'shadow_predictions' => null] as $t => $kinds) {
+    if (!isset($sizes[$t]) || $sizes[$t]['rows'] <= 0) continue;
+    $bytes = $sizes[$t]['total_mb'] * 1048576 / $sizes[$t]['rows'];
+    $days = 0; $rows = 0;
+    if ($kinds) {
+        foreach ($snap as $d => $c) if ($c['pred'] + $c['last'] > 0) { $days++; $rows += $c['pred'] + $c['last']; }
+    } else {
+        foreach ($report['saved'] as $d => $c) { $days++; $rows += $c['saved']; }
+    }
+    if ($days > 0) {
+        $proj[$t] = ['bytes_per_row' => (int)round($bytes), 'rows_per_day' => round($rows / $days, 1)]
+                  + odds_snapshot_projection($bytes, $rows / $days);
+    }
+}
+// InnoDB の行数・サイズは概算で、行が少ないうちはページ単位の確保で1行あたりが大きく出るため、中身の長さも出す
+try {
+    $proj['odds_snapshots_json_avg_bytes'] = (int)round((float)$pdo->query('SELECT AVG(LENGTH(odds_json)) FROM odds_snapshots')->fetchColumn());
+} catch (PDOException $e) {}
+$db_total = 0.0;
+foreach ($sizes as $s) $db_total += $s['total_mb'];
+
+av_output([
+    'from' => $from, 'to' => $to,
+    'shadow' => $report,
+    'odds_snapshots_daily' => $snap,
+    'db' => ['total_mb' => round($db_total, 1), 'tables' => $sizes, 'projection' => $proj],
+], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT, 'shadow_status', $AV_PAGE);

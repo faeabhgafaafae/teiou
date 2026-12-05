@@ -96,9 +96,19 @@ foreach ($odds_multi as $bet_type => $combos) {
 // オッズの更新時刻は直前情報用のbefore_updated_atとは独立して管理する
 $pdo->prepare('UPDATE races SET odds_updated_at = NOW() WHERE id = ?')->execute([$race_id]);
 
+// 締切前に最後に取れた3連単オッズを1回分だけ残す(odds_snapshot_lib.php。締切後は書かない)。失敗しても取込みは成功扱い
+$snapshot_last = false;
+if ($odds) {
+    try {
+        require_once __DIR__ . '/odds_snapshot_lib.php';
+        $snapshot_last = odds_snapshot_save_last($pdo, (int)$race_id, $odds);
+    } catch (Throwable $e) { /* 無視 */ }
+}
+
 echo json_encode([
     'race_id'  => (int)$race_id,
     'ok'       => $ok,
     'ok_multi' => $ok_multi,
+    'snapshot_last' => $snapshot_last,
     'errors'   => $errors,
 ], JSON_UNESCAPED_UNICODE);

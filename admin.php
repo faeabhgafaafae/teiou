@@ -22,6 +22,8 @@ require_once __DIR__ . '/model_status_lib.php';
 require_once __DIR__ . '/data_quality.php';
 require_once __DIR__ . '/generate_strategies.php';  // 戦略ロジックの定数(TOKKA_POINTS 等)の表示用。関数定義のみ
 require_once __DIR__ . '/health_lib.php';           // 毎時ヘルスチェックの記録(healthcheck.py)
+require_once __DIR__ . '/shadow_cal_lib.php';       // 較正済み v3w の影運用(2026-12-05〜)
+require_once __DIR__ . '/admin_views.php';           // 影運用の比較表(av_shadow_rows)
 $user = current_user();
 if (!$user || !$user['is_admin']) {
     http_response_code(403);
@@ -41,7 +43,7 @@ $data = [
     'exhibit_total' => 0, 'exhibit_filled' => 0,
     'odds_races' => 0, 'before_last' => null, 'odds_last' => null,
     'top1_daily' => [], 'strat_7d' => [], 'strat_all' => [], 'strat_points' => [], 'strat_timing' => [],
-    'health' => [],
+    'health' => [], 'shadow' => null,
 ];
 
 try {
@@ -85,6 +87,9 @@ try {
     $data['strat_points'] = ms_strategy_points($pdo, $today, $today)[$today] ?? [];
 
     // ── 4. 4戦略の直近7日(model_ref 別。model_status_lib.php)vs 全期間 ────────
+    // ── 3c. 較正済み v3w(案A)の影運用 vs 本番(shadow_cal_lib.php。2026-12-05〜) ────────
+    $data['shadow'] = shadow_report($pdo, SHADOW_CAL_FROM, $today);
+
     $data['strat_7d'] = ms_sum_strategy_results(ms_strategy_results($pdo, $from7, $today));
     $stmt = $pdo->query("
         SELECT s.strategy_type,
@@ -443,6 +448,29 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   <p class="note">※ 結果取込み前に保存された予測(v3w=predictions_v2、v2=predictions)と着順の突き合わせ。v2・v3w とも予測があり結果確定済みのレースのみ(当日分は結果取込み後に反映)。
     数日〜数週間の差は誤差の範囲です。11/04 の再集計(09-30〜11-03、本番 5,043R)では v3w − 1号艇決め打ち = +0.7pt で、有意差はありませんでした(<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'design_v3w_postswitch_20261104.md') ?>" target="_blank" rel="noopener">design_v3w_postswitch_20261104.md</a>)。</p>
 
+  <!-- ── 3c. 影運用(較正済み v3w・案A)と本番の比較(shadow_cal_lib.php) ────────────── -->
+  <h2 class="sub">影運用: 較正済み v3w(案A)vs 本番</h2>
+  <?php if ($data['shadow'] === null): ?>
+  <p class="note">集計できませんでした</p>
+  <?php else: ?>
+  <div class="table-wrap">
+    <table class="dash">
+      <thead><tr><?php foreach (AV_SHADOW_COLS as $c): ?><th><?= htmlspecialchars($c[0]) ?></th><?php endforeach; ?></tr></thead>
+      <tbody>
+      <?php foreach (av_shadow_rows($data['shadow']['total']) as $row):
+          $cells = $row['cells'] ?? $row; ?>
+        <tr<?= isset($row['class']) ? ' class="total-row"' : '' ?>><?php foreach ($cells as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">※ <?= htmlspecialchars(SHADOW_CAL_FROM) ?>〜本日、本番の的中特化と影運用の両方が締切前に作られ、結果が確定した同じレースだけを比較
+    (影運用の開始 <?= htmlspecialchars($data['shadow']['started_at'] ?? '未開始') ?>)。影運用は v3w の1着確率を p^γ×枠別係数で較正したもの
+    (<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/predict_experiment_20261205.md') ?>" target="_blank" rel="noopener">比較実験の案A</a>)で、
+    公開ページ・成績・会員の表示・本番の買い目には使っていません。的中特化の賭け金は本番と同じ確率比例の傾斜配分。log loss は小さいほど良い。
+    日別・締切前オッズの保存件数・DB 容量は <a href="shadow_status.php">shadow_status.php</a>。</p>
+  <?php endif; ?>
+
   <!-- ── 3b. 戦略ロジック(generate_strategies.php の定数)と本日分の買い目点数 ────────────── -->
   <h2 class="sub">戦略ロジック</h2>
   <div class="table-wrap">
@@ -615,6 +643,10 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
     <a class="tool-link" href="model_switch_status.php?from=<?= htmlspecialchars(V3W_PRODUCTION_FROM) ?>&to=<?= htmlspecialchars($today) ?>">
       <strong>モデル切り替え監視(model_switch_status.php)</strong>
       <span>日別の予測保存状況(v2/v3w)、買い目・清算の model_ref 別件数と成績、保存済み予測の1着的中(from/toで期間指定)</span>
+    </a>
+    <a class="tool-link" href="shadow_status.php">
+      <strong>影運用・締切前オッズ(shadow_status.php)</strong>
+      <span>較正済み v3w の影運用と本番の日別比較、締切前オッズ(買い目時・締切前最終)の保存件数、DB のテーブル別容量</span>
     </a>
     <a class="tool-link" href="audit_leak_rewrites.php?from=<?= htmlspecialchars(ADMIN_DATA_FROM) ?>&to=<?= htmlspecialchars($today) ?>">
       <strong>リーク書き換え監査(audit_leak_rewrites.php)</strong>
