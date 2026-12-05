@@ -513,12 +513,23 @@ function av_shadow_strat_rows(array $st): array {
     foreach ($st as $type => $x) {
         $p = $x['prod']; $s = $x['shadow'];
         $label = $type === SHADOW_ICHIGEKI ? $type . '(本番は v2)' : $type;
-        $rows[] = [av_e($label), av_int($x['races']), av_pct($p['hit']), av_pct($s['hit']), $d($s['hit'], $p['hit']),
-                   av_pct($p['roi']), av_pct($s['roi']), $d($s['roi'], $p['roi'])];
+        $rows[] = array_merge([av_e($label), av_int($x['races']), av_pct($p['hit']), av_pct($s['hit']), $d($s['hit'], $p['hit']),
+                   av_pct($p['roi']), av_pct($s['roi']), $d($s['roi'], $p['roi'])], av_shadow_ref_cells($p, $s));
     }
     return $rows;
 }
-const AV_SHADOW_STRAT_COLS = [['戦略', 'l'], ['レース数'], ['的中率 本番'], ['的中率 影'], ['的中率 差'], ['回収率 本番'], ['回収率 影'], ['回収率 差']];
+/** 参考の列(判定には使わない): 賭け金で重みをつけた平均オッズ / 一番多く賭けた1点の割合の平均 / 的中時の平均払戻倍率 */
+function av_shadow_ref_cells(array $p, array $s): array {
+    $x = fn($v) => ($v === null) ? '-' : av_e(number_format((float)$v, 2) . '倍');
+    return [av_num($p['avg_odds'] ?? null, 1), av_num($s['avg_odds'] ?? null, 1), av_pct($p['top_share'] ?? null), av_pct($s['top_share'] ?? null),
+            $x($p['hit_mult'] ?? null), $x($s['hit_mult'] ?? null)];
+}
+const AV_SHADOW_REF_COLS = [['参考: 平均オッズ 本番'], ['参考: 平均オッズ 影'], ['参考: 最多の1点の割合 本番'], ['参考: 最多の1点の割合 影'],
+                            ['参考: 的中時の払戻倍率 本番'], ['参考: 的中時の払戻倍率 影']];
+const AV_SHADOW_REF_NOTE = '参考の列は判定(§5)には使わない。平均オッズ = 賭け金で重みをつけた買い目のオッズの平均(odds_3t)/ 最多の1点の割合 = 1レースの賭け金のうち一番多く賭けた1点が占める割合の平均 / 的中時の払戻倍率 = 的中したレースの払戻 ÷ そのレースの賭け金の平均。';
+const AV_SHADOW_STRAT_COLS = [['戦略', 'l'], ['レース数'], ['的中率 本番'], ['的中率 影'], ['的中率 差'], ['回収率 本番'], ['回収率 影'], ['回収率 差'],
+                              ['参考: 平均オッズ 本番'], ['参考: 平均オッズ 影'], ['参考: 最多の1点の割合 本番'], ['参考: 最多の1点の割合 影'],
+                              ['参考: 的中時の払戻倍率 本番'], ['参考: 的中時の払戻倍率 影']];
 
 /** 切り替えの判定(shadow_judge() の1期間)の行と、見出し用の一文 */
 function av_shadow_judge_rows(array $j): array {
@@ -565,7 +576,7 @@ function av_view_shadow_status(array $d): string {
         av_table(AV_SHADOW_COLS, av_shadow_rows($r['total'])));
     if (isset($r['total']['strategies'])) {
         $out .= av_section('戦略別(期間合計)', 'v3w を使う3戦略と一撃重視(本番は v2)。戦略ごとに、本番と影の両方の買い目が締切前に作られ結果が確定したレースで比べます。影運用のバランス・絞り込みは 2026-12-05 14時台から、一撃重視は 12-05 夜から。',
-            av_table(AV_SHADOW_STRAT_COLS, av_shadow_strat_rows($r['total']['strategies'])));
+            av_table(AV_SHADOW_STRAT_COLS, av_shadow_strat_rows($r['total']['strategies'])) . '<p class="av-desc">' . av_e(AV_SHADOW_REF_NOTE) . '</p>');
     }
     foreach ($d['judge'] ?? [] as $j) {
         $out .= av_section('切り替えの判定 ' . av_shadow_judge_title($j),
@@ -580,6 +591,18 @@ function av_view_shadow_status(array $d): string {
     }
     $out .= av_section('日別', '', av_table([['日付', 'l'], ['レース数'], ['1着率 本番'], ['1着率 影'], ['的中率 本番'], ['的中率 影'],
         ['回収率 本番'], ['回収率 影'], ['log loss 本番'], ['log loss 影']], $rows, true));
+    // 日別・戦略別(参考の列つき)
+    $rows = [];
+    foreach ($r['daily'] as $date => $t) {
+        foreach ($t['strategies'] ?? [] as $type => $x) {
+            if (!$x['races']) continue;
+            $p = $x['prod']; $s = $x['shadow'];
+            $rows[] = array_merge([av_e($date), av_e($type === SHADOW_ICHIGEKI ? $type . '(本番は v2)' : $type), av_int($x['races']),
+                av_pct($p['hit']), av_pct($s['hit']), av_pct($p['roi']), av_pct($s['roi'])], av_shadow_ref_cells($p, $s));
+        }
+    }
+    $out .= av_section('日別・戦略別', AV_SHADOW_REF_NOTE, av_table(array_merge([['日付', 'l'], ['戦略', 'l'], ['レース数'],
+        ['的中率 本番'], ['的中率 影'], ['回収率 本番'], ['回収率 影']], AV_SHADOW_REF_COLS), $rows, true));
 
     $rows = [];
     foreach ($d['odds_snapshots_daily'] as $date => $c) {

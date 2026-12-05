@@ -184,14 +184,23 @@ function shadow_compare_race(array $r): array {
     $set = calc_settlement($s['combos'], $s['stakes'], $combo, $r['win_odds']);
     $ps = (float)($s['probs'][$winner] ?? $s['probs'][(string)$winner] ?? 0.0);
     $p = $r['prod'];
+    $om = $r['odds'] ?? [];
+    // 参考の項目(判定には使わない): 賭け金で重みをつけたオッズ・一番多く賭けた1点の割合・的中時の払戻倍率
+    $side = function (array $res, ?array $combos, ?array $stakes) use ($om): array {
+        return $res + ($combos !== null ? shadow_bet_profile($combos, $stakes, $om) : ['odds_num' => 0.0, 'odds_den' => 0, 'top_share' => null])
+                    + ['hit_mult' => ($res['hit'] && $res['cost'] > 0) ? $res['payout'] / $res['cost'] : null];
+    };
     $strat = ['的中特化' => [
-        'prod'   => ['hit' => (int)$p['tokka_hit'], 'cost' => (int)$p['tokka_cost'], 'payout' => (int)$p['tokka_payout']],
-        'shadow' => ['hit' => $set['is_hit'], 'cost' => $set['cost'], 'payout' => $set['payout']],
+        'prod'   => $side(['hit' => (int)$p['tokka_hit'], 'cost' => (int)$p['tokka_cost'], 'payout' => (int)$p['tokka_payout']],
+                          $p['tokka_combos'] ?? null, $p['tokka_stakes'] ?? null),
+        'shadow' => $side(['hit' => $set['is_hit'], 'cost' => $set['cost'], 'payout' => $set['payout']], $s['combos'], $s['stakes']),
     ]];
     foreach ($r['strats'] ?? [] as $t => $x) {
         $ss = calc_settlement($x['shadow']['combos'], $x['shadow']['stakes'], $combo, $r['win_odds']);
-        $strat[$t] = ['prod'   => ['hit' => (int)$x['prod']['hit'], 'cost' => (int)$x['prod']['cost'], 'payout' => (int)$x['prod']['payout']],
-                      'shadow' => ['hit' => $ss['is_hit'], 'cost' => $ss['cost'], 'payout' => $ss['payout']]];
+        $strat[$t] = ['prod'   => $side(['hit' => (int)$x['prod']['hit'], 'cost' => (int)$x['prod']['cost'], 'payout' => (int)$x['prod']['payout']],
+                                        $x['prod']['combos'] ?? null, $x['prod']['stakes'] ?? null),
+                      'shadow' => $side(['hit' => $ss['is_hit'], 'cost' => $ss['cost'], 'payout' => $ss['payout']],
+                                        $x['shadow']['combos'], $x['shadow']['stakes'])];
     }
     return [
         'prod' => ['top1' => (int)$p['top_lane'] === $winner ? 1 : 0, 'hit' => (int)$p['tokka_hit'],
@@ -201,6 +210,23 @@ function shadow_compare_race(array $r): array {
                      'cost' => $set['cost'], 'payout' => $set['payout'], 'll' => -log(max($ps, 1e-12))],
         'strat' => $strat,
     ];
+}
+
+/**
+ * 1レース・1戦略の賭け方の参考値(判定には使わない。2026-12-06〜)。
+ * odds_num / odds_den = Σ(賭け金 × オッズ) / Σ賭け金(オッズのある組だけ)、top_share = 一番多く賭けた1点 ÷ 賭け金合計。
+ * stakes が null は1点100円の均等。オッズは清算と同じ odds_3t。
+ */
+function shadow_bet_profile(array $combos, ?array $stakes, array $odds_map): array {
+    $num = 0.0; $den = 0; $sum = 0; $max = 0;
+    foreach (array_values($combos) as $i => $c) {
+        $st = $stakes !== null ? (int)($stakes[$i] ?? 0) : 100;
+        $sum += $st;
+        $max = max($max, $st);
+        $o = $odds_map[$c] ?? null;
+        if ($o !== null && $o > 0 && $st > 0) { $num += $st * (float)$o; $den += $st; }
+    }
+    return ['odds_num' => $num, 'odds_den' => $den, 'top_share' => $sum > 0 ? $max / $sum : null];
 }
 
 /** shadow_compare_race() の結果の合計 → ['races', 'top1', 'hit', 'roi', 'll'](率は %) */
@@ -227,17 +253,31 @@ function shadow_summarize_strategies(array $cmp): array {
     $out = [];
     foreach (SHADOW_COMPARE_STRATEGIES as $type) {
         $n = 0;
-        $t = ['prod' => ['hit' => 0, 'cost' => 0, 'payout' => 0], 'shadow' => ['hit' => 0, 'cost' => 0, 'payout' => 0]];
+        $z = ['hit' => 0, 'cost' => 0, 'payout' => 0, 'odds_num' => 0.0, 'odds_den' => 0, 'share_sum' => 0.0, 'share_n' => 0,
+              'mult_sum' => 0.0, 'mult_n' => 0];
+        $t = ['prod' => $z, 'shadow' => $z];
         foreach ($cmp as $c) {
             if (!isset($c['strat'][$type])) continue;
             $n++;
-            foreach (['prod', 'shadow'] as $side) foreach ($t[$side] as $k => $_) $t[$side][$k] += $c['strat'][$type][$side][$k];
+            foreach (['prod', 'shadow'] as $side) {
+                $x = $c['strat'][$type][$side];
+                foreach (['hit', 'cost', 'payout'] as $k) $t[$side][$k] += $x[$k];
+                $t[$side]['odds_num'] += $x['odds_num'] ?? 0.0;
+                $t[$side]['odds_den'] += $x['odds_den'] ?? 0;
+                if (($x['top_share'] ?? null) !== null) { $t[$side]['share_sum'] += $x['top_share']; $t[$side]['share_n']++; }
+                if (($x['hit_mult'] ?? null) !== null) { $t[$side]['mult_sum'] += $x['hit_mult']; $t[$side]['mult_n']++; }
+            }
         }
         $row = ['races' => $n];
         foreach (['prod', 'shadow'] as $side) {
-            $row[$side] = ['hit' => $n ? round($t[$side]['hit'] / $n * 100, 1) : null, 'cost' => $t[$side]['cost'],
-                           'payout' => $t[$side]['payout'],
-                           'roi' => $t[$side]['cost'] > 0 ? round($t[$side]['payout'] / $t[$side]['cost'] * 100, 1) : null];
+            $a = $t[$side];
+            $row[$side] = ['hit' => $n ? round($a['hit'] / $n * 100, 1) : null, 'cost' => $a['cost'],
+                           'payout' => $a['payout'],
+                           'roi' => $a['cost'] > 0 ? round($a['payout'] / $a['cost'] * 100, 1) : null,
+                           // 参考(判定には使わない)
+                           'avg_odds'  => $a['odds_den'] > 0 ? round($a['odds_num'] / $a['odds_den'], 1) : null,
+                           'top_share' => $a['share_n'] > 0 ? round($a['share_sum'] / $a['share_n'] * 100, 1) : null,
+                           'hit_mult'  => $a['mult_n'] > 0 ? round($a['mult_sum'] / $a['mult_n'], 2) : null];
         }
         $out[$type] = $row;
     }
@@ -253,7 +293,7 @@ function shadow_summarize_strategies(array $cmp): array {
 function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHADOW_CAL_MODEL): array {
     $st = $pdo->prepare("
         SELECT r.id AS race_id, r.date, sh.probs, sh.lanes, sh.tokka_combos, sh.tokka_stakes, sh.strat_json,
-               sr.is_hit, sr.cost, sr.payout
+               sr.is_hit, sr.cost, sr.payout, s.combinations AS p_combos, s.stakes AS p_stakes
         FROM shadow_predictions sh
         JOIN races r ON r.id = sh.race_id
         JOIN strategies s ON s.race_id = r.id AND s.strategy_type = '的中特化'
@@ -291,13 +331,15 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
     $prod_st = [];
     $types = SHADOW_EXTRA_STRATEGIES;
     $tph = implode(',', array_fill(0, count($types), '?'));
-    $st = $pdo->prepare("SELECT s.race_id, s.strategy_type, sr.is_hit, sr.cost, sr.payout
+    $st = $pdo->prepare("SELECT s.race_id, s.strategy_type, sr.is_hit, sr.cost, sr.payout, s.combinations, s.stakes
                          FROM strategies s JOIN strategy_results sr ON sr.strategy_id = s.id JOIN races r ON r.id = s.race_id
                          WHERE s.race_id IN ($ph) AND s.strategy_type IN ($tph)
                            AND s.created_at <= TIMESTAMP(r.date, r.scheduled_time)");
     $st->execute(array_merge($ids, $types));
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $x) {
-        $prod_st[(int)$x['race_id']][$x['strategy_type']] = ['hit' => (int)$x['is_hit'], 'cost' => (int)$x['cost'], 'payout' => (int)$x['payout']];
+        $prod_st[(int)$x['race_id']][$x['strategy_type']] = ['hit' => (int)$x['is_hit'], 'cost' => (int)$x['cost'], 'payout' => (int)$x['payout'],
+            'combos' => json_decode((string)$x['combinations'], true) ?: [],
+            'stakes' => $x['stakes'] !== null ? json_decode($x['stakes'], true) : null];
     }
 
     $out = [];
@@ -318,8 +360,11 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
             'race_id'  => $id,
             'finish'   => $f,
             'win_odds' => $odds[$id][$f[1] . '-' . $f[2] . '-' . $f[3]] ?? null,
+            'odds'     => $odds[$id] ?? [],
             'prod'     => ['top_lane' => $top, 'p_winner' => $prod[$id][$f[1]][1] ?? 0.0,
-                           'tokka_hit' => (int)$row['is_hit'], 'tokka_cost' => (int)$row['cost'], 'tokka_payout' => (int)$row['payout']],
+                           'tokka_hit' => (int)$row['is_hit'], 'tokka_cost' => (int)$row['cost'], 'tokka_payout' => (int)$row['payout'],
+                           'tokka_combos' => json_decode((string)$row['p_combos'], true) ?: [],
+                           'tokka_stakes' => $row['p_stakes'] !== null ? json_decode($row['p_stakes'], true) : null],
             'shadow'   => ['lanes' => json_decode($row['lanes'], true), 'probs' => json_decode($row['probs'], true),
                            'combos' => json_decode($row['tokka_combos'], true),
                            'stakes' => $row['tokka_stakes'] !== null ? json_decode($row['tokka_stakes'], true) : null],

@@ -30,7 +30,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->pdo->exec('CREATE TABLE predictions_v2 (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, player_id INTEGER,
             predicted_rank INTEGER, win_probability REAL, created_at TEXT, UNIQUE (race_id, player_id))');
         $this->pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, strategy_type TEXT,
-            combinations TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, strategy_type))');
+            combinations TEXT NOT NULL, stakes TEXT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, strategy_type))');
         $this->pdo->exec('CREATE TABLE strategy_results (id INTEGER PRIMARY KEY AUTOINCREMENT, strategy_id INTEGER, race_id INTEGER,
             is_hit INTEGER, payout INTEGER, cost INTEGER)');
         $this->pdo->exec('CREATE TABLE odds_3t (race_id INTEGER, combo TEXT, odds REAL)');
@@ -508,5 +508,99 @@ final class OddsSnapshotShadowTest extends TestCase
             'daily' => [], 'saved' => []], 'judge' => [$j], 'odds_snapshots_daily' => [], 'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
         $this->assertStringContainsString('戦略別(期間合計)', $page);
         $this->assertStringContainsString('切り替えの判定 2026-12-06〜2026-12-19', $page);
+    }
+    // ── 5. 参考の列(判定には使わない。2026-12-06〜) ───────────────────────
+
+    public function test_bet_profile_weighted_odds_and_top_share(): void
+    {
+        $odds = ['1-2-3' => 5.0, '1-3-2' => 10.0, '2-1-3' => 20.0];
+        $b = shadow_bet_profile(['1-2-3', '1-3-2', '2-1-3', '3-2-1'], [600, 300, 100, 200], $odds);
+        // オッズのある組だけで重みづけ: (600*5 + 300*10 + 100*20) / 1000 = 8.0。最多の1点 600 / 合計 1200
+        $this->assertEqualsWithDelta(8.0, $b['odds_num'] / $b['odds_den'], 1e-12);
+        $this->assertEqualsWithDelta(0.5, $b['top_share'], 1e-12);
+        $flat = shadow_bet_profile(['1-2-3', '1-3-2'], null, $odds);   // stakes なし = 均等100円
+        $this->assertEqualsWithDelta(7.5, $flat['odds_num'] / $flat['odds_den'], 1e-12);
+        $this->assertEqualsWithDelta(0.5, $flat['top_share'], 1e-12);
+        $this->assertNull(shadow_bet_profile([], null, $odds)['top_share']);
+    }
+
+    public function test_reference_columns_in_strategy_summary(): void
+    {
+        $odds = ['1-2-3' => 8.5, '1-3-2' => 12.0, '2-1-3' => 30.0];
+        $r = [
+            'finish' => [1 => 1, 2 => 2, 3 => 3], 'win_odds' => 8.5, 'odds' => $odds,
+            'prod' => ['top_lane' => 1, 'p_winner' => 0.4, 'tokka_hit' => 1, 'tokka_cost' => 1200, 'tokka_payout' => 3400,
+                       'tokka_combos' => ['1-2-3', '1-3-2', '2-1-3'], 'tokka_stakes' => [400, 400, 400]],
+            'shadow' => ['lanes' => [1, 2, 3, 4, 5, 6], 'probs' => [1 => 0.5, 2 => 0.2, 3 => 0.1, 4 => 0.1, 5 => 0.05, 6 => 0.05],
+                         'combos' => ['1-2-3', '1-3-2', '2-1-3'], 'stakes' => [900, 200, 100]],
+            'strats' => ['一撃重視' => ['prod' => ['hit' => 0, 'cost' => 200, 'payout' => 0, 'combos' => ['2-1-3', '1-3-2'], 'stakes' => null],
+                                        'shadow' => ['combos' => ['1-3-2'], 'stakes' => [600]]]],
+        ];
+        $c = shadow_compare_race($r);
+        $tk = $c['strat']['的中特化'];
+        $this->assertEqualsWithDelta((400 * 8.5 + 400 * 12 + 400 * 30) / 1200, $tk['prod']['odds_num'] / $tk['prod']['odds_den'], 1e-9);
+        $this->assertEqualsWithDelta(900 / 1200, $tk['shadow']['top_share'], 1e-12, '影は本命に寄せた賭け方');
+        $this->assertEqualsWithDelta(7650 / 1200, $tk['shadow']['hit_mult'], 1e-12, '払戻 floor(8.5×900) ÷ 賭け金');
+        $this->assertNull($c['strat']['一撃重視']['prod']['hit_mult'], '外れは的中時の倍率に入れない');
+
+        $st = shadow_summarize_strategies([$c, $c]);
+        $this->assertSame(16.8, $st['的中特化']['prod']['avg_odds']);
+        $this->assertSame(10.9, $st['的中特化']['shadow']['avg_odds']);   // (900*8.5+200*12+100*30)/1200
+        $this->assertSame(33.3, $st['的中特化']['prod']['top_share']);
+        $this->assertSame(75.0, $st['的中特化']['shadow']['top_share']);
+        $this->assertSame(2.83, $st['的中特化']['prod']['hit_mult']);
+        $this->assertSame(6.38, $st['的中特化']['shadow']['hit_mult']);
+        $this->assertSame(21.0, $st['一撃重視']['prod']['avg_odds']);
+        $this->assertSame(50.0, $st['一撃重視']['prod']['top_share']);
+        $this->assertSame(100.0, $st['一撃重視']['shadow']['top_share']);
+        $this->assertNull($st['一撃重視']['prod']['hit_mult']);
+        $this->assertSame(0, $st['バランス']['races']);
+        $this->assertNull($st['バランス']['prod']['avg_odds']);
+
+        // 判定には使わない: 参考の値を変えても判定の数値は同じ
+        $c2 = $c;
+        $c2['strat']['的中特化']['shadow']['top_share'] = 0.01;
+        $c2['strat']['的中特化']['shadow']['odds_num'] = 0.0;
+        $days = ['2026-12-06' => ['settled' => 1, 'cmp' => [$c]]];
+        $days2 = ['2026-12-06' => ['settled' => 1, 'cmp' => [$c2]]];
+        $this->assertSame(shadow_judge_core($days, 50), shadow_judge_core($days2, 50));
+    }
+
+    public function test_reference_columns_from_db_and_views(): void
+    {
+        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]), [], '2026-12-06');
+        $this->addRace(1, '2026-12-06');
+        shadow_persist($this->pdo, 1, $sh, SHADOW_CAL_MODEL, '2026-12-06 10:00:00');
+        foreach ([1, 2, 3] as $rk) {
+            $this->pdo->prepare('INSERT INTO results (race_id, lane, player_id, actual_rank) VALUES (1, ?, ?, ?)')->execute([$rk, 5000 + $rk, $rk]);
+        }
+        foreach ([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1] as $lane => $p) {
+            $this->pdo->prepare('INSERT INTO predictions_v2 (race_id, player_id, predicted_rank, win_probability) VALUES (1, ?, ?, ?)')
+                ->execute([5000 + $lane, $lane, $p]);
+        }
+        $this->pdo->exec("INSERT INTO strategies (race_id, strategy_type, combinations, stakes, created_at)
+                          VALUES (1, '的中特化', '[\"1-2-3\",\"2-1-3\"]', '[700,500]', '2026-12-06 10:00:00')");
+        $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, 1, 1, 7000, 1200)')
+            ->execute([(int)$this->pdo->lastInsertId()]);
+        foreach ($this->allOdds() as $combo => $o) $this->pdo->prepare('INSERT INTO odds_3t VALUES (1, ?, ?)')->execute([$combo, $o]);
+        $odds = $this->allOdds();
+
+        $rep = shadow_report($this->pdo, '2026-12-06', '2026-12-06');
+        $p = $rep['total']['strategies']['的中特化']['prod'];
+        $this->assertSame(round((700 * $odds['1-2-3'] + 500 * $odds['2-1-3']) / 1200, 1), $p['avg_odds']);
+        $this->assertSame(58.3, $p['top_share']);
+        $this->assertSame(5.83, $p['hit_mult']);
+        $this->assertNotNull($rep['total']['strategies']['的中特化']['shadow']['avg_odds']);
+        $this->assertArrayHasKey('avg_odds', $rep['daily']['2026-12-06']['strategies']['的中特化']['shadow']);
+
+        $html = av_view_shadow_status(['shadow' => $rep, 'judge' => [], 'odds_snapshots_daily' => [],
+                                       'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
+        $text = html_entity_decode(strip_tags(str_replace('<', ' <', $html)), ENT_QUOTES, 'UTF-8');
+        foreach (['日別・戦略別', '参考: 平均オッズ 本番', '参考: 最多の1点の割合 影', '参考: 的中時の払戻倍率 本番', '58.3%', '5.83倍',
+                  '参考の列は判定(§5)には使わない'] as $w) {
+            $this->assertStringContainsString($w, $text, $w);
+        }
+        $this->assertCount(14, AV_SHADOW_STRAT_COLS);
+        $this->assertCount(14, av_shadow_strat_rows($rep['total']['strategies'])[0]);
     }
 }
