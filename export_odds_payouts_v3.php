@@ -8,6 +8,9 @@
  *   ?api_key=xxx&from=YYYY-MM-DD&to=YYYY-MM-DD&mode=odds     3連単オッズ全組(直前スナップショット)
  *   ?api_key=xxx&from=...&to=...&mode=payouts                3連単確定払戻
  *   ?api_key=xxx&from=...&to=...&mode=finish                 1-3着の枠番
+ *   ?api_key=xxx&from=...&to=...&mode=lane_status            艇の印(返還 K・F・L の判定用)と、印を取り込み済みの日(2026-12-06〜)
+ *   ?api_key=xxx&from=...&to=...&mode=strategies             本番の買い目と清算(再現成績との比べ合わせ用。2026-12-06〜)
+ *       public = 公開の成績の範囲(リーク込み期間・場の取り違えを除く)、pre_deadline = 締切前に作られた買い目
  *
  * オッズは行数が多い(約120組/レース)ため、非バッファクエリで1行ずつ
  * ストリーミング出力しPHPメモリを一定に保つ(共有ホスティング対策)。
@@ -22,10 +25,10 @@ $from = $_GET['from'] ?? '';
 $to   = $_GET['to']   ?? '';
 $mode = $_GET['mode'] ?? '';
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)
-    || !in_array($mode, ['odds', 'payouts', 'finish'], true)) {
+    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies'], true)) {
     http_response_code(400);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish) は必須です'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies) は必須です'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -61,6 +64,51 @@ if ($mode === 'odds') {
     $stmt->execute([$from, $to]);
     while ($row = $stmt->fetch()) {
         echo $row['race_id'] . ',' . $row['combo'] . ',' . $row['amount'] . "\n";
+    }
+} elseif ($mode === 'lane_status') {
+    echo "race_id,lane,code,day_imported
+";
+    $days = [];
+    foreach ($pdo->query('SELECT date FROM lane_status_days')->fetchAll(PDO::FETCH_COLUMN) as $d) $days[substr($d, 0, 10)] = true;
+    // その日の印を取り込み済みかどうかを、印が無い日も分かるように日付ごとに1行(race_id=0)出す
+    $d = new DateTime($from);
+    while ($d->format('Y-m-d') <= $to) {
+        echo '0,0,' . $d->format('Y-m-d') . ',' . (isset($days[$d->format('Y-m-d')]) ? 1 : 0) . "
+";
+        $d->modify('+1 day');
+    }
+    $stmt = $pdo->prepare("
+        SELECT s.race_id, s.lane, s.code
+        FROM race_lane_status s
+        JOIN races r ON s.race_id = r.id
+        WHERE r.date BETWEEN ? AND ?
+    ");
+    $stmt->execute([$from, $to]);
+    while ($row = $stmt->fetch()) {
+        echo $row['race_id'] . ',' . $row['lane'] . ',' . $row['code'] . ",1
+";
+    }
+} elseif ($mode === 'strategies') {
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['strategy_id', 'race_id', 'date', 'venue', 'race_no', 'scheduled_time', 'strategy_type', 'model_ref',
+                   'combinations', 'stakes', 'created_at', 'pre_deadline', 'public', 'settled', 'is_hit', 'cost', 'payout']);
+    $stmt = $pdo->prepare("
+        SELECT s.id, s.race_id, r.date, r.venue, r.race_no, r.scheduled_time, s.strategy_type, s.model_ref,
+               s.combinations, s.stakes, s.created_at,
+               (s.created_at <= TIMESTAMP(r.date, r.scheduled_time)) AS pre_deadline,
+               EXISTS (SELECT 1 FROM races r2 WHERE r2.id = r.id" . public_exclusion_sql('r2.date') . ") AS public,
+               sr.id AS sr_id, sr.is_hit, sr.cost, sr.payout
+        FROM strategies s
+        JOIN races r ON s.race_id = r.id
+        LEFT JOIN strategy_results sr ON sr.strategy_id = s.id
+        WHERE r.date BETWEEN ? AND ?
+    ");
+    $stmt->execute([$from, $to]);
+    while ($row = $stmt->fetch()) {
+        fputcsv($out, [$row['id'], $row['race_id'], $row['date'], $row['venue'], $row['race_no'], $row['scheduled_time'],
+                       $row['strategy_type'], $row['model_ref'], $row['combinations'], $row['stakes'], $row['created_at'],
+                       (int)$row['pre_deadline'], (int)$row['public'], $row['sr_id'] !== null ? 1 : 0,
+                       $row['is_hit'], $row['cost'], $row['payout']]);
     }
 } else { // finish
     echo "race_id,rank,lane\n";
