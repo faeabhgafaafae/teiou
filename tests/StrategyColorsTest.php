@@ -53,7 +53,7 @@ final class StrategyColorsTest extends TestCase
             $this->assertDoesNotMatchRegularExpression(
                 "/(的中特化|バランス|一撃重視|絞り込み)'[^\\n]{0,40}#[0-9a-fA-F]{6}/u", $s, "$f に戦略色の独自定義");
         }
-        $home = $this->src('home-races.js');
+        $home = $this->src('hit-card.js');   // 的中カードの戦略の印(2026-12-06 に home-races.js から移した)
         $this->assertDoesNotMatchRegularExpression("/(的中特化|バランス|一撃重視|絞り込み)'[^\\n]{0,40}#[0-9a-fA-F]{6}/u", $home);
         $this->assertStringContainsString('strategyColor(type)', $home);
     }
@@ -68,6 +68,10 @@ final class StrategyColorsTest extends TestCase
         }
         $idx = $this->src('index.php');
         $this->assertLessThan(strpos($idx, 'src="home-races.js'), strpos($idx, 'src="strategy-colors.js'));
+        $this->assertLessThan(strpos($idx, 'src="hit-card.js'), strpos($idx, 'src="strategy-colors.js'));
+        $this->assertLessThan(strpos($idx, 'src="home-races.js'), strpos($idx, 'src="hit-card.js'));
+        $hits = $this->src('hits.php');
+        $this->assertLessThan(strpos($hits, 'src="hit-card.js'), strpos($hits, 'src="strategy-colors.js'));
     }
 
     public function test_hits_heading_shows_date_and_fallback(): void

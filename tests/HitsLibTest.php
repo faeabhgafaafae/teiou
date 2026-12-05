@@ -76,8 +76,10 @@ final class HitsLibTest extends TestCase
 
     public function test_home_hit_card_static(): void
     {
-        $js = file_get_contents(dirname(__DIR__) . '/home-races.js');
+        // カードの部品は 2026-12-06 から hit-card.js(トップの横スクロールと hits.php で共通)
+        $js = file_get_contents(dirname(__DIR__) . '/hit-card.js');
         $this->assertStringNotContainsString('`', $js, 'WAF: テンプレートリテラル不可');
+        $this->assertStringNotContainsString('`', file_get_contents(dirname(__DIR__) . '/home-races.js'));
         foreach (['的中特化', 'バランス', '一撃重視', '絞り込み'] as $t) {
             $this->assertMatchesRegularExpression("/'" . $t . "':\s*'<(path|circle)/u", $js, "$t のSVGアイコン");
         }

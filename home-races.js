@@ -112,132 +112,9 @@
     });
   }
 
-  // ─── 的中速報 ─────────────────────────────────────────
-  var LANE_BG   = ['', 'var(--lane1)', 'var(--lane2)', 'var(--lane3)', 'var(--lane4)', 'var(--lane5)', 'var(--lane6)'];
-  var LANE_FG   = ['', 'var(--ink)', 'var(--surface)', 'var(--surface)', 'var(--surface)', 'var(--lane2)', 'var(--surface)'];
-  // 戦略の色は strategy-colors.js(サイト共通の定義。index.php で先に読み込む)
-  // 戦略アイコン(インラインSVG、24x24、currentColor で描画)
-  //   的中特化=的 / バランス=天秤 / 一撃重視=稲妻 / 絞り込み=漏斗
-  var STRAT_ICON_SVG = {
-    '的中特化': '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>' +
-                '<circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/>' +
-                '<circle cx="12" cy="12" r="1.8" fill="currentColor"/>',
-    'バランス':  '<path d="M12 4v16M7 20h10M4 7h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-                '<path d="M6 7l-3 6h6zM18 7l-3 6h6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
-                '<path d="M3 13a3 2 0 0 0 6 0zM15 13a3 2 0 0 0 6 0z" fill="currentColor"/>',
-    '一撃重視': '<path d="M13 2L4 14h7l-1 8 10-13h-7z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>',
-    '絞り込み': '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>'
-  };
-
-  function makeStrategyIcon(type) {
-
-    var chip = document.createElement('span');
-    chip.setAttribute('title', type);
-    chip.setAttribute('aria-label', type);
-    chip.setAttribute('role', 'img');
-    chip.style.cssText = 'display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;' +
-      ' width:22px; height:22px; border-radius:50%; background:' + strategyBgColor(type) + '; color:' + strategyColor(type) + ';';
-    var inner = STRAT_ICON_SVG[type];
-    if (inner) {
-      chip.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + inner + '</svg>';
-    } else {
-      chip.style.fontSize = '12px';
-      chip.style.fontWeight = 'bold';
-      chip.textContent = type.charAt(0);
-    }
-    return chip;
-  }
-
-  // 1枚 = 1レース(同じレースで複数戦略が的中した場合は get_hits.php がまとめて strategies に並べる)
-  function renderHitCard(hit) {
-    var card = document.createElement('div');
-    // 外側カードの中なので、内側は枠を付けず下罫線で区切る
-    card.style.cssText = 'position:relative; border-bottom:1px solid var(--line);' +
-      ' padding:10px 0; box-sizing:border-box; min-width:0;';
-
-    // 右上の「的中」バッジ
-    var badge = document.createElement('span');
-    badge.style.cssText = 'position:absolute; top:10px; right:0; background:var(--gold); color:var(--surface);' +
-      ' font-size:12px; font-weight:bold; line-height:1; padding:4px 7px; border-radius:4px;';
-    badge.textContent = '的中';
-    card.appendChild(badge);
-
-    // 1行目: 会場名+レース番号 / 的中した戦略のアイコン
-    var header = document.createElement('div');
-    header.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px;' +
-      ' margin-bottom:8px; padding-right:44px; min-width:0;';
-    var venueEl = document.createElement('span');
-    venueEl.style.cssText = 'font-size:13px; font-weight:bold; color:var(--ink); white-space:nowrap;';
-    venueEl.textContent = venueDisplayName(hit.venue) + ' ' + hit.race_no + 'R';
-    header.appendChild(venueEl);
-    var icons = document.createElement('span');
-    icons.style.cssText = 'display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px;';
-    var strategies = hit.strategies || (hit.strategy_type ? [hit.strategy_type] : []);
-    strategies.forEach(function(t) { icons.appendChild(makeStrategyIcon(t)); });
-    icons.setAttribute('aria-label', '的中した戦略: ' + strategies.join('、'));
-    header.appendChild(icons);
-    card.appendChild(header);
-
-    // 2行目: 組み合わせ(艇番の色付きボックスを線でつなぐ。1白・2黒・3赤・4青・5黄・6緑)
-    if (hit.combination) {
-      var comboRow = document.createElement('div');
-      comboRow.style.cssText = 'display:flex; align-items:center; margin-bottom:8px;';
-      comboRow.setAttribute('aria-label', '3連単 ' + hit.combination);
-      var parts = hit.combination.split('-');
-      for (var i = 0; i < parts.length; i++) {
-        if (i > 0) {
-          var line = document.createElement('span');
-          line.style.cssText = 'display:inline-block; width:12px; height:2px; background:var(--line); flex:0 0 auto;';
-          comboRow.appendChild(line);
-        }
-        var ln = parseInt(parts[i], 10);
-        var box = document.createElement('span');
-        box.style.cssText = 'display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;' +
-          ' width:24px; height:24px; border-radius:4px; font-size:13px; font-weight:bold;' +
-          ' background:' + (LANE_BG[ln] || 'var(--line)') + '; color:' + (LANE_FG[ln] || 'var(--ink)') + ';' +
-          ' border:1px solid rgba(0,0,0,0.15);';
-        box.textContent = parts[i];
-        comboRow.appendChild(box);
-      }
-      card.appendChild(comboRow);
-    }
-
-    // 3行目: オッズ(3連単の確定払戻÷100)と人気
-    var oddsEl = document.createElement('div');
-    oddsEl.style.cssText = 'font-size:15px; font-weight:bold; color:var(--gold);';
-    var oddsText = (hit.odds !== null && hit.odds !== undefined)
-      ? Number(hit.odds).toFixed(1) + '倍'
-      : 'オッズ不明';
-    if (hit.popularity) oddsText += '(' + hit.popularity + '番人気)';
-    oddsEl.textContent = oddsText;
-    card.appendChild(oddsEl);
-
-    return card;
-  }
-
-  var _hitsAll   = [];   // 当日分の全的中（ロード済み）
-  var _hitsShown = 0;    // 現在表示中の件数
-  var HITS_PER_PAGE = 20;
-
-  function renderMoreButton(container, total) {
-    var existing = document.getElementById('hitsMoreBtn');
-    if (existing) existing.remove();
-    if (_hitsShown >= _hitsAll.length) return;
-
-    var remaining = _hitsAll.length - _hitsShown;
-    var btn = document.createElement('button');
-    btn.id = 'hitsMoreBtn';
-    btn.style.cssText = 'display:block; width:100%; margin-top:8px; padding:8px; background:var(--bg);' +
-      ' border:1px solid var(--line); border-radius:4px; font-size:12px; color:var(--sub); cursor:pointer;';
-    btn.textContent = 'もっと見る（あと ' + remaining + '件）';
-    btn.onclick = function() {
-      var next = _hitsAll.slice(_hitsShown, _hitsShown + HITS_PER_PAGE);
-      next.forEach(function(hit) { container.insertBefore(renderHitCard(hit), btn); });
-      _hitsShown += next.length;
-      renderMoreButton(container, total);
-    };
-    container.appendChild(btn);
-  }
+  // ─── 的中速報(横スクロールのカード列。2026-12-06〜) ─────────────────
+  // カードの部品は hit-card.js(的中一覧 hits.php と共通)。並びは get_hits.php が新しく的中した順で返す。
+  var HITS_RAIL_MAX = 10;   // トップに並べる件数。続きは「すべて見る」から hits.php へ
 
   // 'YYYY-MM-DD' → 'MM/DD'
   function formatMD(ymd) {
@@ -264,10 +141,50 @@
     }
   }
 
-  async function fetchHits(date) {
-    var res = await fetch(API_HOST + '/get_hits.php?date=' + encodeURIComponent(date) + '&limit=500');
-    if (!res.ok) throw new Error('fetch error');
-    return await res.json();
+  function hitsMessage(container, text) {
+    container.innerHTML = '';
+    var msg = document.createElement('div');
+    msg.className = 'hits-rail-msg';
+    msg.textContent = text;
+    container.appendChild(msg);
+  }
+
+  // 列の最後のカード: その日の的中をすべて見る(hits.php)
+  function renderAllHitsCard(date, total) {
+    var a = document.createElement('a');
+    a.className = 'hit-card hit-card-all';
+    a.href = 'hits.php?date=' + encodeURIComponent(date);
+    var t = document.createElement('span');
+    t.className = 'hit-card-all-title';
+    t.textContent = 'すべて見る';
+    a.appendChild(t);
+    var n = document.createElement('span');
+    n.className = 'hit-card-all-sub';
+    n.textContent = formatMD(date) + 'の的中 ' + total + '件';
+    a.appendChild(n);
+    return a;
+  }
+
+  // PC の「前へ/次へ」: 押すとカード2〜3枚分(列の幅の約6割、最大 3枚)動く。自動では流さない
+  function setupHitsNav(rail) {
+    var prev = document.getElementById('hitsPrev');
+    var next = document.getElementById('hitsNext');
+    if (!prev || !next) return;
+    function step() {
+      var card = rail.querySelector('.hit-card');
+      var w = card ? card.getBoundingClientRect().width + 12 : 202;
+      return Math.max(w * 2, Math.min(w * 3, rail.clientWidth * 0.6));
+    }
+    function update() {
+      var max = rail.scrollWidth - rail.clientWidth;
+      prev.disabled = rail.scrollLeft <= 1;
+      next.disabled = rail.scrollLeft >= max - 1;
+    }
+    prev.onclick = function() { rail.scrollBy({ left: -step(), behavior: 'smooth' }); };
+    next.onclick = function() { rail.scrollBy({ left: step(), behavior: 'smooth' }); };
+    rail.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
   }
 
   async function loadHits() {
@@ -277,10 +194,10 @@
     try {
       var shownDate = currentDate;
       var isFallback = false;
-      var data = await fetchHits(currentDate);
+      var data = await HitCard.fetch(currentDate);
       // 当日の結果がまだ取り込まれていない(的中0件)ときは前日分を表示する
       if (isToday && (!data.hits || data.hits.length === 0)) {
-        var prev = await fetchHits(prevDate(currentDate));
+        var prev = await HitCard.fetch(prevDate(currentDate));
         if (prev.hits && prev.hits.length > 0) {
           data = prev;
           shownDate = prevDate(currentDate);
@@ -288,23 +205,22 @@
         }
       }
       setHitsHeading(shownDate, isFallback);
-      _hitsAll   = data.hits || [];
-      _hitsShown = 0;
+      var hits = data.hits || [];
 
-      if (_hitsAll.length === 0) {
-        var _emptyMsg = data.excluded ? 'この期間の的中は表示していません'
-          : (isToday ? '本日の的中はまだありません' : 'この日の的中はまだありません');
-        container.innerHTML = '<div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">' + _emptyMsg + '</div>';
+      if (hits.length === 0) {
+        hitsMessage(container, data.excluded ? 'この期間の的中は表示していません'
+          : (isToday ? '本日の的中はまだありません' : 'この日の的中はまだありません'));
+        setupHitsNav(container);
         return;
       }
 
       container.innerHTML = '';
-      var first = _hitsAll.slice(0, HITS_PER_PAGE);
-      first.forEach(function(hit) { container.appendChild(renderHitCard(hit)); });
-      _hitsShown = first.length;
-      renderMoreButton(container, data.total);
+      hits.slice(0, HITS_RAIL_MAX).forEach(function(hit) { container.appendChild(HitCard.render(hit)); });
+      container.appendChild(renderAllHitsCard(shownDate, data.total || hits.length));
+      container.scrollLeft = 0;
+      setupHitsNav(container);
     } catch(e) {
-      container.innerHTML = '<div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">データを取得できませんでした</div>';
+      hitsMessage(container, 'データを取得できませんでした');
     }
   }
 

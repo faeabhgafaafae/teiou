@@ -262,3 +262,67 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   .venue-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .card-venue-img { width: 60px; height: 42px; }
 }
+
+/* ── 的中カード(トップの「今日の的中」の横スクロール列と hits.php。hit-card.js。2026-12-06〜) ── */
+.hits-strip { min-width: 0; margin-bottom: 24px; }
+.hits-strip-title { font-size: 14px; font-weight: 800; color: var(--ink); margin: 0 0 10px; }
+.hits-strip-title i { color: var(--gold); margin-right: 6px; }
+.hits-rail-wrap { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hits-rail {
+  display: flex; gap: 12px; flex: 1 1 auto; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 8px; scrollbar-width: thin;
+}
+.hits-rail:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.hits-rail-msg { color: var(--sub); font-size: 12px; padding: 20px 0; text-align: center; width: 100%; }
+.hits-nav {
+  flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--surface); color: var(--navy);
+  display: none; align-items: center; justify-content: center; cursor: pointer; font-size: 14px;
+}
+.hits-nav:hover:not(:disabled) { background: var(--navy); color: var(--surface); border-color: var(--navy); }
+.hits-nav:disabled { opacity: 0.35; cursor: default; }
+/* 前へ/次へはマウスのある画面だけ(スマホは指で横にスワイプ) */
+@media (hover: hover) and (pointer: fine) { .hits-nav { display: inline-flex; } }
+
+.hit-card {
+  position: relative; flex: 0 0 190px; width: 190px; box-sizing: border-box;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px 12px 12px; overflow: hidden; scroll-snap-align: start;
+  color: var(--ink); text-decoration: none; display: block;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.hit-card:hover { border-color: var(--navy); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+.hit-card:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.hit-card-ribbon {
+  position: absolute; top: 0; right: 0; padding: 4px 10px; border-bottom-left-radius: 8px;
+  font-size: 12px; font-weight: 800; line-height: 1; color: var(--surface);
+}
+.hit-card-ribbon.is-hit { background: var(--navy); }
+.hit-card-ribbon.is-manshu { background: var(--gold); }
+.hit-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 44px 10px 0; min-width: 0; }
+.hit-card-venue { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.hit-card-strats { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.hit-card-strat {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700;
+}
+.hit-card-combo { display: flex; align-items: center; margin-bottom: 10px; }
+.hit-card-combo-line { display: inline-block; width: 12px; height: 2px; background: var(--line); flex: 0 0 auto; }
+.hit-card-lane {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 26px; height: 26px; border-radius: 4px; font-size: 14px; font-weight: 700;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.hit-card-odds { font-size: 15px; font-weight: 700; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hit-card-all {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: var(--bg); border-style: dashed; color: var(--navy); text-align: center;
+}
+.hit-card-all-title { font-size: 14px; font-weight: 800; }
+.hit-card-all-title::after { content: ' \203A'; }
+.hit-card-all-sub { font-size: 12px; color: var(--sub); }
+/* 的中一覧(hits.php): 同じカードを折り返して並べる */
+.hits-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.hits-grid .hit-card { width: auto; }

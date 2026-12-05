@@ -109,9 +109,9 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
     .urgent-btn { flex: 1; text-align: center; font-size: 12px; padding: 5px 0; border: 1px solid var(--border-color, var(--line)); border-radius: 4px; color: var(--text-main, var(--sub)); text-decoration: none; background: var(--bg-nest, var(--surface)); }
     .urgent-btn.main-btn { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 
-    /* 3カラム等幅に並べるためのメディアクエリ設定 */
+    /* 等幅に並べる(注目のレース・まもなく締切。今日の的中は 12-06 から上の横スクロール列へ移した) */
     @media (min-width: 992px) {
-      .bottom-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+      .bottom-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
       .bottom-card { margin-bottom: 0 !important; }
     }
 
@@ -266,6 +266,18 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
           </div>
         </div>
 
+        <!-- 今日の的中: 横スクロールのカード列(2026-12-06〜。home-races.js / hit-card.js)。自動では流さない -->
+        <section class="hits-strip" aria-labelledby="hitsHeading">
+          <h3 class="hits-strip-title"><i class="fas fa-bullseye" aria-hidden="true"></i><span id="hitsHeading">今日の的中</span></h3>
+          <div class="hits-rail-wrap">
+            <button type="button" class="hits-nav hits-nav-prev" id="hitsPrev" aria-label="前へ" aria-controls="hitsList"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+            <div class="hits-rail" id="hitsList" tabindex="0" aria-label="的中したレース(横にスクロール)">
+              <div class="hits-rail-msg">読み込み中...</div>
+            </div>
+            <button type="button" class="hits-nav hits-nav-next" id="hitsNext" aria-label="次へ" aria-controls="hitsList"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+          </div>
+        </section>
+
         <div class="bottom-row">
           <div class="bottom-card">
             <h3><i class="fas fa-fire" style="color: var(--navy);"></i>注目のレース</h3>
@@ -278,13 +290,6 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
             <h3><i class="fas fa-hourglass-half" style="color: var(--gold);"></i>まもなく締切</h3>
             <div id="urgentRaceList">
               <div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">レースを集計中...</div>
-            </div>
-          </div>
-
-          <div class="bottom-card">
-            <h3><i class="fas fa-bullseye" style="color: var(--gold); margin-right: 6px;"></i><span id="hitsHeading">今日の的中</span></h3>
-            <div id="hitsList" style="max-height:480px; overflow-y:auto;">
-              <div style="text-align:center; color:var(--sub); font-size:12px; padding:20px 0;">読み込み中...</div>
             </div>
           </div>
         </div>
@@ -305,6 +310,7 @@ $displayDow  = $weekDays[date('w', strtotime($pageDate))];
   <script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
   <script src="strategy-colors.js?v=<?php echo (int)@filemtime(__DIR__ . '/strategy-colors.js'); ?>"></script>
   <script src="app.js?v=<?= filemtime(__DIR__ . '/app.js') ?>"></script>
+  <script src="hit-card.js?v=<?php echo (int)@filemtime(__DIR__ . '/hit-card.js'); ?>" defer></script>
   <!-- get_hits.php の応答形式変更(2026-11-05、レース単位にまとめる)に合わせ、古いキャッシュの JS を使わないよう更新時刻を付ける -->
   <script src="home-races.js?v=<?php echo (int)@filemtime(__DIR__ . '/home-races.js'); ?>" defer></script>
 </body>

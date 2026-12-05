@@ -93,7 +93,7 @@ final class SiteFixesTest extends TestCase
 
     public function test_waf_no_template_literals(): void
     {
-        foreach (['app.js', 'common-header.js', 'home-races.js', 'sidebar.php', 'mypage.php', 'ai-predict.php', 'admin.php'] as $f) {
+        foreach (['app.js', 'common-header.js', 'home-races.js', 'hit-card.js', 'hits.php', 'sidebar.php', 'mypage.php', 'ai-predict.php', 'admin.php'] as $f) {
             preg_match_all('/<script\b[^>]*>(.*?)<\/script>/is', $this->src($f), $m);
             $js = str_ends_with($f, '.js') ? $this->src($f) : implode("\n", $m[1]);
             $this->assertStringNotContainsString('`', preg_replace('/<\?(php|=).*?\?>/s', '', $js), "$f: テンプレートリテラル不可");
