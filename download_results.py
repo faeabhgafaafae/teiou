@@ -214,6 +214,15 @@ def parse_payout_block(lines, start_idx):
     while i < n:
         line = lines[i]
         if not line.strip():
+            # 空行のすぐ後(2行以内)に払戻の行が続くなら、同じブロックとして読み続ける(2026-12-06〜)。
+            # 拡連複が2組しかない・「不成立」のレースでは拡連複の後に空行が入り、その後の３連単を読み落としていた
+            # (公式の払戻金が無いとして清算できなかった24R。docs/payout_official_20261206.md)
+            j = i
+            while j < n and not lines[j].strip() and j - i < 2:
+                j += 1
+            if j < n and payout_label_pattern.match(lines[j]):
+                i = j
+                continue
             break
 
         m = payout_label_pattern.match(line)
@@ -425,6 +434,8 @@ def main():
     parser.add_argument('--start', default=None)
     parser.add_argument('--end',   default=None)
     parser.add_argument('--download-only', action='store_true')
+    parser.add_argument('--payouts-only', action='store_true',
+                        help='艇の印と払戻金だけを送る(成績は送らない)。払戻金の取込み後にサーバーが公式の払戻金で清算する。過去分の取り直し用')
     parser.add_argument('--lane-status-only', action='store_true',
                         help='艇の印(race_lane_status)だけを送る。成績・払戻は送らない(清算をやり直さない)。過去分の取込み用')
     parser.add_argument('--allow-empty', action='store_true',
@@ -471,6 +482,11 @@ def main():
             print('(送信スキップ)')
         elif args.lane_status_only:
             if not send_lane_status(statuses, current):
+                failed_days.append(current.isoformat())
+        elif args.payouts_only:
+            ok_status  = send_lane_status(statuses, current)
+            ok_payouts = send_payouts(payouts, current)
+            if not (ok_status and ok_payouts):
                 failed_days.append(current.isoformat())
         else:
             # 清算(2026-12-06〜 公式の払戻金)は、成績・艇の印・払戻金がそろったところでサーバー側が行う。
