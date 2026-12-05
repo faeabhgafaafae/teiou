@@ -34,6 +34,8 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->pdo->exec('CREATE TABLE strategy_results (id INTEGER PRIMARY KEY AUTOINCREMENT, strategy_id INTEGER, race_id INTEGER,
             is_hit INTEGER, payout INTEGER, cost INTEGER)');
         $this->pdo->exec('CREATE TABLE odds_3t (race_id INTEGER, combo TEXT, odds REAL)');
+        // 公式の払戻金(§5 追記3。影運用の比較は本番・影ともこれで計算する)
+        $this->pdo->exec('CREATE TABLE race_payouts (race_id INTEGER, bet_type TEXT, combo TEXT, amount INTEGER, popularity INTEGER)');
     }
 
     private function addRace(int $id, string $date = '2026-12-05', string $hhmm = '10:30'): void
@@ -233,16 +235,17 @@ final class OddsSnapshotShadowTest extends TestCase
                 $this->pdo->prepare('INSERT INTO predictions_v2 (race_id, player_id, predicted_rank, win_probability) VALUES (?, ?, ?, ?)')
                     ->execute([$id, 5000 + $lane, $lane, $p]);
             }
-            $this->pdo->prepare("INSERT INTO strategies (id, race_id, strategy_type, combinations, created_at) VALUES (?, ?, '的中特化', '[]', ?)")
+            $this->pdo->prepare("INSERT INTO strategies (id, race_id, strategy_type, combinations, created_at) VALUES (?, ?, '的中特化', '[\"1-3-2\"]', ?)")
                 ->execute([$id, $id, '2026-12-05 10:00:00']);
             $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, ?, 1, 9000, 9000)')->execute([$id, $id]);
             $this->pdo->prepare("INSERT INTO odds_3t VALUES (?, '1-2-3', 7.0)")->execute([$id]);
+            $this->pdo->prepare("INSERT INTO race_payouts VALUES (?, '3連単', '1-2-3', 700, 1)")->execute([$id]);
         }
 
         $rep = shadow_report($this->pdo, '2026-12-05', '2026-12-05');
         $this->assertSame(1, $rep['total']['prod']['races']);
         $this->assertSame(1, $rep['total']['shadow']['races']);
-        $this->assertSame(100.0, $rep['total']['prod']['roi']);
+        $this->assertSame(0.0, $rep['total']['prod']['roi'], '本番も公式の払戻金で計算し直す(保存された清算 9000円は使わない。§5 追記3)');
         $this->assertSame(100.0, $rep['total']['prod']['top1']);
         $this->assertSame(['saved' => 2, 'pre_deadline' => 1, 'with_strategies' => 2], $rep['saved']['2026-12-05']);
         $this->assertSame('2026-12-05 10:00:00', $rep['started_at']);
@@ -377,6 +380,7 @@ final class OddsSnapshotShadowTest extends TestCase
                 $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, ?, 0, 0, 1800)')->execute([$sid, $id]);
             }
             $this->pdo->prepare("INSERT INTO odds_3t VALUES (?, '1-2-3', 7.0)")->execute([$id]);
+            $this->pdo->prepare("INSERT INTO race_payouts VALUES (?, '3連単', '1-2-3', 700, 1)")->execute([$id]);
         }
         $this->assertSame(['saved' => 2, 'pre_deadline' => 2, 'with_strategies' => 2], shadow_report($this->pdo, '2026-12-06', '2026-12-06')['saved']['2026-12-06']);
         $st = shadow_report($this->pdo, '2026-12-06', '2026-12-06')['total']['strategies'];
@@ -584,6 +588,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, 1, 1, 7000, 1200)')
             ->execute([(int)$this->pdo->lastInsertId()]);
         foreach ($this->allOdds() as $combo => $o) $this->pdo->prepare('INSERT INTO odds_3t VALUES (1, ?, ?)')->execute([$combo, $o]);
+        $this->pdo->exec("INSERT INTO race_payouts VALUES (1, '3連単', '1-2-3', 1000, 1)");   // 1-2-3 に 700円 → 7000円
         $odds = $this->allOdds();
 
         $rep = shadow_report($this->pdo, '2026-12-06', '2026-12-06');
@@ -659,6 +664,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->pdo->exec("INSERT INTO strategies (race_id, strategy_type, combinations, created_at) VALUES (1, '的中特化', '[]', '2026-12-06 10:00:00')");
         $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, 1, 0, 0, 9000)')->execute([(int)$this->pdo->lastInsertId()]);
         $this->pdo->exec("INSERT INTO odds_3t VALUES (1, '1-2-3', 7.0)");
+        $this->pdo->exec("INSERT INTO race_payouts VALUES (1, '3連単', '1-2-3', 700, 1)");
 
         $a = shadow_report($this->pdo, '2026-12-06', '2026-12-06');
         $e = shadow_report($this->pdo, '2026-12-06', '2026-12-06', SHADOW_CAL_EQ_MODEL);
@@ -732,5 +738,97 @@ final class OddsSnapshotShadowTest extends TestCase
         }
         $this->assertStringContainsString("av_shadow_choice_text(shadow_judge_choose(\$j0, \$je0)", $this->src('admin.php'));
         $this->assertStringContainsString("shadow_judge(\$pdo, \$today, SHADOW_CAL_EQ_MODEL)", $this->src('admin.php'));
+    }
+    // ── 7. 公式の払戻金で比べる(§5 追記3。2026-12-06〜) ─────────────────────
+
+    public function test_official_settle_dead_heat_and_refund(): void
+    {
+        // 通常: 公式払戻金 × 賭け金 ÷ 100(切り捨て)
+        $this->assertSame(['is_hit' => 1, 'cost' => 1000, 'payout' => 4235, 'refund' => 0],
+            official_settle(['1-2-3', '1-3-2'], [700, 300], ['1-2-3' => 605], []));
+        // 同着: 公式の払戻が2つの組にあれば両方払う
+        $this->assertSame(['is_hit' => 1, 'cost' => 1000, 'payout' => 5950 + 2400, 'refund' => 0],
+            official_settle(['1-2-3', '1-3-2'], [700, 300], ['1-2-3' => 850, '1-3-2' => 800], []));
+        // 返還: 欠場・F・L の艇を含む組は賭け金を返す(払戻に含め、的中には数えない)
+        $this->assertSame(['is_hit' => 0, 'cost' => 900, 'payout' => 600, 'refund' => 600],
+            official_settle(['1-4-2', '4-1-2', '1-2-3'], [300, 300, 300], ['2-1-3' => 900], [4]));
+        // stakes なしは1点100円
+        $this->assertSame(['is_hit' => 1, 'cost' => 200, 'payout' => 1230, 'refund' => 0],
+            official_settle(['1-2-3', '2-1-3'], null, ['2-1-3' => 1230], []));
+    }
+
+    public function test_lane_status_saved_and_refund_codes(): void
+    {
+        $this->addRace(1, '2026-12-06');
+        $r = lane_status_save($this->pdo, '2026-12-06', [
+            ['date' => '2026-12-06', 'venue' => '桐生', 'race_no' => 1, 'lane' => 4, 'player_id' => 5004, 'code' => 'K0'],
+            ['date' => '2026-12-06', 'venue' => '桐生', 'race_no' => 1, 'lane' => 5, 'player_id' => 5005, 'code' => 'S1'],
+            ['date' => '2026-12-06', 'venue' => '桐生', 'race_no' => 1, 'lane' => 6, 'player_id' => 5006, 'code' => 'F'],
+            ['date' => '2026-12-06', 'venue' => '桐生', 'race_no' => 9, 'lane' => 1, 'player_id' => 5001, 'code' => 'K0'],   // レースなし
+            ['date' => '2026-12-06', 'venue' => '桐生', 'race_no' => 1, 'lane' => 2, 'player_id' => 5002, 'code' => '失'],   // 不正
+        ], '2026-12-06 21:40:00');
+        $this->assertSame(['ok' => 3, 'skip' => 2, 'date' => '2026-12-06'], $r);
+        lane_status_save($this->pdo, '2026-12-07', []);   // 印0件の日も取り込み済みにする
+        $this->pdo->exec("INSERT INTO race_payouts VALUES (1, '3連単', '1-2-3', 1500, 3)");
+        $d = official_payout_data($this->pdo, [1]);
+        $this->assertSame(['1-2-3' => 1500], $d['official'][1]);
+        $this->assertSame([4, 6], $d['refund'][1], 'K・F は返還、S は返還しない');
+        $this->assertSame(['2026-12-06' => true, '2026-12-07' => true], $d['days']);
+    }
+
+    public function test_shadow_comparison_uses_official_payouts_for_both_sides(): void
+    {
+        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]), [], '2026-12-06');
+        foreach ([1, 2] as $id) {
+            $this->addRace($id, '2026-12-06');
+            shadow_persist($this->pdo, $id, $sh, SHADOW_CAL_MODEL, '2026-12-06 10:00:00');
+            foreach ([1, 2, 3] as $rk) {
+                $this->pdo->prepare('INSERT INTO results (race_id, lane, player_id, actual_rank) VALUES (?, ?, ?, ?)')->execute([$id, $rk, 5000 + $rk, $rk]);
+            }
+            foreach ([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1] as $lane => $p) {
+                $this->pdo->prepare('INSERT INTO predictions_v2 (race_id, player_id, predicted_rank, win_probability) VALUES (?, ?, ?, ?)')
+                    ->execute([$id, 5000 + $lane, $lane, $p]);
+            }
+            $this->pdo->prepare("INSERT INTO strategies (race_id, strategy_type, combinations, stakes, created_at) VALUES (?, '的中特化', '[\"1-2-3\",\"1-4-2\"]', '[600,600]', '2026-12-06 10:00:00')")->execute([$id]);
+            // 保存された清算(清算時の odds_3t)は 1-2-3 を 9.9倍で 5940円。比較では使わない
+            $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, ?, 1, 5940, 1200)')
+                ->execute([(int)$this->pdo->lastInsertId(), $id]);
+            $this->pdo->prepare("INSERT INTO odds_3t VALUES (?, '1-2-3', 12.5)")->execute([$id]);   // 清算後に上書きされたオッズ
+        }
+        // レース1だけ公式の払戻金がある(レース2は特払い・未取込みなどで比較から外す)。レース1は4号艇が欠場
+        $this->pdo->exec("INSERT INTO race_payouts VALUES (1, '3連単', '1-2-3', 1050, 2)");
+        lane_status_save($this->pdo, '2026-12-06', [['date' => '2026-12-06', 'venue' => '桐生', 'race_no' => 1, 'lane' => 4, 'code' => 'K0']]);
+
+        $rep = shadow_report($this->pdo, '2026-12-06', '2026-12-06');
+        $p = $rep['total']['prod'];
+        $this->assertSame(1, $p['races']);
+        $this->assertSame(1200, $p['cost']);
+        $this->assertSame(6300 + 600, $p['payout'], '1-2-3 は 1050 × 600 ÷ 100、1-4-2 は欠場で返還');
+        $k = array_search('1-2-3', $sh['combos'], true);
+        $refund = 0;
+        foreach ($sh['combos'] as $i => $c) if (in_array('4', explode('-', $c), true)) $refund += $sh['stakes'][$i];
+        $this->assertSame((int)floor(1050 * $sh['stakes'][$k] / 100) + $refund, $rep['total']['shadow']['payout'], 'オッズ 12.5 ではなく公式の払戻金');
+        $this->assertSame(1, $rep['excluded_no_official_payout']);
+        $this->assertSame([], $rep['lane_status_missing_days']);
+        $this->assertStringContainsString('公式の3連単の払戻が無く比較から外したレース: 1R', av_shadow_payout_note($rep));
+
+        // 艇の印が未取込みの日は分かるようにする
+        $this->pdo->exec('DELETE FROM lane_status_days');
+        $this->assertSame(['2026-12-06'], shadow_report($this->pdo, '2026-12-06', '2026-12-06')['lane_status_missing_days']);
+    }
+
+    public function test_downloader_and_audit_static(): void
+    {
+        $py = $this->src('download_results.py');
+        $this->assertStringContainsString("status_code_pattern = re.compile(r'^[A-Z]\\d?$')", $py);
+        $this->assertStringContainsString("'--lane-status-only'", $py);
+        $this->assertStringContainsString('return records, payouts, statuses', $py);
+        $this->assertStringContainsString('send_lane_status(statuses, current)', $py);
+        $au = $this->src('payout_audit.php');
+        $this->assertStringContainsString("require_admin_or_api_key(\$_GET['api_key'] ?? '')", $au);
+        $this->assertStringContainsString("public_exclusion_sql('r.date') . pre_deadline_sql('sr')", $au, '公開の成績と同じ範囲');
+        $this->assertDoesNotMatchRegularExpression('/\b(INSERT|UPDATE|DELETE)\b/', $au, 'DB に書き込まない');
+        $this->assertStringNotContainsString('strategy_results', $this->src('save_lane_status.php') . $this->src('lane_status_lib.php'),
+            '本番の清算には触らない');
     }
 }

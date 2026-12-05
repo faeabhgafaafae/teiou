@@ -580,6 +580,14 @@ function av_shadow_judge_title(array $j): string {
         . ' — 3戦略: ' . $res . ' / 一撃重視: ' . $ri;
 }
 
+/** 公式の払戻金で比べたときに外したレース・返還の印が未取込みの日(§5 追記3) */
+function av_shadow_payout_note(array $r): string {
+    $t = '';
+    if (!empty($r['excluded_no_official_payout'])) $t .= ' 公式の3連単の払戻が無く比較から外したレース: ' . (int)$r['excluded_no_official_payout'] . 'R。';
+    if (!empty($r['lane_status_missing_days'])) $t .= ' 返還(欠場・F・L)の印が未取込みの日: ' . implode('・', $r['lane_status_missing_days']) . '(この日の返還は0として計算)。';
+    return $t;
+}
+
 /** 案の選択(§5 追記2)の一文。$c = shadow_judge_choose() の結果 */
 function av_shadow_choice_text(array $c, bool $final): string {
     $name = fn($m) => $m === null ? '本番のまま' : (SHADOW_MODEL_LABELS[$m] ?? $m) . ' に切り替え';
@@ -591,7 +599,8 @@ function av_view_shadow_status(array $d): string {
     $r = $d['shadow'];
     $out = '<p class="av-desc">影運用の開始: ' . av_e($r['started_at'] ?? '未開始') . '(モデル名 ' . av_e($r['model'])
         . ')。本番の的中特化と影運用の両方が締切前に作られ、結果が確定したレースだけを比べます。'
-        . '賭け金はどちらも本番と同じ確率比例の傾斜配分、払戻は本番の清算と同じ odds_3t のオッズで計算。log loss は小さいほど良い。</p>';
+        . '賭け金はどちらも本番と同じ関数の配分。払戻は本番・影とも公式の払戻金(3連単)× 賭け金 ÷ 100 で計算し直す(同着・返還も公式どおり。§5 追記3)。log loss は小さいほど良い。'
+        . av_e(av_shadow_payout_note($r)) . '</p>';
     $out .= av_section('期間合計', '数日〜数週間の差は誤差の範囲です(実験では4日分で 1着率 ±5pt・回収率 ±19pt 程度の幅)。',
         av_table(AV_SHADOW_COLS, av_shadow_rows($r['total'], $d['shadow_eq']['total'] ?? null)));
     if (isset($r['total']['strategies'])) {

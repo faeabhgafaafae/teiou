@@ -19,6 +19,7 @@
 require_once __DIR__ . '/prediction_guard_lib.php';
 require_once __DIR__ . '/generate_strategies.php';
 require_once __DIR__ . '/settlement_lib.php';
+require_once __DIR__ . '/lane_status_lib.php';   // 公式の払戻金での清算(§5 追記3)
 
 const SHADOW_CAL_MODEL = 'v3w_cal_a';
 // 均等配分案(2026-12-05 夜〜。docs §5 追記2): 買い目は v3w_cal_a と同じ、1レースの合計額も同じで、各点に均等に配る
@@ -202,30 +203,45 @@ function shadow_compare_race(array $r): array {
     $winner = (int)$f[1];
     $combo = $f[1] . '-' . $f[2] . '-' . $f[3];
     $s = $r['shadow'];
-    $set = calc_settlement($s['combos'], $s['stakes'], $combo, $r['win_odds']);
-    $ps = (float)($s['probs'][$winner] ?? $s['probs'][(string)$winner] ?? 0.0);
     $p = $r['prod'];
+    // 払戻(2026-12-06〜 §5 追記3): 'official'(3連単の公式払戻金)があれば、本番・影の両方を公式の払戻金・返還で計算し直す。
+    // 無ければ従来どおり(本番 = 保存された清算、影 = 1着の組のオッズ。テストや古い入力用)
+    $official = $r['official'] ?? null;
+    $refund   = $r['refund_lanes'] ?? [];
+    $settle = function (array $combos, ?array $stakes) use ($official, $refund, $combo, $r): array {
+        if ($official !== null) return official_settle($combos, $stakes, $official, $refund);
+        return calc_settlement($combos, $stakes, $combo, $r['win_odds']);
+    };
+    $prod_res = function (array $saved, ?array $combos, ?array $stakes) use ($official, $settle): array {
+        if ($official === null || $combos === null) return $saved;
+        $x = $settle($combos, $stakes);
+        return ['hit' => $x['is_hit'], 'cost' => $x['cost'], 'payout' => $x['payout']];
+    };
+    $set = $settle($s['combos'], $s['stakes']);
+    $ps = (float)($s['probs'][$winner] ?? $s['probs'][(string)$winner] ?? 0.0);
     $om = $r['odds'] ?? [];
     // 参考の項目(判定には使わない): 賭け金で重みをつけたオッズ・一番多く賭けた1点の割合・的中時の払戻倍率
     $side = function (array $res, ?array $combos, ?array $stakes) use ($om): array {
         return $res + ($combos !== null ? shadow_bet_profile($combos, $stakes, $om) : ['odds_num' => 0.0, 'odds_den' => 0, 'top_share' => null])
                     + ['hit_mult' => ($res['hit'] && $res['cost'] > 0) ? $res['payout'] / $res['cost'] : null];
     };
+    $tk = $prod_res(['hit' => (int)$p['tokka_hit'], 'cost' => (int)$p['tokka_cost'], 'payout' => (int)$p['tokka_payout']],
+                    $p['tokka_combos'] ?? null, $p['tokka_stakes'] ?? null);
     $strat = ['的中特化' => [
-        'prod'   => $side(['hit' => (int)$p['tokka_hit'], 'cost' => (int)$p['tokka_cost'], 'payout' => (int)$p['tokka_payout']],
-                          $p['tokka_combos'] ?? null, $p['tokka_stakes'] ?? null),
+        'prod'   => $side($tk, $p['tokka_combos'] ?? null, $p['tokka_stakes'] ?? null),
         'shadow' => $side(['hit' => $set['is_hit'], 'cost' => $set['cost'], 'payout' => $set['payout']], $s['combos'], $s['stakes']),
     ]];
     foreach ($r['strats'] ?? [] as $t => $x) {
-        $ss = calc_settlement($x['shadow']['combos'], $x['shadow']['stakes'], $combo, $r['win_odds']);
-        $strat[$t] = ['prod'   => $side(['hit' => (int)$x['prod']['hit'], 'cost' => (int)$x['prod']['cost'], 'payout' => (int)$x['prod']['payout']],
-                                        $x['prod']['combos'] ?? null, $x['prod']['stakes'] ?? null),
+        $ss = $settle($x['shadow']['combos'], $x['shadow']['stakes']);
+        $pr = $prod_res(['hit' => (int)$x['prod']['hit'], 'cost' => (int)$x['prod']['cost'], 'payout' => (int)$x['prod']['payout']],
+                        $x['prod']['combos'] ?? null, $x['prod']['stakes'] ?? null);
+        $strat[$t] = ['prod'   => $side($pr, $x['prod']['combos'] ?? null, $x['prod']['stakes'] ?? null),
                       'shadow' => $side(['hit' => $ss['is_hit'], 'cost' => $ss['cost'], 'payout' => $ss['payout']],
                                         $x['shadow']['combos'], $x['shadow']['stakes'])];
     }
     return [
-        'prod' => ['top1' => (int)$p['top_lane'] === $winner ? 1 : 0, 'hit' => (int)$p['tokka_hit'],
-                   'cost' => (int)$p['tokka_cost'], 'payout' => (int)$p['tokka_payout'],
+        'prod' => ['top1' => (int)$p['top_lane'] === $winner ? 1 : 0, 'hit' => $tk['hit'],
+                   'cost' => $tk['cost'], 'payout' => $tk['payout'],
                    'll' => -log(max((float)$p['p_winner'], 1e-12))],
         'shadow' => ['top1' => (int)$s['lanes'][0] === $winner ? 1 : 0, 'hit' => $set['is_hit'],
                      'cost' => $set['cost'], 'payout' => $set['payout'], 'll' => -log(max($ps, 1e-12))],
@@ -311,7 +327,8 @@ function shadow_summarize_strategies(array $cmp): array {
  * (strategy_results)があり、本番の的中特化・影運用の両方が締切前に作られたもの(本番の成績と同じ基準)。
  * @return array date => [shadow_compare_race() の入力, ...]
  */
-function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHADOW_CAL_MODEL): array {
+function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHADOW_CAL_MODEL, ?array &$meta = null): array {
+    $meta = ['no_official_payout' => [], 'lane_status_missing' => []];
     $st = $pdo->prepare("
         SELECT r.id AS race_id, r.date, sh.probs, sh.lanes, sh.tokka_combos, sh.tokka_stakes, sh.strat_json,
                sr.is_hit, sr.cost, sr.payout, s.combinations AS p_combos, s.stakes AS p_stakes
@@ -363,9 +380,18 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
             'stakes' => $x['stakes'] !== null ? json_decode($x['stakes'], true) : null];
     }
 
+    // 公式の払戻金(3連単)と返還の艇(§5 追記3)。公式の払戻が無いレースは本番・影の両方で比較から外す
+    $off = official_payout_data($pdo, $ids);
+
     $out = [];
     foreach ($rows as $row) {
         $id = (int)$row['race_id'];
+        if (empty($off['official'][$id])) {
+            $f0 = $finish[$id] ?? [];
+            if (isset($f0[1], $f0[2], $f0[3])) $meta['no_official_payout'][] = $id;
+            continue;
+        }
+        if (!isset($off['days'][$row['date']])) $meta['lane_status_missing'][$row['date']] = true;
         $strats = [];
         $sj = $row['strat_json'] !== null ? json_decode($row['strat_json'], true) : null;
         foreach ($types as $t) {
@@ -382,6 +408,8 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
             'finish'   => $f,
             'win_odds' => $odds[$id][$f[1] . '-' . $f[2] . '-' . $f[3]] ?? null,
             'odds'     => $odds[$id] ?? [],
+            'official' => $off['official'][$id],
+            'refund_lanes' => $off['refund'][$id] ?? [],
             'prod'     => ['top_lane' => $top, 'p_winner' => $prod[$id][$f[1]][1] ?? 0.0,
                            'tokka_hit' => (int)$row['is_hit'], 'tokka_cost' => (int)$row['cost'], 'tokka_payout' => (int)$row['payout'],
                            'tokka_combos' => json_decode((string)$row['p_combos'], true) ?: [],
@@ -401,7 +429,8 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
  */
 function shadow_report(PDO $pdo, string $from, string $to, string $model = SHADOW_CAL_MODEL): array {
     $by_date = [];
-    try { $by_date = shadow_collect($pdo, $from, $to, $model); } catch (PDOException $e) { /* テーブル未作成 */ }
+    $meta = ['no_official_payout' => [], 'lane_status_missing' => []];
+    try { $by_date = shadow_collect($pdo, $from, $to, $model, $meta); } catch (PDOException $e) { /* テーブル未作成 */ }
     $all = [];
     $daily = [];
     foreach ($by_date as $d => $races) {
@@ -437,6 +466,9 @@ function shadow_report(PDO $pdo, string $from, string $to, string $model = SHADO
         'total' => ['prod' => shadow_summarize($all, 'prod'), 'shadow' => shadow_summarize($all, 'shadow'),
                     'strategies' => shadow_summarize_strategies($all)],
         'daily' => $daily, 'saved' => $saved,
+        // §5 追記3: 公式の3連単の払戻が無く比較から外したレース数 / 艇の印(返還)が未取込みの日
+        'excluded_no_official_payout' => count($meta['no_official_payout']),
+        'lane_status_missing_days' => array_keys($meta['lane_status_missing']),
     ];
 }
 

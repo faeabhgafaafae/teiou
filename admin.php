@@ -507,6 +507,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
     公開ページ・成績・会員の表示・本番の買い目には使っていません。的中特化・バランス・絞り込み・一撃重視とも本番と同じ関数・同じ賭け金配分で作り(バランス・絞り込みは 12-05 14時台、一撃重視は 12-05 夜から。一撃重視の比べる相手は本番の v2)、戦略別の表は戦略ごとに両方がそろうレースで比較。log loss は小さいほど良い。
     「均等配分」の行は v3w_cal_a_eq(買い目は確率比例と同じ、1レースの合計額も同じで各点に均等。12-06〜、判定は§5 追記2)。戦略別の表の「参考」の列は判定には使いません(平均オッズ = 賭け金で重みをつけた買い目のオッズの平均 / 最多の1点の割合 = 1レースの賭け金のうち一番多く賭けた1点の割合の平均 / 的中時の払戻倍率 = 的中したレースの払戻 ÷ そのレースの賭け金の平均。日別は shadow_status.php)。
     切り替えの判定条件は 12-05 に結果を見る前に固定(<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/shadow_v3w_cal_20261205.md') ?>" target="_blank" rel="noopener">shadow_v3w_cal_20261205.md §5</a>)。
+    払戻は本番・影とも公式の払戻金(3連単)× 賭け金 ÷ 100 で計算し直しています(同着・返還も公式どおり。§5 追記3)。<?= htmlspecialchars(av_shadow_payout_note($data['shadow'])) ?>
     日別・締切前オッズの保存件数・DB 容量は <a href="shadow_status.php">shadow_status.php</a>。</p>
   <?php endif; ?>
 

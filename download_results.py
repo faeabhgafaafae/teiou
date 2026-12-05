@@ -32,6 +32,7 @@ from boatrace_http import BROWSER_HEADERS, SESSION, BlockedError, fetch, make_se
 # ─── 設定 ──────────────────────────────────────────────
 API_URL          = os.environ.get('API_URL', 'https://2410049.moo.jp/import_results.php')
 API_URL_PAYOUTS  = os.environ.get('API_URL_PAYOUTS', 'https://2410049.moo.jp/save_payouts.php')
+API_URL_LANE_STATUS = os.environ.get('API_URL_LANE_STATUS', 'https://2410049.moo.jp/save_lane_status.php')
 API_KEY          = os.environ.get('API_KEY', 'teio2025')
 SLEEP_SEC = 3
 
@@ -162,6 +163,23 @@ def parse_result_line(line):
         return None
 
 
+# 着順の代わりに印が付く行(欠場 K0/K1・フライング F・出遅れ L0/L1・失格 S0〜S2 など)。2026-12-06〜 race_lane_status に保存する。
+# 3連単の返還(K・F・L)を公式の扱いに合わせるため(影運用の比較 docs/shadow_v3w_cal_20261205.md §5 追記3)
+status_code_pattern = re.compile(r'^[A-Z]\d?$')
+
+
+def parse_status_line(line):
+    """着順が数字でない行(K0・F・L1・S0 など)から {'lane', 'player_id', 'code'} を返す。該当しなければ None"""
+    if len(line) < 12:
+        return None
+    code = line[2:4].strip()
+    lane_s = line[6:7].strip()
+    pid_s = line[8:12].strip()
+    if not (status_code_pattern.match(code) and lane_s.isdigit() and pid_s.isdigit()):
+        return None
+    return {'lane': int(lane_s), 'player_id': int(pid_s), 'code': code}
+
+
 def _extract_payout_entries(label, remainder):
     """ラベル除去後の残り文字列から (combo, amount, popularity) のリストを返す"""
     entries = []
@@ -233,6 +251,7 @@ def parse_txt(content, file_date):
     lines = content.splitlines()
     records = []
     payouts = []
+    statuses = []
     current_venue   = None
     current_race    = None
     current_weather = {}
@@ -285,10 +304,15 @@ def parse_txt(content, file_date):
                 'wave_height': current_weather.get('wave_height'),
             })
             records.append(r)
+        else:
+            st = parse_status_line(line)
+            if st and current_venue and current_race:
+                st.update({'date': file_date.isoformat(), 'venue': current_venue, 'race_no': current_race})
+                statuses.append(st)
 
         i += 1
 
-    return records, payouts
+    return records, payouts, statuses
 
 
 def download_and_parse(target_date):
@@ -377,11 +401,32 @@ def send_payouts(payouts, target_date):
         return False
 
 
+def send_lane_status(statuses, target_date):
+    """艇の印(欠場・フライング・出遅れ・失格など)を保存する。0件の日も「取り込み済み」として記録する(返還なしと区別するため)"""
+    try:
+        res = requests.post(API_URL_LANE_STATUS, json={
+            'api_key':  API_KEY,
+            'date':     target_date.isoformat(),
+            'statuses': statuses,
+        }, timeout=30)
+        data = res.json()
+        if data.get('error'):
+            print(f'  [LANE STATUS API ERROR] {data["error"]}')
+            return False
+        print(f'  → 艇の印 {data.get("ok", 0)}件登録 / {data.get("skip", 0)}件スキップ')
+        return True
+    except Exception as e:
+        print(f'  [LANE STATUS SEND ERROR] {e}')
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--start', default=None)
     parser.add_argument('--end',   default=None)
     parser.add_argument('--download-only', action='store_true')
+    parser.add_argument('--lane-status-only', action='store_true',
+                        help='艇の印(race_lane_status)だけを送る。成績・払戻は送らない(清算をやり直さない)。過去分の取込み用')
     parser.add_argument('--allow-empty', action='store_true',
                         help='取込み0件(全日ファイル未公開)でも成功で終える(既定は失敗。2026-11-18 の障害で0件のまま成功表示されたため)')
     args = parser.parse_args()
@@ -418,15 +463,20 @@ def main():
             time.sleep(1)
             continue
 
-        records, payouts = result
-        print(f'{len(records)}件パース / 払戻{len(payouts)}件 ', end='', flush=True)
+        records, payouts, statuses = result
+        print(f'{len(records)}件パース / 払戻{len(payouts)}件 / 艇の印{len(statuses)}件 ', end='', flush=True)
         total_records += len(records)
 
         if args.download_only:
             print('(送信スキップ)')
+        elif args.lane_status_only:
+            if not send_lane_status(statuses, current):
+                failed_days.append(current.isoformat())
         else:
             ok_records = send_records(records, current)
             ok_payouts = send_payouts(payouts, current)
+            # 艇の印は成績・払戻の後に送る。失敗しても成績の取込みは成功扱い(ログで分かるようにする)
+            send_lane_status(statuses, current)
             if not (ok_records and ok_payouts):
                 failed_days.append(current.isoformat())
 
