@@ -34,6 +34,7 @@ $z = ['strategies' => 0, 'cost' => 0, 'payout_saved' => 0, 'payout_official' => 
       'hit_only_official' => 0, 'hit_only_saved' => 0, 'refund_strategies' => 0, 'refund_amount' => 0, 'dead_heat_races' => 0];
 $by = [];
 $examples = [];
+$largest = [];   // 差の大きい順(上位20件)
 $days_missing = [];
 foreach ($rows as $r) {
     $t = $r['strategy_type'];
@@ -65,8 +66,14 @@ foreach ($rows as $r) {
         if ($d !== 0) {
             $a['hit_payout_mismatch']++;
             $a['hit_payout_diff'] += $d;
-            if (count($examples) < 15) $examples[] = ['race_id' => $rid, 'date' => $r['date'], 'strategy' => $t,
-                'saved' => (int)$r['payout'], 'official' => $o['payout'] - $o['refund'], 'diff' => $d];
+            $ex = ['race_id' => $rid, 'date' => $r['date'], 'strategy' => $t,
+                   'saved' => (int)$r['payout'], 'official' => $o['payout'] - $o['refund'], 'diff' => $d];
+            if (count($examples) < 15) $examples[] = $ex;
+            $largest[] = $ex;
+            if (count($largest) > 40) {
+                usort($largest, fn($x, $y) => abs($y['diff']) <=> abs($x['diff']));
+                $largest = array_slice($largest, 0, 20);
+            }
         }
     } elseif ($o['is_hit']) {
         $a['hit_only_official']++;
@@ -103,4 +110,5 @@ $odds_overwrite = $st->fetchAll(PDO::FETCH_ASSOC);
 
 json_response(['from' => $from, 'to' => $to, 'total' => $total, 'by_strategy' => $by,
                'lane_status_missing_days' => array_keys($days_missing), 'examples' => $examples,
+               'largest' => (function ($l) { usort($l, fn($x, $y) => abs($y['diff']) <=> abs($x['diff'])); return array_slice($l, 0, 20); })($largest),
                'odds_overwrite_by_date' => $odds_overwrite]);
