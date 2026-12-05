@@ -67,7 +67,17 @@ function odds_snapshot_save(PDO $pdo, int $race_id, string $kind, array $odds, ?
         ON DUPLICATE KEY UPDATE odds_fetched_at = VALUES(odds_fetched_at), saved_at = VALUES(saved_at),
                                 n_combos = VALUES(n_combos), odds_json = VALUES(odds_json)');
     $stmt->execute([$race_id, $kind, '3t', $fetched_at, $now ?? odds_snapshot_now(), count($odds),
-                    json_encode((object)$odds)]);
+                    odds_snapshot_encode($odds)]);
+}
+
+/**
+ * {"1-2-3":12.3,...} を小数1桁で書く。json_encode は本番の serialize_precision 設定で 12.300000000000001 のように
+ * 長くなり、1行が約2.6KB になっていた(2026-12-05 実測)ため。読み出しは json_decode でそのまま読める。
+ */
+function odds_snapshot_encode(array $odds): string {
+    $parts = [];
+    foreach ($odds as $combo => $v) $parts[] = '"' . $combo . '":' . sprintf('%.1F', $v);   // %F はロケールに左右されない
+    return '{' . implode(',', $parts) . '}';
 }
 
 /**
