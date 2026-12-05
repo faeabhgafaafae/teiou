@@ -20,7 +20,8 @@ final class AdminOpsTest extends TestCase
     public function test_issue_definitions_are_well_formed(): void
     {
         foreach (DATA_QUALITY_ISSUES as $i) {
-            $this->assertContains($i['type'], ['leak', 'gap', 'change']);
+            $this->assertContains($i['type'], ['leak', 'gap', 'change', 'mislabel']);
+            if ($i['type'] === 'mislabel') $this->assertNotEmpty($i['venues'] ?? [], 'mislabel は対象の場が必須');
             if ($i['type'] === 'change') {
                 $this->assertContains($i['strategy'] ?? null, array_keys(STRATEGY_MODEL_MAP), 'change は対象戦略名が必須');
                 $this->assertSame($i['from'], $i['to'], 'change は適用初日の1日');
@@ -74,7 +75,7 @@ final class AdminOpsTest extends TestCase
         $pdo = new MysqlCompatPdo('sqlite::memory:');   // TIMESTAMP(date, time)(pre_deadline_sql)を SQLite に読み替える
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         foreach ([
-            'CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT)',
+            'CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, venue TEXT DEFAULT '桐生')',
             'CREATE TABLE entries (race_id INTEGER, lane INTEGER, player_id INTEGER)',
             'CREATE TABLE results (race_id INTEGER, lane INTEGER, player_id INTEGER, actual_rank INTEGER)',
             'CREATE TABLE predictions (race_id INTEGER, player_id INTEGER, predicted_rank INTEGER)',
@@ -137,7 +138,7 @@ final class AdminOpsTest extends TestCase
         $pdo = $this->db();
         $pdo->exec('ALTER TABLE races ADD COLUMN scheduled_time TEXT');
         $pdo->exec('ALTER TABLE strategies ADD COLUMN created_at TEXT');
-        $pdo->exec("INSERT INTO races VALUES (1, '2026-10-07', '15:00'), (2, '2026-10-08', '15:00'), (3, '2026-10-08', '16:00')");
+        $pdo->exec("INSERT INTO races (id, date, scheduled_time) VALUES (1, '2026-10-07', '15:00'), (2, '2026-10-08', '15:00'), (3, '2026-10-08', '16:00')");
         $pdo->exec("INSERT INTO strategies (id, race_id, strategy_type, model_ref, created_at) VALUES
             (1, 1, '一撃重視', 'v3w', '2026-10-07 14:30:00'), (2, 2, '一撃重視', 'v2', '2026-10-08 14:30:00'),
             (3, 2, '的中特化', 'v3w', '2026-10-08 15:00:00'),
@@ -163,7 +164,7 @@ final class AdminOpsTest extends TestCase
     public function test_strategy_points(): void
     {
         $pdo = $this->db();
-        $pdo->exec("INSERT INTO races VALUES (1, '2026-11-04'), (2, '2026-11-05'), (3, '2026-11-05')");
+        $pdo->exec("INSERT INTO races (id, date) VALUES (1, '2026-11-04'), (2, '2026-11-05'), (3, '2026-11-05')");
         $c = fn(int $n) => json_encode(array_map(fn($i) => "1-2-$i", range(1, $n)));
         $pdo->exec("INSERT INTO strategies (id, race_id, strategy_type, model_ref, combinations) VALUES
             (1, 1, '的中特化', 'v3w', '{$c(9)}'),
@@ -181,7 +182,7 @@ final class AdminOpsTest extends TestCase
         $pdo = $this->db();
         $pdo->exec('ALTER TABLE races ADD COLUMN scheduled_time TEXT');
         $pdo->exec('ALTER TABLE strategies ADD COLUMN created_at TEXT');
-        $pdo->exec("INSERT INTO races VALUES (1, '2026-11-05', '10:30'), (2, '2026-11-05', '10:30'), (3, '2026-11-05', NULL)");
+        $pdo->exec("INSERT INTO races (id, date, scheduled_time) VALUES (1, '2026-11-05', '10:30'), (2, '2026-11-05', '10:30'), (3, '2026-11-05', NULL)");
         $pdo->exec("INSERT INTO strategies (id, race_id, strategy_type, model_ref, created_at) VALUES
             (1, 1, '的中特化', 'v3w', '2026-11-05 10:05:00'),
             (2, 1, 'バランス', 'v3w', '2026-11-06 03:00:00'),
@@ -234,13 +235,15 @@ final class AdminOpsTest extends TestCase
         $this->assertSame([], public_data_notes('2026-06-29', '2026-11-30'), '公開ページには注記を出さない');
         $this->assertNotEmpty(data_quality_issues('2026-06-29', '2026-11-30'), '定義自体は残す(管理画面用)');
         $this->assertSame([['2026-08-19', '2026-09-28']], public_excluded_periods());
-        $this->assertSame(" AND NOT (r.date BETWEEN '2026-08-19' AND '2026-09-28')", public_exclusion_sql('r.date'));
+        $this->assertSame(" AND NOT (r.date BETWEEN '2026-08-19' AND '2026-09-28')"
+            . " AND NOT (r.date BETWEEN '2026-06-18' AND '2026-07-06' AND r.venue IN ('丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津'))",
+            public_exclusion_sql('r.date'));
     }
 
     public function test_public_exclusion_sql_filters_leak_rows(): void
     {
         $pdo = $this->db();
-        $pdo->exec("INSERT INTO races VALUES (1, '2026-08-18'), (2, '2026-08-19'), (3, '2026-09-28'), (4, '2026-09-29')");
+        $pdo->exec("INSERT INTO races (id, date) VALUES (1, '2026-08-18'), (2, '2026-08-19'), (3, '2026-09-28'), (4, '2026-09-29')");
         $ids = $pdo->query('SELECT r.id FROM races r WHERE 1=1' . public_exclusion_sql('r.date') . ' ORDER BY r.id')
                    ->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame([1, 4], array_map('intval', $ids), '08-19〜09-28 の両端を含めて除外');

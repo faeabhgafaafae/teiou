@@ -10,6 +10,9 @@
  *            結果を知った状態での選定になり得るため行わない(design_v3w_switch_20261001.md §2.2)
  *   'change' = 戦略の買い目ロジックの変更日(from=to=適用されるレースの初日)。'strategy' に対象戦略名。
  *            期間が変更日をまたぐと、その戦略の成績は新旧ロジックの混在になる
+ *   'mislabel' = 'venues' の場の出走表・締切時刻が隣の場のもの(会場コードのずれ)。成績・払戻は正しい。
+ *            公開の成績(public_exclusion_sql)と学習データ・実験の書き出し(training_exclusion_sql)から、
+ *            その期間のその場のレースを外す(2026-12-06〜)
  * 新しい問題が見つかったらここに1行足せば、両画面に同じ判定で表示される。
  *
  * 公開ページでの扱い(2026-11-05〜)は下の2つのフラグで切り替える。admin.php のデータ品質欄は
@@ -20,6 +23,8 @@
 const PUBLIC_SHOW_DATA_NOTES = false;
 // 'leak'(リーク込み)期間の成績を公開ページの集計(成績・回収率の各API)から除外するか
 const PUBLIC_EXCLUDE_LEAK_PERIODS = true;
+// 'mislabel'(場の取り違え)のレースを公開ページの集計から除外するか
+const PUBLIC_EXCLUDE_MISLABELED = true;
 
 const DATA_QUALITY_ISSUES = [
     [
@@ -37,6 +42,13 @@ const DATA_QUALITY_ISSUES = [
     [
         'type' => 'gap', 'from' => '2026-11-19', 'to' => '2026-11-29',
         'text' => '2026-11-19〜11-29 は boatrace.jp が取得を拒否(403)するようになったため出走表・オッズが取り込めず、予測・買い目が生成されなかったため、この期間のレースは成績に含まれていません。出走表・成績は後日取り込みましたが、結果確定後に買い目を後から作ると結果を知った状態での選定になり得るため、予測・買い目の補完は行っていません(design_scrape_block_20261130.md)。',
+    ],
+    [
+        // 2026-12-06 登録(schedule_audit.php の洗い出しと公式の出走表の突き合わせ)。6/29〜7/6 の下関・児島・唐津・福岡・芦屋・若松の
+        // 買い目264件が成績に入っていた。丸亀・宮島・徳山は成績に入った買い目は無いが、出走表が隣の場のものなので学習・実験からは外す
+        'type' => 'mislabel', 'from' => '2026-06-18', 'to' => '2026-07-06',
+        'venues' => ['丸亀', '児島', '宮島', '徳山', '下関', '若松', '芦屋', '福岡', '唐津'],
+        'text' => '2026-06-18〜07-06 の丸亀・児島・宮島・徳山・下関・若松・芦屋・福岡・唐津は、出走表の取込みで会場コードが1つずれており、出走表・締切時刻が隣の場のものでした(07-06 15時に修正、commit 6d98807)。この期間のこれらの場の買い目(6/29〜7/6 の下関・児島・唐津・福岡・芦屋・若松の264件)は、隣の場の出走表から作ったものを本当の場の結果で清算していたため、成績から除いています。学習データ・実験にも使いません。',
     ],
     [
         'type' => 'change', 'from' => '2026-11-05', 'to' => '2026-11-05', 'strategy' => '的中特化',
@@ -80,7 +92,39 @@ function public_exclusion_sql(string $col = 'r.date'): string {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $t)) continue;
         $sql .= " AND NOT ($col BETWEEN '$f' AND '$t')";
     }
+    if (PUBLIC_EXCLUDE_MISLABELED) $sql .= mislabel_exclusion_sql($col);
     return $sql;
+}
+
+/**
+ * 'mislabel'(場の取り違え)の期間・場のレースを外す条件。$col は races の日付列(例 'r.date')で、
+ * 同じ別名の venue 列(例 'r.venue')を使う。日付・場名は上の定数だけなので埋め込む。
+ */
+function mislabel_exclusion_sql(string $col = 'r.date'): string {
+    if (!preg_match('/^(\w+)\.date$/', $col, $m)) return '';
+    $vcol = $m[1] . '.venue';
+    $sql = '';
+    foreach (DATA_QUALITY_ISSUES as $i) {
+        if ($i['type'] !== 'mislabel') continue;
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $i['from']) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $i['to'])) continue;
+        $vs = array_values(array_filter($i['venues'], fn($v) => preg_match('/^[\p{Han}\p{Hiragana}\p{Katakana}ー]+$/u', $v)));
+        if (!$vs) continue;
+        $sql .= " AND NOT ($col BETWEEN '{$i['from']}' AND '{$i['to']}' AND $vcol IN ('" . implode("','", $vs) . "'))";
+    }
+    return $sql;
+}
+
+/** 学習データ・実験の書き出しから外す条件(場の取り違え。export_lr_data_v3.php など) */
+function training_exclusion_sql(string $col = 'r.date'): string {
+    return mislabel_exclusion_sql($col);
+}
+
+/** その日・その場が場の取り違えの期間か(PHP 側の判定用) */
+function race_is_mislabeled(string $date, string $venue): bool {
+    foreach (DATA_QUALITY_ISSUES as $i) {
+        if ($i['type'] === 'mislabel' && $date >= $i['from'] && $date <= $i['to'] && in_array($venue, $i['venues'], true)) return true;
+    }
+    return false;
 }
 
 /**

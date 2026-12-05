@@ -22,6 +22,7 @@
 
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/admin_views.php';
+require_once __DIR__ . '/data_quality.php';   // 場の取り違えの期間・場を外す(training_exclusion_sql。2026-12-06〜)
 // 既定はHTML表示、?format=json で従来どおりのJSON(admin_views.php、2026-10-08)
 $AV_PAGE = ['title' => 'v3学習用データの検品', 'purpose' => '学習用CSV(export_lr_data_v3.php)を出力する前に、指定期間の日×会場ごとに出力対象になるレースがそろっているかを確認する画面(stats=1)。'];
 
@@ -51,7 +52,7 @@ if (($_GET['stats'] ?? '') === '1') {
     $stmt = $pdo->prepare("
         SELECT r.date, r.venue, COUNT(DISTINCT r.id) AS races_total
         FROM races r
-        WHERE r.date BETWEEN ? AND ?
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
           AND EXISTS (SELECT 1 FROM results res2 WHERE res2.race_id = r.id AND res2.actual_rank = 1)
         GROUP BY r.date, r.venue
         ORDER BY r.date, r.venue
@@ -65,7 +66,7 @@ if (($_GET['stats'] ?? '') === '1') {
         FROM entries e
         JOIN races r   ON e.race_id = r.id
         JOIN results res ON res.race_id = e.race_id AND res.player_id = e.player_id
-        WHERE r.date BETWEEN ? AND ?
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
           AND EXISTS (SELECT 1 FROM results res2 WHERE res2.race_id = r.id AND res2.actual_rank = 1)
         GROUP BY r.date, r.venue
         ORDER BY r.date, r.venue
@@ -105,7 +106,7 @@ $stmt = $pdo->prepare("
     JOIN races r     ON e.race_id = r.id
     JOIN results res ON res.race_id = e.race_id AND res.player_id = e.player_id
     LEFT JOIN predictions pr ON pr.race_id = e.race_id AND pr.player_id = e.player_id
-    WHERE r.date BETWEEN ? AND ?
+    WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
       AND EXISTS (SELECT 1 FROM results res2 WHERE res2.race_id = r.id AND res2.actual_rank = 1)
     ORDER BY r.date, e.race_id, e.lane
 ");

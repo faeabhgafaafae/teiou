@@ -183,7 +183,7 @@ function av_issue_label(string $date): ?string {
 function av_issue_notes(string $from, string $to): string {
     $h = '';
     foreach (data_quality_issues($from, $to) as $i) {
-        $label = ['gap' => '欠損: ', 'leak' => 'リーク込み: ', 'change' => 'ロジック変更: '][$i['type']] ?? '';
+        $label = ['gap' => '欠損: ', 'leak' => 'リーク込み: ', 'change' => 'ロジック変更: ', 'mislabel' => '場の取り違え: '][$i['type']] ?? '';
         $h .= '<p class="av-warn">' . av_e($label . $i['text']) . '</p>';
     }
     return $h;

@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/data_quality.php';   // 場の取り違えの期間・場を外す(training_exclusion_sql。2026-12-06〜)
 
 require_admin_or_api_key($_GET['api_key'] ?? '');
 
@@ -43,7 +44,7 @@ if ($mode === 'odds') {
         SELECT o.race_id, o.combo, o.odds
         FROM odds_3t o
         JOIN races r ON o.race_id = r.id
-        WHERE r.date BETWEEN ? AND ? AND o.odds IS NOT NULL
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . " AND o.odds IS NOT NULL
     ");
     $stmt->execute([$from, $to]);
     while ($row = $stmt->fetch()) {
@@ -55,7 +56,7 @@ if ($mode === 'odds') {
         SELECT p.race_id, p.combo, p.amount
         FROM race_payouts p
         JOIN races r ON p.race_id = r.id
-        WHERE r.date BETWEEN ? AND ? AND p.bet_type = '3連単'
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . " AND p.bet_type = '3連単'
     ");
     $stmt->execute([$from, $to]);
     while ($row = $stmt->fetch()) {
@@ -67,7 +68,7 @@ if ($mode === 'odds') {
         SELECT res.race_id, res.actual_rank, res.lane
         FROM results res
         JOIN races r ON res.race_id = r.id
-        WHERE r.date BETWEEN ? AND ? AND res.actual_rank IN (1,2,3)
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . " AND res.actual_rank IN (1,2,3)
     ");
     $stmt->execute([$from, $to]);
     while ($row = $stmt->fetch()) {
