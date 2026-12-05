@@ -218,8 +218,11 @@ final class OddsSnapshotShadowTest extends TestCase
 
     public function test_report_compares_same_races_created_before_deadline(): void
     {
+        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]));
         foreach ([1, 2] as $id) {
             $this->addRace($id);
+            // 影運用は結果確定前に保存される。レース1は締切前、レース2は締切後に作成 → 比較から除く
+            shadow_persist($this->pdo, $id, $sh, SHADOW_CAL_MODEL, $id === 1 ? '2026-12-05 10:00:00' : '2026-12-05 11:00:00');
             foreach ([1, 2, 3] as $rk) {
                 $this->pdo->prepare('INSERT INTO results (race_id, lane, player_id, actual_rank) VALUES (?, ?, ?, ?)')->execute([$id, $rk, 5000 + $rk, $rk]);
             }
@@ -232,9 +235,6 @@ final class OddsSnapshotShadowTest extends TestCase
             $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, ?, 1, 9000, 9000)')->execute([$id, $id]);
             $this->pdo->prepare("INSERT INTO odds_3t VALUES (?, '1-2-3', 7.0)")->execute([$id]);
         }
-        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]));
-        shadow_persist($this->pdo, 1, $sh, SHADOW_CAL_MODEL, '2026-12-05 10:00:00');   // 締切前
-        shadow_persist($this->pdo, 2, $sh, SHADOW_CAL_MODEL, '2026-12-05 11:00:00');   // 締切後に作成 → 比較から除く
 
         $rep = shadow_report($this->pdo, '2026-12-05', '2026-12-05');
         $this->assertSame(1, $rep['total']['prod']['races']);
@@ -261,7 +261,7 @@ final class OddsSnapshotShadowTest extends TestCase
             $f = basename($p);
             if (in_array($f, $allowed, true)) continue;
             $s = file_get_contents($p);
-            $this->assertStringNotContainsString('shadow_predictions', $s, $f);
+            $this->assertDoesNotMatchRegularExpression('/\bshadow_predictions\b/', $s, $f);   // save_shadow_predictions(v3w の保存)は別物
             $this->assertStringNotContainsString('shadow_cal', $s, $f);
             $this->assertStringNotContainsString('shadow_status', $s, $f);
         }
