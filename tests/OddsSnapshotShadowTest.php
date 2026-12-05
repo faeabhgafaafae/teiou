@@ -89,6 +89,9 @@ final class OddsSnapshotShadowTest extends TestCase
     {
         $n = odds_snapshot_normalize(['1-3-2' => '20.55', '1-2-3' => 12, 'x' => 3, '1-2-7' => 3, '2-1-3' => null, '2-1-4' => '-']);
         $this->assertSame(['1-2-3' => 12.0, '1-3-2' => 20.6], $n);
+        $this->assertSame('{"1-2-3":12.0,"1-3-2":20.6}', odds_snapshot_encode($n), '小数1桁で書く(serialize_precision に左右されない)');
+        $this->assertSame('{}', odds_snapshot_encode([]));
+        $this->assertSame(['1-2-3' => 12.0, '1-3-2' => 20.6], json_decode(odds_snapshot_encode($n), true));
     }
 
     public function test_pred_snapshot_saved_with_strategies_and_strategies_unchanged(): void
