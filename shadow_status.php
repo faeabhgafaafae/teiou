@@ -28,6 +28,13 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d
 $pdo = get_db();
 $report = shadow_report($pdo, $from, $to);
 $judge  = shadow_judge($pdo, date('Y-m-d'));   // 切り替えの判定(期間は固定。from/to に関係なく §5 の期間で計算)
+// 均等配分案(v3w_cal_a_eq。§5 追記2)と、2つの案の選択
+$report_eq = shadow_report($pdo, $from, $to, SHADOW_CAL_EQ_MODEL);
+$judge_eq  = shadow_judge($pdo, date('Y-m-d'), SHADOW_CAL_EQ_MODEL);
+$choice = [];
+foreach ($judge as $i => $j) {
+    if (!empty($j['started']) && !empty($judge_eq[$i]['started'])) $choice[] = ['from' => $j['from'], 'to' => $j['to'], 'final' => $j['final']] + shadow_judge_choose($j, $judge_eq[$i]);
+}
 $snap   = odds_snapshot_daily_counts($pdo, $from, $to);
 $sizes  = db_table_sizes($pdo);
 
@@ -40,7 +47,7 @@ foreach (['odds_snapshots' => ['pred', 'last'], 'shadow_predictions' => null] as
     if ($kinds) {
         foreach ($snap as $d => $c) if ($c['pred'] + $c['last'] > 0) { $days++; $rows += $c['pred'] + $c['last']; }
     } else {
-        foreach ($report['saved'] as $d => $c) { $days++; $rows += $c['saved']; }
+        foreach ($report['saved'] as $d => $c) { $days++; $rows += $c['saved'] + ($report_eq['saved'][$d]['saved'] ?? 0); }   // 2つの案の合計
     }
     if ($days > 0) {
         $proj[$t] = ['bytes_per_row' => (int)round($bytes), 'rows_per_day' => round($rows / $days, 1)]
@@ -58,6 +65,9 @@ av_output([
     'from' => $from, 'to' => $to,
     'shadow' => $report,
     'judge' => $judge,
+    'shadow_eq' => $report_eq,
+    'judge_eq' => $judge_eq,
+    'choice' => $choice,
     'odds_snapshots_daily' => $snap,
     'db' => ['total_mb' => round($db_total, 1), 'tables' => $sizes, 'projection' => $proj],
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT, 'shadow_status', $AV_PAGE);

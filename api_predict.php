@@ -272,7 +272,11 @@ $save_shadow = function () use ($pdo, $race_id, $v3_inputs, $date) {
         // 係数は「風速・波高を学習時の中央値に固定した v3w」の確率で推定したため、同じ条件で計算する
         $base = PredictV3::score_race($v3_inputs, ['wind_speed' => null, 'wave_height' => null]);
         $sh = shadow_cal_build($base, $odds_map, $date);
-        if ($sh) shadow_persist($pdo, (int)$race_id, $sh);
+        if ($sh) {
+            shadow_persist($pdo, (int)$race_id, $sh);
+            // 均等配分案(買い目は同じ、賭け金だけ各点に均等。docs §5 追記2)
+            shadow_persist($pdo, (int)$race_id, shadow_cal_equalize($sh), SHADOW_CAL_EQ_MODEL);
+        }
     } catch (Throwable $e) { /* 影運用の失敗は本番に影響させない */ }
 };
 

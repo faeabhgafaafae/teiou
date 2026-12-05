@@ -21,6 +21,9 @@ require_once __DIR__ . '/generate_strategies.php';
 require_once __DIR__ . '/settlement_lib.php';
 
 const SHADOW_CAL_MODEL = 'v3w_cal_a';
+// 均等配分案(2026-12-05 夜〜。docs §5 追記2): 買い目は v3w_cal_a と同じ、1レースの合計額も同じで、各点に均等に配る
+const SHADOW_CAL_EQ_MODEL = 'v3w_cal_a_eq';
+const SHADOW_MODEL_LABELS = [SHADOW_CAL_MODEL => '確率比例(v3w_cal_a)', SHADOW_CAL_EQ_MODEL => '均等配分(v3w_cal_a_eq)'];
 // [γ, c_2, c_3, c_4, c_5, c_6](c_1 = 0)。final_output.txt「最終確認用に推定し直した較正: A [...]」
 const SHADOW_CAL_PARAMS = [2.015070425398903, -0.5150344329540483, -0.6130634923916533,
                            -0.7405774779897007, -0.9220524009970649, -1.2855916911249037];
@@ -103,6 +106,24 @@ function shadow_cal_build(array $v3_results, array $odds_map = [], ?string $race
         'total_cost'   => $built['total_cost'],
         'strategies'   => $others,   // バランス・絞り込み・一撃重視(本番と同じ関数・同じ賭け金配分)
     ];
+}
+
+/**
+ * 均等配分案(v3w_cal_a_eq)。買い目はそのまま、各戦略の1レースの合計額(v3w_cal_a と同じ = 本番と同じ規則の点数 × 600円)を
+ * 本番の配分関数(_strat_allocate)に均等の重みを渡して100円単位で配る。stakes が null(均等100円)の戦略はそのまま。
+ */
+function shadow_cal_equalize(array $sh): array {
+    $eq = function (array $combos, ?array $stakes, int $total): array {
+        if ($stakes === null || !$combos) return [$stakes, $stakes === null ? 'flat' : 'equal', $total];
+        $st = _strat_allocate($combos, array_fill(0, count($combos), 1.0), $total);
+        return [$st, 'equal', array_sum($st)];
+    };
+    [$sh['stakes'], $sh['stake_scheme'], $sh['total_cost']] = $eq($sh['combos'], $sh['stakes'], (int)$sh['total_cost']);
+    foreach ($sh['strategies'] ?? [] as $t => $b) {
+        [$sh['strategies'][$t]['stakes'], $sh['strategies'][$t]['stake_scheme'], $sh['strategies'][$t]['total_cost']]
+            = $eq($b['combos'], $b['stakes'], (int)$b['total_cost']);
+    }
+    return $sh;
 }
 
 function shadow_ensure_table(PDO $pdo): void {
@@ -459,6 +480,12 @@ function shadow_judge_diffs(array $day_sums): array {
         'll'  => $n ? ($lls - $llp) / $n : null,
         'hit' => $tk['n'] ? ($tk['hit_s'] - $tk['hit_p']) / $tk['n'] * 100 : null,
     ];
+    // 案の選択(§5 追記2)に使う影の回収率: 3戦略をまとめたもの・一撃重視
+    $c3 = 0; $p3 = 0;
+    foreach (SHADOW_STRATEGIES as $t) { $c3 += $st[$t]['cost_s']; $p3 += $st[$t]['pay_s']; }
+    $out['roi3_s'] = $c3 > 0 ? $p3 / $c3 * 100 : null;
+    $ci = $st[SHADOW_ICHIGEKI];
+    $out['roi_s.' . SHADOW_ICHIGEKI] = $ci['cost_s'] > 0 ? $ci['pay_s'] / $ci['cost_s'] * 100 : null;
     foreach (SHADOW_COMPARE_STRATEGIES as $t) {
         $a = $st[$t];
         $out['roi.' . $t] = ($a['cost_p'] > 0 && $a['cost_s'] > 0) ? ($a['pay_s'] / $a['cost_s'] - $a['pay_p'] / $a['cost_p']) * 100 : null;
@@ -481,7 +508,7 @@ function shadow_judge_core(array $days, int $boot = SHADOW_JUDGE_BOOT, int $seed
         if ($n === 0 || $n * 2 < (int)$x['settled']) { $excluded[$d] = $n === 0 ? '比較できるレースなし' : "比較 {$n}R / 確定 {$x['settled']}R"; continue; }
         $sums[$d] = shadow_day_sums($x['cmp']);
     }
-    $keys = array_merge(['ll', 'hit'], array_map(fn($t) => 'roi.' . $t, SHADOW_COMPARE_STRATEGIES));
+    $keys = array_merge(['ll', 'hit'], array_map(fn($t) => 'roi.' . $t, SHADOW_COMPARE_STRATEGIES), ['roi3_s', 'roi_s.' . SHADOW_ICHIGEKI]);
     $metrics = [];
     $point = $sums ? shadow_judge_diffs(array_values($sums)) : array_fill_keys($keys, null);
     foreach ($keys as $k) $metrics[$k] = ['point' => $point[$k], 'lo' => null, 'hi' => null];
@@ -548,7 +575,7 @@ function shadow_settled_counts(PDO $pdo, string $from, string $to): array {
 function shadow_judge(PDO $pdo, string $today, string $model = SHADOW_CAL_MODEL): array {
     $out = [];
     foreach (SHADOW_JUDGE_PERIODS as [$from, $to]) {
-        $row = ['from' => $from, 'to' => $to, 'final' => $to < $today,
+        $row = ['from' => $from, 'to' => $to, 'final' => $to < $today, 'model' => $model,
                 'n_days' => (int)(new DateTime($from))->diff(new DateTime($to))->days + 1];
         if ($from > $today) { $out[] = $row + ['started' => false]; continue; }
         $days = [];
@@ -559,7 +586,28 @@ function shadow_judge(PDO $pdo, string $today, string $model = SHADOW_CAL_MODEL)
                 $days[$d] = ['settled' => $days[$d]['settled'] ?? count($races), 'cmp' => array_map('shadow_compare_race', $races)];
             }
         } catch (PDOException $e) { /* テーブル未作成 */ }
-        $out[] = $row + ['started' => true] + shadow_judge_core($days);
+        $out[] = $row + ['started' => true, 'model' => $model] + shadow_judge_core($days);
     }
     return $out;
+}
+
+/**
+ * 案の選択(docs §5 追記2)。$ja = v3w_cal_a、$je = v3w_cal_a_eq の同じ期間の shadow_judge の結果。
+ * 3戦略: 条件(a・b・c)を満たした案のうち、3戦略をまとめた影の回収率の点推定が高い方(同じなら v3w_cal_a)。
+ * 一撃重視: 条件(a と回収率)を満たした案のうち、一撃重視の影の回収率の点推定が高い方。
+ * @return array ['three'=>model|null, 'ichigeki'=>model|null](null = 本番のまま。判定できないときも null)
+ */
+function shadow_judge_choose(array $ja, array $je): array {
+    $pick = function (?bool $ma, ?bool $me, ?float $ra, ?float $re): ?string {
+        if ($ma && $me) return (float)$re > (float)$ra ? SHADOW_CAL_EQ_MODEL : SHADOW_CAL_MODEL;
+        if ($ma) return SHADOW_CAL_MODEL;
+        if ($me) return SHADOW_CAL_EQ_MODEL;
+        return null;
+    };
+    $pt = fn(array $j, string $k) => $j['metrics'][$k]['point'] ?? null;
+    return [
+        'three'    => $pick($ja['met'] ?? null, $je['met'] ?? null, $pt($ja, 'roi3_s'), $pt($je, 'roi3_s')),
+        'ichigeki' => $pick($ja['ichigeki_met'] ?? null, $je['ichigeki_met'] ?? null,
+                            $pt($ja, 'roi_s.' . SHADOW_ICHIGEKI), $pt($je, 'roi_s.' . SHADOW_ICHIGEKI)),
+    ];
 }

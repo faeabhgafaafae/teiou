@@ -500,7 +500,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $title = av_shadow_judge_title($j);
         $this->assertStringContainsString('途中経過', $title);
         $this->assertStringContainsString('使った日 3/14日・6R', $title);
-        $this->assertStringContainsString('3戦略: 全条件を満たす → 切り替える / 一撃重視: v3w_cal_a に切り替える', $title);
+        $this->assertStringContainsString('3戦略: 全条件を満たす / 一撃重視: この案に切り替えられる', $title);
         $this->assertStringContainsString('未開始', av_shadow_judge_title(['from' => '2026-12-20', 'to' => '2027-01-02', 'started' => false]));
 
         $page = av_view_shadow_status(['shadow' => ['model' => 'v3w_cal_a', 'started_at' => null, 'from' => '2026-12-06', 'to' => '2026-12-06',
@@ -602,5 +602,134 @@ final class OddsSnapshotShadowTest extends TestCase
         }
         $this->assertCount(14, AV_SHADOW_STRAT_COLS);
         $this->assertCount(14, av_shadow_strat_rows($rep['total']['strategies'])[0]);
+    }
+    // ── 6. 均等配分案 v3w_cal_a_eq(§5 追記2。2026-12-06〜) ─────────────────
+
+    public function test_equalize_keeps_combos_and_total_and_splits_evenly(): void
+    {
+        $sh = shadow_cal_build($this->v3Results([1 => 0.40, 2 => 0.2, 3 => 0.15, 4 => 0.12, 5 => 0.08, 6 => 0.05]), $this->allOdds(), '2026-12-06');
+        $eq = shadow_cal_equalize($sh);
+        $this->assertSame($sh['combos'], $eq['combos']);
+        $this->assertSame($sh['probs'], $eq['probs']);
+        $this->assertSame($sh['total_cost'], $eq['total_cost'], '合計額は確率比例と同じ');
+        $this->assertSame(array_fill(0, count($sh['combos']), STAKE_UNIT), $eq['stakes'], '各点に均等(本番の規則で 600円)');
+        $this->assertNotSame($sh['stakes'], $eq['stakes']);
+        $this->assertSame('equal', $eq['stake_scheme']);
+        foreach (['バランス', '絞り込み', '一撃重視'] as $t) {
+            $a = $sh['strategies'][$t]; $e = $eq['strategies'][$t];
+            $this->assertSame($a['combos'], $e['combos'], $t);
+            $this->assertSame($a['total_cost'], $e['total_cost'], $t);
+            if ($e['combos']) $this->assertCount(1, array_unique($e['stakes']), "$t: 均等");
+        }
+        // 均等100円(stakes = null)の買い目はそのまま
+        $flat = shadow_cal_equalize(['combos' => ['1-2-3'], 'stakes' => null, 'stake_scheme' => 'flat', 'total_cost' => 100, 'strategies' => []]);
+        $this->assertNull($flat['stakes']);
+        $this->assertSame(100, $flat['total_cost']);
+        // 割り切れない合計も100円単位で、合計は変えない
+        $odd = shadow_cal_equalize(['combos' => ['1-2-3', '1-3-2', '2-1-3'], 'stakes' => [500, 300, 200], 'stake_scheme' => 'prob',
+                                    'total_cost' => 1000, 'strategies' => []]);
+        $this->assertSame(1000, array_sum($odd['stakes']));
+        $this->assertLessThanOrEqual(100, max($odd['stakes']) - min($odd['stakes']));
+    }
+
+    public function test_api_saves_both_shadow_models_after_production(): void
+    {
+        $api = $this->src('api_predict.php');
+        $this->assertStringContainsString('shadow_persist($pdo, (int)$race_id, $sh);', $api);
+        $this->assertStringContainsString('shadow_persist($pdo, (int)$race_id, shadow_cal_equalize($sh), SHADOW_CAL_EQ_MODEL);', $api);
+        $this->assertLessThan(strpos($api, 'SHADOW_CAL_EQ_MODEL);'), strpos($api, 'shadow_persist($pdo, (int)$race_id, $sh);'));
+        $this->assertSame('v3w_cal_a_eq', SHADOW_CAL_EQ_MODEL);
+        $this->assertSame('v3w_cal_a', SHADOW_CAL_MODEL, '確率比例の案はそのまま');
+    }
+
+    public function test_eq_model_report_shares_hits_and_differs_in_payout(): void
+    {
+        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]), [], '2026-12-06');
+        $this->addRace(1, '2026-12-06');
+        shadow_persist($this->pdo, 1, $sh, SHADOW_CAL_MODEL, '2026-12-06 10:00:00');
+        shadow_persist($this->pdo, 1, shadow_cal_equalize($sh), SHADOW_CAL_EQ_MODEL, '2026-12-06 10:00:00');
+        foreach ([1, 2, 3] as $rk) {
+            $this->pdo->prepare('INSERT INTO results (race_id, lane, player_id, actual_rank) VALUES (1, ?, ?, ?)')->execute([$rk, 5000 + $rk, $rk]);
+        }
+        foreach ([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1] as $lane => $p) {
+            $this->pdo->prepare('INSERT INTO predictions_v2 (race_id, player_id, predicted_rank, win_probability) VALUES (1, ?, ?, ?)')
+                ->execute([5000 + $lane, $lane, $p]);
+        }
+        $this->pdo->exec("INSERT INTO strategies (race_id, strategy_type, combinations, created_at) VALUES (1, '的中特化', '[]', '2026-12-06 10:00:00')");
+        $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, 1, 0, 0, 9000)')->execute([(int)$this->pdo->lastInsertId()]);
+        $this->pdo->exec("INSERT INTO odds_3t VALUES (1, '1-2-3', 7.0)");
+
+        $a = shadow_report($this->pdo, '2026-12-06', '2026-12-06');
+        $e = shadow_report($this->pdo, '2026-12-06', '2026-12-06', SHADOW_CAL_EQ_MODEL);
+        $this->assertSame(1, $e['total']['shadow']['races']);
+        $this->assertSame($a['total']['shadow']['hit'], $e['total']['shadow']['hit'], '買い目が同じなので的中も同じ');
+        $this->assertSame($a['total']['shadow']['ll'], $e['total']['shadow']['ll']);
+        $this->assertSame($a['total']['shadow']['cost'], $e['total']['shadow']['cost'], '合計額も同じ');
+        $k = array_search('1-2-3', $sh['combos'], true);
+        $this->assertSame((int)floor(7.0 * $sh['stakes'][$k]), $a['total']['shadow']['payout']);
+        $this->assertSame((int)floor(7.0 * STAKE_UNIT), $e['total']['shadow']['payout'], '均等配分の払戻');
+        $this->assertSame(['saved' => 1, 'pre_deadline' => 1, 'with_strategies' => 1], $e['saved']['2026-12-06']);
+        $this->assertSame(SHADOW_CAL_EQ_MODEL, shadow_judge($this->pdo, '2026-12-07', SHADOW_CAL_EQ_MODEL)[0]['model']);
+    }
+
+    public function test_choose_between_two_plans(): void
+    {
+        $j = fn(?bool $met, ?bool $im, ?float $r3, ?float $ri) => ['met' => $met, 'ichigeki_met' => $im,
+            'metrics' => ['roi3_s' => ['point' => $r3], 'roi_s.一撃重視' => ['point' => $ri]]];
+        $this->assertSame(['three' => SHADOW_CAL_EQ_MODEL, 'ichigeki' => SHADOW_CAL_MODEL],
+            shadow_judge_choose($j(true, true, 80.0, 75.0), $j(true, true, 82.5, 74.0)), '両方満たせば回収率の高い方');
+        $this->assertSame(['three' => SHADOW_CAL_MODEL, 'ichigeki' => SHADOW_CAL_MODEL],
+            shadow_judge_choose($j(true, true, 80.0, 75.0), $j(true, true, 80.0, 75.0)), '同じなら確率比例');
+        $this->assertSame(['three' => SHADOW_CAL_EQ_MODEL, 'ichigeki' => null],
+            shadow_judge_choose($j(false, false, 90.0, 99.0), $j(true, false, 70.0, 99.0)), '片方だけならその案、どちらも満たさなければ本番のまま');
+        $this->assertSame(['three' => null, 'ichigeki' => null], shadow_judge_choose($j(null, null, null, null), $j(null, null, null, null)));
+
+        // 判定のコア: 3戦略をまとめた影の回収率
+        $days = [];
+        for ($d = 6; $d <= 8; $d++) $days["2026-12-0$d"] = ['settled' => 2, 'cmp' => [$this->cmpRow(1.5, 1.4, 0, 1), $this->cmpRow(1.6, 1.5, 1, 1)]];
+        $core = shadow_judge_core($days, 50);
+        // 1レースあたり 的中特化 影 10000×hit、バランス・絞り込み 影 900、各 cost 1000 → (20000 + 1800×2) / 6000
+        $this->assertEqualsWithDelta((20000 + 1800 * 2) / 6000 * 100, $core['metrics']['roi3_s']['point'], 1e-9);
+        $this->assertEqualsWithDelta(90.0, $core['metrics']['roi_s.一撃重視']['point'], 1e-9);
+    }
+
+    public function test_views_show_eq_rows_and_choice(): void
+    {
+        $sum = fn($roi) => ['races' => 100, 'top1' => 58.0, 'hit' => 52.0, 'cost' => 1, 'payout' => 1, 'roi' => $roi, 'll' => 1.22];
+        $rows = av_shadow_rows(['prod' => $sum(82.0), 'shadow' => $sum(62.0)], ['prod' => $sum(82.0), 'shadow' => $sum(79.5)]);
+        $this->assertCount(5, $rows);
+        $text = html_entity_decode(strip_tags(implode(' ', array_map(fn($r) => implode(' ', $r['cells'] ?? $r), $rows))), ENT_QUOTES, 'UTF-8');
+        foreach (['影 均等配分(v3w_cal_a_eq)', '差(均等配分 − 本番)', '-2.5pt', '-20.0pt'] as $w) $this->assertStringContainsString($w, $text, $w);
+        $this->assertCount(3, av_shadow_rows(['prod' => $sum(82.0), 'shadow' => $sum(62.0)]), '均等配分のデータが無ければ前のまま');
+
+        $sm = fn($rp, $rs) => ['races' => 10, 'prod' => ['hit' => 50.0, 'roi' => $rp], 'shadow' => ['hit' => 52.0, 'roi' => $rs]];
+        $sr = av_shadow_strat_rows(['的中特化' => $sm(82.0, 62.0), '一撃重視' => $sm(70.0, 71.0)],
+                                   ['的中特化' => $sm(82.0, 79.0), '一撃重視' => $sm(70.0, 75.0)]);
+        $this->assertSame(['的中特化', '的中特化 均等配分', '一撃重視(本番は v2)', '一撃重視(本番は v2) 均等配分'],
+                          array_map(fn($r) => html_entity_decode($r[0], ENT_QUOTES, 'UTF-8'), $sr));
+        $this->assertCount(14, $sr[1]);
+
+        $this->assertSame('案の選択: 3戦略 → 均等配分(v3w_cal_a_eq) に切り替え / 一撃重視 → 本番のまま(両方が条件を満たしたら回収率の点推定が高い方)',
+            av_shadow_choice_text(['three' => SHADOW_CAL_EQ_MODEL, 'ichigeki' => null], true));
+        $this->assertStringStartsWith('(途中経過・参考)', av_shadow_choice_text(['three' => null, 'ichigeki' => null], false));
+        $this->assertStringStartsWith('均等配分(v3w_cal_a_eq) 2026-12-06〜2026-12-19',
+            av_shadow_judge_title(['model' => SHADOW_CAL_EQ_MODEL, 'from' => '2026-12-06', 'to' => '2026-12-19', 'started' => false]));
+
+        // shadow_status の表示: 均等配分の判定表と案の選択
+        $days = [];
+        for ($d = 6; $d <= 8; $d++) $days["2026-12-0$d"] = ['settled' => 2, 'cmp' => [$this->cmpRow(1.5, 1.4, 0, 1), $this->cmpRow(1.6, 1.5, 1, 1)]];
+        $base = ['from' => '2026-12-06', 'to' => '2026-12-19', 'final' => false, 'n_days' => 14, 'started' => true] + shadow_judge_core($days, 50);
+        $empty = ['model' => 'v3w_cal_a', 'started_at' => null, 'from' => '2026-12-06', 'to' => '2026-12-06',
+                  'total' => ['prod' => shadow_summarize([], 'prod'), 'shadow' => shadow_summarize([], 'shadow'), 'strategies' => shadow_summarize_strategies([])],
+                  'daily' => [], 'saved' => []];
+        $page = av_view_shadow_status(['shadow' => $empty, 'shadow_eq' => $empty, 'judge' => [$base + ['model' => SHADOW_CAL_MODEL]],
+            'judge_eq' => [$base + ['model' => SHADOW_CAL_EQ_MODEL]], 'odds_snapshots_daily' => [], 'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
+        $text = html_entity_decode(strip_tags($page), ENT_QUOTES, 'UTF-8');
+        foreach (['切り替えの判定 確率比例(v3w_cal_a) 2026-12-06〜2026-12-19', '切り替えの判定 均等配分(v3w_cal_a_eq) 2026-12-06〜2026-12-19',
+                  '(途中経過・参考)案の選択: 3戦略 →', '影 均等配分(v3w_cal_a_eq)'] as $w) {
+            $this->assertStringContainsString($w, $text, $w);
+        }
+        $this->assertStringContainsString("av_shadow_choice_text(shadow_judge_choose(\$j0, \$je0)", $this->src('admin.php'));
+        $this->assertStringContainsString("shadow_judge(\$pdo, \$today, SHADOW_CAL_EQ_MODEL)", $this->src('admin.php'));
     }
 }

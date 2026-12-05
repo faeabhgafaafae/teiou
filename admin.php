@@ -43,7 +43,7 @@ $data = [
     'exhibit_total' => 0, 'exhibit_filled' => 0,
     'odds_races' => 0, 'before_last' => null, 'odds_last' => null,
     'top1_daily' => [], 'strat_7d' => [], 'strat_all' => [], 'strat_points' => [], 'strat_timing' => [],
-    'health' => [], 'shadow' => null, 'shadow_judge' => [],
+    'health' => [], 'shadow' => null, 'shadow_judge' => [], 'shadow_eq' => null, 'shadow_judge_eq' => [],
 ];
 
 try {
@@ -90,6 +90,9 @@ try {
     // ── 3c. 較正済み v3w(案A)の影運用 vs 本番(shadow_cal_lib.php。2026-12-05〜) ────────
     $data['shadow'] = shadow_report($pdo, SHADOW_CAL_FROM, $today);
     $data['shadow_judge'] = shadow_judge($pdo, $today);   // 切り替えの判定(docs/shadow_v3w_cal_20261205.md §5)
+    // 均等配分案(v3w_cal_a_eq。§5 追記2)
+    $data['shadow_eq'] = shadow_report($pdo, SHADOW_CAL_FROM, $today, SHADOW_CAL_EQ_MODEL);
+    $data['shadow_judge_eq'] = shadow_judge($pdo, $today, SHADOW_CAL_EQ_MODEL);
 
     $data['strat_7d'] = ms_sum_strategy_results(ms_strategy_results($pdo, $from7, $today));
     $stmt = $pdo->query("
@@ -458,7 +461,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
     <table class="dash">
       <thead><tr><?php foreach (AV_SHADOW_COLS as $c): ?><th><?= htmlspecialchars($c[0]) ?></th><?php endforeach; ?></tr></thead>
       <tbody>
-      <?php foreach (av_shadow_rows($data['shadow']['total']) as $row):
+      <?php foreach (av_shadow_rows($data['shadow']['total'], $data['shadow_eq']['total'] ?? null) as $row):
           $cells = $row['cells'] ?? $row; ?>
         <tr<?= isset($row['class']) ? ' class="total-row"' : '' ?>><?php foreach ($cells as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
       <?php endforeach; ?>
@@ -470,14 +473,16 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
     <table class="dash">
       <thead><tr><?php foreach (AV_SHADOW_STRAT_COLS as $c): ?><th><?= htmlspecialchars($c[0]) ?></th><?php endforeach; ?></tr></thead>
       <tbody>
-      <?php foreach (av_shadow_strat_rows($data['shadow']['total']['strategies']) as $cells): ?>
+      <?php foreach (av_shadow_strat_rows($data['shadow']['total']['strategies'], $data['shadow_eq']['total']['strategies'] ?? null) as $cells): ?>
         <tr><?php foreach ($cells as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
       <?php endforeach; ?>
       </tbody>
     </table>
   </div>
   <?php endif; ?>
-  <?php foreach ($data['shadow_judge'] ?? [] as $j): ?>
+  <?php foreach ($data['shadow_judge'] ?? [] as $ji => $j0):
+        $je0 = $data['shadow_judge_eq'][$ji] ?? null;
+        foreach (array_filter([$j0, $je0]) as $j): ?>
   <p class="note"><strong>切り替えの判定 <?= htmlspecialchars(av_shadow_judge_title($j)) ?></strong></p>
   <?php if (!empty($j['started'])): ?>
   <div class="table-wrap">
@@ -492,11 +497,15 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   </div>
   <?php endif; ?>
   <?php endforeach; ?>
+  <?php if (!empty($j0['started']) && !empty($je0['started'])): ?>
+  <p class="note"><strong><?= htmlspecialchars(av_shadow_choice_text(shadow_judge_choose($j0, $je0), !empty($j0['final']))) ?></strong></p>
+  <?php endif; ?>
+  <?php endforeach; ?>
   <p class="note">※ <?= htmlspecialchars(SHADOW_CAL_FROM) ?>〜本日、本番の的中特化と影運用の両方が締切前に作られ、結果が確定した同じレースだけを比較
     (影運用の開始 <?= htmlspecialchars($data['shadow']['started_at'] ?? '未開始') ?>)。影運用は v3w の1着確率を p^γ×枠別係数で較正したもの
     (<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/predict_experiment_20261205.md') ?>" target="_blank" rel="noopener">比較実験の案A</a>)で、
     公開ページ・成績・会員の表示・本番の買い目には使っていません。的中特化・バランス・絞り込み・一撃重視とも本番と同じ関数・同じ賭け金配分で作り(バランス・絞り込みは 12-05 14時台、一撃重視は 12-05 夜から。一撃重視の比べる相手は本番の v2)、戦略別の表は戦略ごとに両方がそろうレースで比較。log loss は小さいほど良い。
-    戦略別の表の「参考」の列は判定には使いません(平均オッズ = 賭け金で重みをつけた買い目のオッズの平均 / 最多の1点の割合 = 1レースの賭け金のうち一番多く賭けた1点の割合の平均 / 的中時の払戻倍率 = 的中したレースの払戻 ÷ そのレースの賭け金の平均。日別は shadow_status.php)。
+    「均等配分」の行は v3w_cal_a_eq(買い目は確率比例と同じ、1レースの合計額も同じで各点に均等。12-06〜、判定は§5 追記2)。戦略別の表の「参考」の列は判定には使いません(平均オッズ = 賭け金で重みをつけた買い目のオッズの平均 / 最多の1点の割合 = 1レースの賭け金のうち一番多く賭けた1点の割合の平均 / 的中時の払戻倍率 = 的中したレースの払戻 ÷ そのレースの賭け金の平均。日別は shadow_status.php)。
     切り替えの判定条件は 12-05 に結果を見る前に固定(<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/shadow_v3w_cal_20261205.md') ?>" target="_blank" rel="noopener">shadow_v3w_cal_20261205.md §5</a>)。
     日別・締切前オッズの保存件数・DB 容量は <a href="shadow_status.php">shadow_status.php</a>。</p>
   <?php endif; ?>
