@@ -674,6 +674,7 @@ function av_view_shadow_status(array $d): string {
 
 // ═══════════ replay_status.php(再現成績。2026-12-06〜) ═══════════════════
 
+const AV_REPLAY_MIN_MONTH_RACES = 300;   // 月別のグラフで本番の点を出す最低レース数
 const AV_REPLAY_COLORS = ['的中特化' => 'var(--chart-1)', 'バランス' => 'var(--chart-2)', '一撃重視' => 'var(--chart-3)', '絞り込み' => 'var(--chart-4)'];
 
 /**
@@ -681,7 +682,7 @@ const AV_REPLAY_COLORS = ['的中特化' => 'var(--chart-1)', 'バランス' => 
  * $tick = x軸のラベルを出す x の値(null なら全部)、$ref = 基準線(例 100%)。値は % として表示する。
  */
 function av_line_chart(array $x, array $series, ?array $tick = null, ?float $ref = null, bool $dots = true): string {
-    $W = 860; $H = 250; $L = 46; $R = 12; $T = 10; $B = 26;
+    $W = 860; $H = 250; $L = 46; $R = 24; $T = 10; $B = 26;
     $vals = [];
     foreach ($series as $s) foreach ($s['values'] as $v) if ($v !== null) $vals[] = (float)$v;
     if (!$vals || !$x) return '<p class="av-desc">データなし</p>';
@@ -704,9 +705,13 @@ function av_line_chart(array $x, array $series, ?array $tick = null, ?float $ref
         $y = round($py($ref), 1);
         $svg .= '<line x1="' . $L . '" x2="' . ($W - $R) . '" y1="' . $y . '" y2="' . $y . '" style="stroke:var(--sub);stroke-width:1;stroke-dasharray:2 3"/>';
     }
+    $last_x = -1000.0;
     foreach ($x as $i => $xv) {
         if ($tick !== null && !in_array($xv, $tick, true)) continue;
-        $svg .= '<text x="' . round($px($i), 1) . '" y="' . ($H - 8) . '" text-anchor="middle" style="fill:var(--sub);font-size:12px">' . av_e($xv) . '</text>';
+        if ($px($i) - $last_x < 40) continue;   // 近すぎるラベルは出さない
+        $last_x = $px($i);
+        $label = preg_match('/^\d{4}-(\d{2})/', $xv, $mm) ? (int)$mm[1] . '月' : $xv;
+        $svg .= '<text x="' . round($px($i), 1) . '" y="' . ($H - 8) . '" text-anchor="middle" style="fill:var(--sub);font-size:12px">' . av_e($label) . '</text>';
     }
     foreach ($series as $s) {
         $style = 'fill:none;stroke:' . $s['color'] . ';stroke-width:' . (!empty($s['dash']) ? '1.6;stroke-dasharray:6 4' : '2.2');
@@ -717,7 +722,7 @@ function av_line_chart(array $x, array $series, ?array $tick = null, ?float $ref
         };
         foreach ($x as $i => $xv) {
             $v = $s['values'][$xv] ?? null;
-            if ($v === null) { $flush(); continue; }
+            if ($v === null) { if (empty($s['connect'])) $flush(); continue; }   // connect = 値の無い x を飛ばしてつなぐ(累積)
             $seg[] = round($px($i), 1) . ',' . round($py((float)$v), 1);
             if ($dots) $svg .= '<circle cx="' . round($px($i), 1) . '" cy="' . round($py((float)$v), 1) . '" r="' . (!empty($s['dash']) ? 2 : 3)
                 . '" style="fill:' . $s['color'] . '"><title>' . av_e($s['label'] . ' ' . $xv . ' ' . av_pct($v)) . '</title></circle>';
@@ -744,9 +749,10 @@ function av_view_replay_status(array $d): string {
     $meta = $d['meta'] ?? [];
     $chk = $meta['check'] ?? [];
     $out = '<p class="av-warn">参考値です。本番の予想・買い目・公開の成績(実績)は変えていません。成績・回収率のページなど公開ページには載せていません。<br>'
-        . '再現成績は「締切前の情報(展示タイム・展示ST・前日までの成績)がそろっていた場合の v3w」の値で、本番の実績より高めに出ます。'
+        . '再現成績は「締切前の情報(展示タイム・展示ST・前日までの成績)がそろっていた場合の v3w」の値です(本番は、締切前の最後の予測の時点で展示がまだ取り込まれていないレースがあった)。'
         . (!empty($chk['rows']) ? '9/29〜の同じ ' . av_int($chk['races']) . 'R で、4戦略合計の回収率は再現 ' . av_pct(end($chk['rows'])['replay']['roi'])
-            . ' / 本番 ' . av_pct(end($chk['rows'])['actual']['roi']) . '(下の「本番の実績との比べ合わせ」)。' : '')
+            . ' / 本番 ' . av_pct(end($chk['rows'])['actual']['roi']) . '、差 ' . av_e(vsprintf('%+.1fpt [%+.1f, %+.1f]', end($chk['rows'])['roi_diff_ci']))
+            . '(下の「本番の実績との比べ合わせ」)。' : '')
         . '</p>';
     $out .= '<p class="av-desc">計算: ' . av_e($meta['computed_at'] ?? '-') . '(保存 ' . av_e($d['saved_at'] ?? '-') . ')。対象: '
         . av_e(implode('〜', $meta['range'] ?? [])) . '。欠損期間 11/19〜11/29・場の取り違え・中止・不成立は除外(本番の成績と同じ扱い)。</p>';
@@ -773,12 +779,13 @@ function av_view_replay_status(array $d): string {
             $rv = []; $av = [];
             foreach ($months as $m) {
                 $rv[$m] = $d['monthly']['replay'][$m][$t][$k] ?? null;
-                $av[$m] = $d['monthly']['actual'][$m][$t][$k] ?? null;
+                $a = $d['monthly']['actual'][$m][$t] ?? null;
+                $av[$m] = ($a && $a['n'] >= AV_REPLAY_MIN_MONTH_RACES) ? $a[$k] : null;   // 本番のレースが少ない月は点を出さない
             }
             $series[] = ['label' => $t . ' 再現', 'color' => AV_REPLAY_COLORS[$t], 'values' => $rv];
             $series[] = ['label' => $t . ' 本番', 'color' => AV_REPLAY_COLORS[$t], 'dash' => true, 'values' => $av];
         }
-        $out .= av_section($title, $k === 'roi' ? '点線は 100%。月の途中から・途中までの月がある(本番の実績はリーク込み期間を除く。6月は 6/29〜30 だけで再現なし)。' : '',
+        $out .= av_section($title, ($k === 'roi' ? '点線は 100%。' : '') . '本番の実績はリーク込み期間(8/19〜9/28)を除くため、8月・9月は月の一部だけ。本番のレースが ' . AV_REPLAY_MIN_MONTH_RACES . 'R 未満の月(6月・9月)は本番の点を出さない。再現は 7月から。',
             av_replay_legend(true) . '<div class="av-wrap">' . av_line_chart($months, $series, null, $ref) . '</div>');
     }
 
@@ -792,9 +799,9 @@ function av_view_replay_status(array $d): string {
     $series = [];
     foreach (REPLAY_TYPES as $t) {
         $series[] = ['label' => $t . ' 再現', 'color' => AV_REPLAY_COLORS[$t], 'values' => $d['cumulative']['replay'][$t] ?? []];
-        $series[] = ['label' => $t . ' 本番', 'color' => AV_REPLAY_COLORS[$t], 'dash' => true, 'values' => $d['cumulative']['actual'][$t] ?? []];
+        $series[] = ['label' => $t . ' 本番', 'color' => AV_REPLAY_COLORS[$t], 'dash' => true, 'connect' => true, 'values' => $d['cumulative']['actual'][$t] ?? []];
     }
-    $out .= av_section('累積の回収率の推移', '再現は 7/1 から、本番は公開の成績の初日からの累積(本番はリーク込み期間 8/19〜9/28 が抜けている)。x軸のラベルは各月の最初の日。',
+    $out .= av_section('累積の回収率の推移', '再現は 7/1 から、本番は公開の成績の初日からの累積。本番は締切前に買い目を作れた日だけで、リーク込み期間(8/19〜9/28)も無いので、データの無い日は前後をつないでいる。',
         av_replay_legend(true) . '<div class="av-wrap">' . av_line_chart($dates, $series, array_values($ticks), 100.0, false) . '</div>');
 
     // 月別の表(学習期間つき)

@@ -1,0 +1,60 @@
+{
+ "2026-06": {
+  "note": "学習データなし(予測しない)",
+  "races": 216
+ },
+ "2026-07": {
+  "intercept": -0.3306871935497509,
+  "train_rows": 1290,
+  "train_races": 216,
+  "train_days": 2,
+  "train_from": "2026-06-29",
+  "train_to": "2026-06-30",
+  "races": 4292
+ },
+ "2026-08": {
+  "intercept": -0.2690561512326039,
+  "train_rows": 25004,
+  "train_races": 4214,
+  "train_days": 32,
+  "train_from": "2026-06-29",
+  "train_to": "2026-07-31",
+  "races": 4582
+ },
+ "2026-09": {
+  "intercept": -0.2658247743822698,
+  "train_rows": 49585,
+  "train_races": 8364,
+  "train_days": 61,
+  "train_from": "2026-06-29",
+  "train_to": "2026-08-31",
+  "races": 4591
+ },
+ "2026-10": {
+  "intercept": -0.2517572819549515,
+  "train_rows": 74195,
+  "train_races": 12519,
+  "train_days": 90,
+  "train_from": "2026-06-29",
+  "train_to": "2026-09-30",
+  "races": 4563
+ },
+ "2026-11": {
+  "intercept": -0.2480478881380664,
+  "train_rows": 101164,
+  "train_races": 17082,
+  "train_days": 120,
+  "train_from": "2026-06-29",
+  "train_to": "2026-10-31",
+  "races": 2760
+ },
+ "2026-12": {
+  "intercept": -0.2420014340218093,
+  "train_rows": 117345,
+  "train_races": 19842,
+  "train_days": 139,
+  "train_from": "2026-06-29",
+  "train_to": "2026-11-30",
+  "races": 744
+ }
+}
