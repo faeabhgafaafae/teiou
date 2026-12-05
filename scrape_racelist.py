@@ -310,6 +310,8 @@ def send_data(data: dict) -> bool:
                 return False
             n_err = len(result.get('errors') or [])
             print(f'    → {result.get("ok", 0)}件登録' + (f' / {n_err}件失敗' if n_err else ''))
+            for w in result.get('schedule_warnings') or []:
+                print(f'    [締切時刻の確認] {w}')
             for p in result.get('auto_registered') or []:
                 print(f'    [選手マスタに自動登録] {p.get("player_id")} {p.get("name")} {p.get("grade") or ""} {p.get("branch") or ""}')
             return True

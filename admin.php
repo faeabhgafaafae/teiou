@@ -596,7 +596,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   </ul>
   <?php endif; ?>
   <?php
-    $HC_NAMES  = ['racelist' => '出走表', 'odds' => 'オッズ', 'strategies' => '買い目', 'results' => '成績・買い目'];
+    $HC_NAMES  = ['racelist' => '出走表', 'odds' => 'オッズ', 'strategies' => '買い目', 'results' => '成績・買い目', 'schedule' => '締切時刻'];
     $HC_STATUS = ['ok' => '正常', 'retrying' => '自動再実行中', 'alert' => '要対応', 'pending' => '判定前'];
     $hc_alerts = array_values(array_filter($data['health'], fn($h) => $h['status'] === 'alert'));
   ?>

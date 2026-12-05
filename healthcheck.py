@@ -163,6 +163,17 @@ def main() -> int:
             problem = f'出走表なし {len(missing)}場({"・".join(missing)})/ 開催{len(expected)}場' if missing else None
             handle(today, 'racelist', problem, 'racelist', None, prev.get((today, 'racelist')), now)
 
+    # 締切時刻: 8:00 より前 / 21:30 より後(ミッドナイト開催を除く)/ R番号と締切の順が逆(schedule_check_lib.php。2026-12-06〜)。
+    # 取り直しでは直らない(公式の値と比べて手で直す)ので、見つかったら即 alert
+    if hm >= '08:00':
+        for date, st in [(today, st_today), (yesterday, st_yday)]:
+            warns = st.get('schedule_warnings') or []
+            if warns:
+                record(date, 'schedule', 'alert', f'締切時刻のおかしなレース {len(warns)}件: ' + ' / '.join(warns[:5])
+                       + (' ほか' if len(warns) > 5 else '') + '(公式の出走表と比べて確認)', False)
+            elif (date, 'schedule') in prev or date == today:
+                record(date, 'schedule', 'ok', '締切時刻に問題なし', False)
+
     # オッズ: 締切60分以内のレースのオッズ
     if '08:30' <= hm <= '20:30':
         bad, total = s['odds_missing_upcoming'], s['upcoming']

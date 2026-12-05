@@ -54,6 +54,17 @@ $stmt_race->execute([
     ':scheduled_time' => $scheduled_time,
 ]);
 
+// 締切時刻の確認(schedule_check_lib.php。2026-12-06〜): 8:00 より前 / 21:30 より後(ミッドナイト開催を除く)/
+// 同じ場・同じ日で R番号と締切の順が逆。取込みは止めず、応答(scrape_racelist.py が表示)とサーバーのログに出す
+$schedule_warnings = [];
+try {
+    require_once __DIR__ . '/schedule_check_lib.php';
+    foreach (schedule_anomalies($pdo, $date, $date, $venue) as $a) {
+        if (schedule_is_warning($a)) $schedule_warnings[] = schedule_warning_text($a);
+    }
+    if ($schedule_warnings) error_log('[import_racelist] 締切時刻の確認: ' . implode(' / ', $schedule_warnings));
+} catch (Throwable $e) { /* 確認の失敗は取込みに影響させない */ }
+
 // race_id取得
 $s = $pdo->prepare("SELECT id FROM races WHERE date=? AND venue=? AND race_no=?");
 $s->execute([$date, $venue, $race_no]);
@@ -111,6 +122,7 @@ echo json_encode([
     'ok'             => $ok,
     'errors'         => $errors,
     'scheduled_time' => $scheduled_time,
+    'schedule_warnings' => $schedule_warnings,
     'auto_registered' => $auto_registered,
     'message'        => "{$ok}件登録完了" . (count($errors) > 0 ? "、" . count($errors) . "件失敗" : "")
                         . ($auto_registered ? "、選手マスタに自動登録: " . pm_registered_text($auto_registered) : ""),

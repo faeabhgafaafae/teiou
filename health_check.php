@@ -26,9 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $check  = (string)($in['check'] ?? '');
     $status = (string)($in['status'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
-        || !in_array($check, ['racelist', 'odds', 'strategies', 'results'], true)
+        || !in_array($check, ['racelist', 'odds', 'strategies', 'results', 'schedule'], true)
         || !in_array($status, ['ok', 'retrying', 'alert', 'pending'], true)) {
-        json_response(['error' => 'date / check(racelist|odds|strategies|results) / status(ok|retrying|alert|pending) が不正'], 400);
+        json_response(['error' => 'date / check(racelist|odds|strategies|results|schedule) / status(ok|retrying|alert|pending) が不正'], 400);
     }
     hc_record($pdo, $date, $check, $status, mb_substr((string)($in['detail'] ?? ''), 0, 1000), !empty($in['action']), $now);
     json_response(['ok' => true]);
@@ -52,8 +52,15 @@ foreach ($rows as $rid => $r) {
 }
 // data_quality.php に欠損日('gap')として登録済みの日。予測・買い目が無いのは既知なので、
 // healthcheck.py は買い目なし・レース0件を警告・再実行の対象にしない(2026-11-30〜)
+// 締切時刻のおかしなレース(schedule_check_lib.php。ミッドナイト開催の想定内は除く)。healthcheck.py が 'schedule' として記録する
+require_once __DIR__ . '/schedule_check_lib.php';
+$schedule_warnings = [];
+foreach (schedule_anomalies($pdo, $date, $date) as $a) {
+    if (schedule_is_warning($a)) $schedule_warnings[] = schedule_warning_text($a);
+}
 $out = ['date' => $date, 'now' => $now, 'summary' => $summary, 'reason_labels' => HC_REASON_LABELS, 'checks' => $checks,
-        'unsettled_races' => $unsettled, 'known_gap' => data_quality_issue_on($date, ['gap']) !== null];
+        'unsettled_races' => $unsettled, 'known_gap' => data_quality_issue_on($date, ['gap']) !== null,
+        'schedule_warnings' => $schedule_warnings];
 if (($_GET['detail'] ?? '') === '1') {
     $late = [];
     foreach ($rows as $rid => $r) {
