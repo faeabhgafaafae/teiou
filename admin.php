@@ -688,6 +688,10 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
       <strong>影運用・締切前オッズ(shadow_status.php)</strong>
       <span>較正済み v3w の影運用と本番の日別比較、締切前オッズ(買い目時・締切前最終)の保存件数、DB のテーブル別容量</span>
     </a>
+    <a class="tool-link" href="replay_status.php">
+      <strong>再現成績(replay_status.php)</strong>
+      <span>現行の予想方式(v3w の作り方)で 6/29 から計算し直した参考値。月別の的中率・回収率と累積の回収率のグラフ、本番の実績との比べ合わせ(公開ページには載せない)</span>
+    </a>
     <a class="tool-link" href="audit_leak_rewrites.php?from=<?= htmlspecialchars(ADMIN_DATA_FROM) ?>&to=<?= htmlspecialchars($today) ?>">
       <strong>リーク書き換え監査(audit_leak_rewrites.php)</strong>
       <span>結果取込み後に予測が書き換えられたレースの日別件数(2026-09-29 以降は0件のはず。from/toで期間指定)</span>

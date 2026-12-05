@@ -7,6 +7,10 @@
  * 呼び出し:
  *   CSV出力 : ?api_key=xxx&from=2026-06-29&to=2026-07-12
  *   検品情報: ?api_key=xxx&from=2026-06-29&to=2026-07-12&stats=1
+ *   全艇    : ?api_key=xxx&from=...&to=...&all_entries=1
+ *             成績の行が無い艇(フライング・出遅れ・欠場・転覆・失格など、着順が数字でない艇)も出す(2026-12-06〜。再現成績用)。
+ *             既定は従来どおり成績のある艇だけ。最後の列に has_result(1 = 成績の行あり)を足す。
+ *             既定の出力は「ゴールした艇だけ」なので、予測の評価に使うと結果を先取りする(ゴールしない艇が候補から消える)。
  *
  * 設計上の要点:
  * - 期間はチャンク指定(推奨2週間)。共有ホスティングのメモリ/実行時間制限対策
@@ -38,6 +42,7 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d
 }
 
 set_time_limit(180);
+$all_entries = ($_GET['all_entries'] ?? '') === '1';
 
 $pdo = new PDO("mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=utf8mb4", DB_USER, DB_PASS,
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
@@ -99,12 +104,12 @@ $stmt = $pdo->prepare("
         e.race_id, r.date, r.venue, e.lane, e.player_id,
         e.exhibit_time, e.start_timing, e.motor_2rate,
         r.wind_speed, r.wave_height, r.temperature,
-        res.actual_rank,
+        res.actual_rank, (res.race_id IS NOT NULL) AS has_result,
         pr.score_total   AS score_total_current,
         pr.model_version AS model_version
     FROM entries e
     JOIN races r     ON e.race_id = r.id
-    JOIN results res ON res.race_id = e.race_id AND res.player_id = e.player_id
+    " . ($all_entries ? 'LEFT ' : '') . "JOIN results res ON res.race_id = e.race_id AND res.player_id = e.player_id
     LEFT JOIN predictions pr ON pr.race_id = e.race_id AND pr.player_id = e.player_id
     WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
       AND EXISTS (SELECT 1 FROM results res2 WHERE res2.race_id = r.id AND res2.actual_rank = 1)
@@ -316,7 +321,7 @@ echo "race_id,date,venue,lane,player_id," .
      "recent10_avg_rank,recent10_win_rate,recent10_st_mean,recent10_count," .
      "exhibit_time_raw,exhibit_time_rel,start_timing,motor_2rate,motor_2rate_rel," .
      "wind_speed,wave_height,temperature," .
-     "score_total_current,model_version,is_winner\n";
+     "score_total_current,model_version,is_winner" . ($all_entries ? ',has_result' : '') . "\n";
 
 foreach ($entries_all as $e) {
     $rid      = (int)$e['race_id'];
@@ -381,5 +386,6 @@ foreach ($entries_all as $e) {
         $e['model_version'] !== null ? $e['model_version'] : '',
         ((int)$e['actual_rank'] === 1) ? 1 : 0,
     ];
+    if ($all_entries) $row[] = (int)$e['has_result'];
     echo implode(',', $row) . "\n";
 }

@@ -191,6 +191,7 @@ final class AdminViewsTest extends TestCase
             'simulate_balance.php' => 'require_admin_or_api_key', 'simulate_ichigeki.php' => 'require_admin_or_api_key',
             'shadow_eval_v3.php' => 'require_admin_or_api_key', 'export_lr_data_v3.php' => 'require_admin_or_api_key',
             'analyze_ichigeki.php' => 'require_admin_json', 'backfill_list_run.php' => 'require_admin_json',
+            'replay_status.php' => 'require_admin_or_api_key',
         ];
         foreach ($guards as $file => $guard) {
             $src = file_get_contents("$root/$file");

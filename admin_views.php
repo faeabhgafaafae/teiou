@@ -10,6 +10,7 @@
  */
 require_once __DIR__ . '/model_status_lib.php';
 require_once __DIR__ . '/data_quality.php';
+require_once __DIR__ . '/replay_lib.php';   // 再現成績の表示(REPLAY_TYPES。2026-12-06〜)
 
 // ── 出力の切り替え ───────────────────────────────────────────────────
 
@@ -668,5 +669,183 @@ function av_view_shadow_status(array $d): string {
     }
     $out .= av_section('DB 容量', 'DB 全体 ' . av_num($db['total_mb'], 1) . 'MB(information_schema の概算)。', $proj . av_table(
         [['テーブル', 'l'], ['行数(概算)'], ['データ MB'], ['索引 MB'], ['合計 MB']], $rows, true));
+    return $out;
+}
+
+// ═══════════ replay_status.php(再現成績。2026-12-06〜) ═══════════════════
+
+const AV_REPLAY_COLORS = ['的中特化' => 'var(--chart-1)', 'バランス' => 'var(--chart-2)', '一撃重視' => 'var(--chart-3)', '絞り込み' => 'var(--chart-4)'];
+
+/**
+ * 折れ線グラフ(SVG。JS なし)。$x = x軸の値(文字列)の配列、$series = [['label'=>, 'color'=>, 'dash'=>bool, 'values'=>[x=>数値|null]], ...]
+ * $tick = x軸のラベルを出す x の値(null なら全部)、$ref = 基準線(例 100%)。値は % として表示する。
+ */
+function av_line_chart(array $x, array $series, ?array $tick = null, ?float $ref = null, bool $dots = true): string {
+    $W = 860; $H = 250; $L = 46; $R = 12; $T = 10; $B = 26;
+    $vals = [];
+    foreach ($series as $s) foreach ($s['values'] as $v) if ($v !== null) $vals[] = (float)$v;
+    if (!$vals || !$x) return '<p class="av-desc">データなし</p>';
+    if ($ref !== null) $vals[] = $ref;
+    $lo = min($vals); $hi = max($vals);
+    $span = max($hi - $lo, 1.0);
+    $step = $span > 60 ? 20 : ($span > 25 ? 10 : ($span > 10 ? 5 : 2));
+    $lo = floor($lo / $step) * $step; $hi = ceil($hi / $step) * $step;
+    if ($hi <= $lo) $hi = $lo + $step;
+    $n = count($x);
+    $px = function (int $i) use ($n, $W, $L, $R) { return $n > 1 ? $L + ($W - $L - $R) * $i / ($n - 1) : $L + ($W - $L - $R) / 2; };
+    $py = function (float $v) use ($lo, $hi, $H, $T, $B) { return $T + ($H - $T - $B) * (1 - ($v - $lo) / ($hi - $lo)); };
+    $svg = '<svg viewBox="0 0 ' . $W . ' ' . $H . '" width="100%" role="img" xmlns="http://www.w3.org/2000/svg" style="display:block;background:var(--surface)">';
+    for ($v = $lo; $v <= $hi + 1e-9; $v += $step) {
+        $y = round($py($v), 1);
+        $svg .= '<line x1="' . $L . '" x2="' . ($W - $R) . '" y1="' . $y . '" y2="' . $y . '" style="stroke:var(--line);stroke-width:1"/>'
+              . '<text x="' . ($L - 6) . '" y="' . ($y + 4) . '" text-anchor="end" style="fill:var(--sub);font-size:12px">' . av_e((string)(int)$v) . '%</text>';
+    }
+    if ($ref !== null) {
+        $y = round($py($ref), 1);
+        $svg .= '<line x1="' . $L . '" x2="' . ($W - $R) . '" y1="' . $y . '" y2="' . $y . '" style="stroke:var(--sub);stroke-width:1;stroke-dasharray:2 3"/>';
+    }
+    foreach ($x as $i => $xv) {
+        if ($tick !== null && !in_array($xv, $tick, true)) continue;
+        $svg .= '<text x="' . round($px($i), 1) . '" y="' . ($H - 8) . '" text-anchor="middle" style="fill:var(--sub);font-size:12px">' . av_e($xv) . '</text>';
+    }
+    foreach ($series as $s) {
+        $style = 'fill:none;stroke:' . $s['color'] . ';stroke-width:' . (!empty($s['dash']) ? '1.6;stroke-dasharray:6 4' : '2.2');
+        $seg = [];
+        $flush = function () use (&$seg, &$svg, $style) {
+            if (count($seg) > 1) $svg .= '<polyline points="' . implode(' ', $seg) . '" style="' . $style . '"/>';
+            $seg = [];
+        };
+        foreach ($x as $i => $xv) {
+            $v = $s['values'][$xv] ?? null;
+            if ($v === null) { $flush(); continue; }
+            $seg[] = round($px($i), 1) . ',' . round($py((float)$v), 1);
+            if ($dots) $svg .= '<circle cx="' . round($px($i), 1) . '" cy="' . round($py((float)$v), 1) . '" r="' . (!empty($s['dash']) ? 2 : 3)
+                . '" style="fill:' . $s['color'] . '"><title>' . av_e($s['label'] . ' ' . $xv . ' ' . av_pct($v)) . '</title></circle>';
+        }
+        $flush();
+    }
+    return $svg . '</svg>';
+}
+
+/** グラフの凡例(実線 = 再現、破線 = 本番の実績) */
+function av_replay_legend(bool $with_actual): string {
+    $h = '<p class="av-desc">';
+    foreach (AV_REPLAY_COLORS as $t => $c) {
+        $h .= '<span style="display:inline-block;width:18px;border-top:3px solid ' . $c . ';vertical-align:middle;margin:0 4px 0 10px"></span>' . av_e($t);
+    }
+    if ($with_actual) $h .= '　/ 実線 = 再現成績、破線 = 本番の実績(公開の成績と同じ範囲)';
+    return $h . '</p>';
+}
+
+function av_view_replay_status(array $d): string {
+    if (empty($d['monthly']['replay'])) {
+        return '<p class="av-warn">再現成績はまだ保存されていません(tools/replay_20261206/ で計算して replay_save.php で保存する)。</p>';
+    }
+    $meta = $d['meta'] ?? [];
+    $chk = $meta['check'] ?? [];
+    $out = '<p class="av-warn">参考値です。本番の予想・買い目・公開の成績(実績)は変えていません。成績・回収率のページなど公開ページには載せていません。<br>'
+        . '再現成績は「締切前の情報(展示タイム・展示ST・前日までの成績)がそろっていた場合の v3w」の値で、本番の実績より高めに出ます。'
+        . (!empty($chk['rows']) ? '9/29〜の同じ ' . av_int($chk['races']) . 'R で、4戦略合計の回収率は再現 ' . av_pct(end($chk['rows'])['replay']['roi'])
+            . ' / 本番 ' . av_pct(end($chk['rows'])['actual']['roi']) . '(下の「本番の実績との比べ合わせ」)。' : '')
+        . '</p>';
+    $out .= '<p class="av-desc">計算: ' . av_e($meta['computed_at'] ?? '-') . '(保存 ' . av_e($d['saved_at'] ?? '-') . ')。対象: '
+        . av_e(implode('〜', $meta['range'] ?? [])) . '。欠損期間 11/19〜11/29・場の取り違え・中止・不成立は除外(本番の成績と同じ扱い)。</p>';
+
+    // 期間の集計
+    $rows = [];
+    foreach ($d['periods'] as $name => $p) {
+        foreach (array_merge(REPLAY_TYPES, ['合計']) as $t) {
+            $r = $p['replay'][$t]; $a = $p['actual'][$t]; $nx = $p['noex'][$t] ?? null;
+            $rows[] = ['class' => $t === '合計' ? 'total' : '', 'cells' => [av_e($name), av_e($t), av_int($r['n']), av_pct($r['hit_rate']), av_pct($r['roi']),
+                av_int($a['n']), av_pct($a['hit_rate']), av_pct($a['roi']), $nx ? av_pct($nx['roi']) : '-']];
+        }
+    }
+    $out .= av_section('期間の集計', '本番の実績は公開の成績と同じ範囲(リーク込み期間 8/19〜9/28・場の取り違えを除く、締切前に作られた買い目)で、9/29 より前の本番は v2、一撃重視は 10/8 から v2。レースの集合は再現と本番で違う(同じレースでの比べ合わせは下)。「展示なし」は参考(同じモデルで展示タイム・展示ST を使わずに予測)。',
+        av_table([['期間', 'l'], ['戦略', 'l'], ['再現 R'], ['再現 的中率'], ['再現 回収率'], ['本番 R'], ['本番 的中率'], ['本番 回収率'], ['参考 展示なし 回収率']], $rows));
+
+    // 月別のグラフ
+    $months = array_keys($d['monthly']['replay']);
+    foreach (array_keys($d['monthly']['actual']) as $m) if (!in_array($m, $months, true)) $months[] = $m;
+    sort($months);
+    foreach (['roi' => ['月別の回収率', 100.0], 'hit_rate' => ['月別の的中率', null]] as $k => [$title, $ref]) {
+        $series = [];
+        foreach (REPLAY_TYPES as $t) {
+            $rv = []; $av = [];
+            foreach ($months as $m) {
+                $rv[$m] = $d['monthly']['replay'][$m][$t][$k] ?? null;
+                $av[$m] = $d['monthly']['actual'][$m][$t][$k] ?? null;
+            }
+            $series[] = ['label' => $t . ' 再現', 'color' => AV_REPLAY_COLORS[$t], 'values' => $rv];
+            $series[] = ['label' => $t . ' 本番', 'color' => AV_REPLAY_COLORS[$t], 'dash' => true, 'values' => $av];
+        }
+        $out .= av_section($title, $k === 'roi' ? '点線は 100%。月の途中から・途中までの月がある(本番の実績はリーク込み期間を除く。6月は 6/29〜30 だけで再現なし)。' : '',
+            av_replay_legend(true) . '<div class="av-wrap">' . av_line_chart($months, $series, null, $ref) . '</div>');
+    }
+
+    // 累積の回収率
+    $dates = array_keys($d['cumulative']['replay'][REPLAY_TYPES[0]] ?? []);
+    foreach (REPLAY_TYPES as $t) foreach (array_keys($d['cumulative']['actual'][$t] ?? []) as $dt) $dates[] = $dt;
+    $dates = array_values(array_unique($dates));
+    sort($dates);
+    $ticks = [];
+    foreach ($dates as $dt) { $m = substr($dt, 0, 7); if (!isset($ticks[$m])) $ticks[$m] = $dt; }
+    $series = [];
+    foreach (REPLAY_TYPES as $t) {
+        $series[] = ['label' => $t . ' 再現', 'color' => AV_REPLAY_COLORS[$t], 'values' => $d['cumulative']['replay'][$t] ?? []];
+        $series[] = ['label' => $t . ' 本番', 'color' => AV_REPLAY_COLORS[$t], 'dash' => true, 'values' => $d['cumulative']['actual'][$t] ?? []];
+    }
+    $out .= av_section('累積の回収率の推移', '再現は 7/1 から、本番は公開の成績の初日からの累積(本番はリーク込み期間 8/19〜9/28 が抜けている)。x軸のラベルは各月の最初の日。',
+        av_replay_legend(true) . '<div class="av-wrap">' . av_line_chart($dates, $series, array_values($ticks), 100.0, false) . '</div>');
+
+    // 月別の表(学習期間つき)
+    $rows = [];
+    foreach ($d['monthly']['replay'] as $m => $types) {
+        $mm = $meta['models'][$m] ?? [];
+        $cells = [av_e($m), isset($mm['train_days']) ? av_e(($mm['train_from'] ?? '') . '〜' . ($mm['train_to'] ?? '')) : '-',
+                  isset($mm['train_days']) ? av_int($mm['train_days']) . '日' : '-', isset($mm['train_races']) ? av_int($mm['train_races']) : '-', av_int($types[REPLAY_TYPES[0]]['n'])];
+        foreach (REPLAY_TYPES as $t) $cells[] = av_pct($types[$t]['hit_rate']) . ' / ' . av_pct($types[$t]['roi']);
+        $rows[] = ['class' => (($mm['train_days'] ?? 99) < 7) ? 'alert' : '', 'cells' => $cells];
+    }
+    $cols = [['月', 'l'], ['学習した期間', 'l'], ['学習の日数'], ['学習のR'], ['予測したR']];
+    foreach (REPLAY_TYPES as $t) $cols[] = [$t . ' 的中率 / 回収率'];
+    $out .= av_section('月別(学習した期間つき)', '各月の予想は、その月より前のデータだけで v3w と同じ作り方で学習したモデルで作った。7月は学習に使える期間が 6/29〜6/30 の2日しかない(色つきの行)。6/29・6/30 は学習データが無いので予測していない。',
+        av_table($cols, $rows));
+
+    // 本番の実績との比べ合わせ
+    if (!empty($chk['rows'])) {
+        $rows = [];
+        foreach ($chk['rows'] as $r) {
+            $ci = $r['roi_diff_ci'];
+            $rows[] = ['class' => $r['type'] === '合計' ? 'total' : '', 'cells' => [av_e($r['type']), av_pct($r['actual']['hit_rate']), av_pct($r['actual']['roi']),
+                av_pct($r['replay']['hit_rate']), av_pct($r['replay']['roi']), av_diff(round($r['replay']['hit_rate'] - $r['actual']['hit_rate'], 1)),
+                av_e(sprintf('%+.1fpt [%+.1f, %+.1f]', $ci[0], $ci[1], $ci[2])), av_pct($r['v3w_asof']['roi'])]];
+        }
+        $out .= av_section('本番の実績との比べ合わせ(' . ($chk['from'] ?? '') . '〜' . ($chk['to'] ?? '') . '、本番の公開の成績に入っている同じ ' . av_int($chk['races']) . 'R)',
+            '[95%] は日単位のブートストラップの区間。「v3w の定数」は本番の v3w の定数そのまま・当時の買い目ロジックで再現した値(手順の確かめ用)。一撃重視は本番が 10/8 から v2 なので下の表で分ける。',
+            av_table([['戦略', 'l'], ['本番 的中率'], ['本番 回収率'], ['再現 的中率'], ['再現 回収率'], ['的中率の差'], ['回収率の差 [95%]'], ['v3w の定数 回収率']], $rows));
+        $rows = [];
+        foreach ($chk['ichigeki'] ?? [] as $r) {
+            $rows[] = [av_e($r['period']), av_int($r['actual']['n']), av_pct($r['actual']['hit_rate']), av_pct($r['actual']['roi']),
+                       av_pct($r['replay']['hit_rate']), av_pct($r['replay']['roi'])];
+        }
+        $out .= av_section('一撃重視', '9/29〜10/7 は本番も v3w。10/8〜は本番が v2 なので参考。',
+            av_table([['期間', 'l'], ['R'], ['本番 的中率'], ['本番 回収率'], ['再現 的中率'], ['再現 回収率']], $rows));
+        $rows = [];
+        foreach ($chk['cause'] ?? [] as $r) {
+            $ci = $r['roi_diff_ci'];
+            $rows[] = [av_e($r['group']), av_int($r['races']), av_e($r['type']), av_pct($r['actual']['hit_rate']) . ' / ' . av_pct($r['actual']['roi']),
+                       av_pct($r['v3w_asof']['hit_rate']) . ' / ' . av_pct($r['v3w_asof']['roi']), av_e(sprintf('%+.1fpt [%+.1f, %+.1f]', $ci[0], $ci[1], $ci[2]))];
+        }
+        $out .= av_section('差の原因', '本番の v3w の予測が締切前に保存されているレースで、本番の確率に一番近い再現の条件で分けた。「同じ」= 再現とほぼ同じ確率(入力が同じ)、「展示なし」= 本番が最後に予測した時点で展示タイム・展示ST がまだ取り込まれていなかった、「その他」= 当地成績・モーターなどの入力が違った(11/30〜12/1 の欠損期間直後の成績の取り込み待ち・新人の出走表の取り直しを含む)。入力が同じレースでは再現と本番はほぼ同じ。',
+            av_table([['本番の予測', 'l'], ['R'], ['戦略', 'l'], ['本番 的中率 / 回収率'], ['再現(v3w の定数)的中率 / 回収率'], ['回収率の差 [95%]']], $rows, true));
+    }
+
+    $out .= av_section('注記', '', '<ul class="av-desc" style="padding-left:18px">'
+        . '<li>モデル: 各月、その月より前のデータだけで v3w と同じ作り方(22項目・重み付き学習 alpha=0.55・同じ設定)で学習し直した(ウォークフォワード)。学習の手順は、本番 v3w の学習データで学習すると本番の定数と一致することを確認済み。</li>'
+        . '<li>買い目: 本番と同じ関数(build_strategies)・同じ賭け金配分で4戦略。的中特化はすべての日で現行のロジック(上位5艇から15点)。一撃重視も v3w で作った。</li>'
+        . '<li>オッズの条件(バランスの100倍超え除外・一撃重視の15倍未満除外): 締切前のオッズが残っていないので、保存されている最後のオッズ(ほとんどがレース後の確定オッズ)で代用した。</li>'
+        . '<li>払戻: 本番の清算と同じ計算(公式の払戻金 × 賭け金 ÷ 100、同着は両方、欠場・フライング・出遅れの艇を含む組は返還)。</li>'
+        . '<li>入力: レース日より前の成績と締切前の直前情報(展示タイム・展示ST)だけ。風速・波高は締切前の値が残っていないので学習データの中央値で埋めた。</li>'
+        . '<li>手順とコード: docs/replay_v3w_20261206.md、tools/replay_20261206/。</li></ul>');
     return $out;
 }
