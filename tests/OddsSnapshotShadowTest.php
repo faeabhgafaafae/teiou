@@ -312,4 +312,170 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertStringNotContainsString('pred_with_odds', $text, '英語のキーを出さない');
         $this->assertStringNotContainsString('`', $this->src('shadow_status.php'));
     }
+    // ── 4. バランス・絞り込みの影運用と、切り替えの判定(2026-12-05 夜〜) ─────────────
+
+    public function test_build_makes_balance_and_shiborikomi_with_production_function(): void
+    {
+        $odds = $this->allOdds();
+        $odds['1-2-3'] = 500.0;   // BALANCE_MAX_ODDS 超はバランスから除かれる(本番と同じフィルタ)
+        $sh = shadow_cal_build($this->v3Results([1 => 0.40, 2 => 0.2, 3 => 0.15, 4 => 0.12, 5 => 0.08, 6 => 0.05]), $odds, '2026-12-06');
+        $ref = build_strategies($sh['lanes'], $sh['probs'], true, $odds, '2026-12-06');
+        $this->assertSame(['バランス', '絞り込み'], array_keys($sh['strategies']));
+        foreach (['バランス', '絞り込み'] as $t) {
+            $this->assertSame($ref[$t]['combinations'], $sh['strategies'][$t]['combos'], $t);
+            $this->assertSame($ref[$t]['stakes'], $sh['strategies'][$t]['stakes'], $t);
+            $this->assertSame($ref[$t]['total_cost'], $sh['strategies'][$t]['total_cost'], $t);
+        }
+        $this->assertNotContains('1-2-3', $sh['strategies']['バランス']['combos']);
+        $this->assertCount(3, $sh['strategies']['絞り込み']['combos']);
+        $this->assertSame(3 * STAKE_UNIT, array_sum($sh['strategies']['絞り込み']['stakes']));
+        $this->assertArrayNotHasKey('一撃重視', $sh['strategies'], '一撃重視(v2)は対象外');
+    }
+
+    public function test_persist_adds_strat_json_column_to_existing_table(): void
+    {
+        // 12-05 13:01 に作られた strat_json の無いテーブル
+        $this->pdo->exec('CREATE TABLE shadow_predictions (race_id INT NOT NULL, model VARCHAR(20) NOT NULL, base_probs TEXT NOT NULL,
+            probs TEXT NOT NULL, lanes VARCHAR(40) NOT NULL, tokka_combos TEXT NOT NULL, tokka_stakes TEXT NULL, stake_scheme VARCHAR(10) NULL,
+            total_cost INT NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (race_id, model))');
+        $this->addRace(1);
+        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]), [], '2026-12-06');
+        $this->assertTrue(shadow_persist($this->pdo, 1, $sh, SHADOW_CAL_MODEL, '2026-12-05 10:00:00'));
+        $j = json_decode($this->pdo->query('SELECT strat_json FROM shadow_predictions')->fetchColumn(), true);
+        $this->assertSame($sh['strategies']['バランス']['combos'], $j['バランス']['combos']);
+        $this->assertSame($sh['strategies']['絞り込み']['stakes'], $j['絞り込み']['stakes']);
+    }
+
+    public function test_report_compares_each_strategy_on_races_where_both_exist(): void
+    {
+        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]), [], '2026-12-06');
+        foreach ([1, 2] as $id) {
+            $this->addRace($id, '2026-12-06');
+            shadow_persist($this->pdo, $id, $sh, SHADOW_CAL_MODEL, '2026-12-06 10:00:00');
+            foreach ([1, 2, 3] as $rk) {
+                $this->pdo->prepare('INSERT INTO results (race_id, lane, player_id, actual_rank) VALUES (?, ?, ?, ?)')->execute([$id, $rk, 5000 + $rk, $rk]);
+            }
+            foreach ([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1] as $lane => $p) {
+                $this->pdo->prepare('INSERT INTO predictions_v2 (race_id, player_id, predicted_rank, win_probability) VALUES (?, ?, ?, ?)')
+                    ->execute([$id, 5000 + $lane, $lane, $p]);
+            }
+            // 本番: 的中特化は両レース、絞り込みはレース1だけ、バランスはレース2が締切後の作成(比較から除く)
+            $types = ['的中特化' => '10:00:00', '絞り込み' => $id === 1 ? '10:00:00' : null, 'バランス' => $id === 1 ? '10:00:00' : '11:00:00'];
+            foreach ($types as $t => $hms) {
+                if ($hms === null) continue;
+                $this->pdo->prepare("INSERT INTO strategies (race_id, strategy_type, combinations, created_at) VALUES (?, ?, '[]', ?)")
+                    ->execute([$id, $t, "2026-12-06 $hms"]);
+                $sid = (int)$this->pdo->lastInsertId();
+                $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, ?, 0, 0, 1800)')->execute([$sid, $id]);
+            }
+            $this->pdo->prepare("INSERT INTO odds_3t VALUES (?, '1-2-3', 7.0)")->execute([$id]);
+        }
+        $st = shadow_report($this->pdo, '2026-12-06', '2026-12-06')['total']['strategies'];
+        $this->assertSame(2, $st['的中特化']['races']);
+        $this->assertSame(1, $st['絞り込み']['races']);
+        $this->assertSame(1, $st['バランス']['races']);
+        $this->assertSame(0.0, $st['絞り込み']['prod']['roi']);
+        // 影の絞り込み: 1-2-3 が入っていれば 7.0 × 賭け金で払戻
+        $k = array_search('1-2-3', $sh['strategies']['絞り込み']['combos'], true);
+        $this->assertNotFalse($k);
+        $this->assertSame((int)floor(7.0 * $sh['strategies']['絞り込み']['stakes'][$k]), $st['絞り込み']['shadow']['payout']);
+        $this->assertSame(100.0, $st['絞り込み']['shadow']['hit']);
+
+        // 判定(期間は固定): 12-06 は1回目の期間に入る。途中経過
+        $j = shadow_judge($this->pdo, '2026-12-07');
+        $this->assertSame(['2026-12-06', '2026-12-19'], [$j[0]['from'], $j[0]['to']]);
+        $this->assertFalse($j[0]['final']);
+        $this->assertSame(14, $j[0]['n_days']);
+        $this->assertSame(['2026-12-06'], $j[0]['days_used']);
+        $this->assertSame(2, $j[0]['races']);
+        $this->assertFalse($j[1]['started']);
+        $this->assertTrue(shadow_judge($this->pdo, '2026-12-20')[0]['final']);
+    }
+
+    /** 判定用の1レース分(shadow_compare_race の戻り値の形) */
+    private function cmpRow(float $llp, float $lls, int $hp, int $hs, array $roi = []): array
+    {
+        $strat = [];
+        foreach (SHADOW_STRATEGIES as $t) {
+            [$pp, $ps] = $roi[$t] ?? [$t === '的中特化' ? $hp * 10000 : 900, $t === '的中特化' ? $hs * 10000 : 900];
+            $strat[$t] = ['prod' => ['hit' => $t === '的中特化' ? $hp : 0, 'cost' => 1000, 'payout' => $pp],
+                          'shadow' => ['hit' => $t === '的中特化' ? $hs : 0, 'cost' => 1000, 'payout' => $ps]];
+        }
+        return ['prod' => ['top1' => $hp, 'hit' => $hp, 'cost' => 1000, 'payout' => 0, 'll' => $llp],
+                'shadow' => ['top1' => $hs, 'hit' => $hs, 'cost' => 1000, 'payout' => 0, 'll' => $lls], 'strat' => $strat];
+    }
+
+    public function test_judge_core_conditions_bootstrap_and_missing_days(): void
+    {
+        $days = [];
+        for ($d = 6; $d <= 19; $d++) {
+            $cmp = [];
+            for ($i = 0; $i < 10; $i++) $cmp[] = $this->cmpRow(1.5 + ($d % 3) * 0.1, 1.4 + ($d % 3) * 0.1, $i < 5 ? 1 : 0, $i < 6 ? 1 : 0);
+            $days[sprintf('2026-12-%02d', $d)] = ['settled' => 12, 'cmp' => $cmp];
+        }
+        $days['2026-12-10']['settled'] = 30;   // 比較 10R / 確定 30R → 欠損日
+        $days['2026-12-11']['cmp'] = [];
+        $j = shadow_judge_core($days, 500);
+        $this->assertCount(12, $j['days_used']);
+        $this->assertSame(['2026-12-10', '2026-12-11'], array_keys($j['days_excluded']));
+        $this->assertSame(120, $j['races']);
+        $this->assertEqualsWithDelta(-0.1, $j['metrics']['ll']['point'], 1e-9);
+        $this->assertEqualsWithDelta(10.0, $j['metrics']['hit']['point'], 1e-9);
+        $this->assertLessThan(0, $j['metrics']['ll']['hi']);
+        $this->assertGreaterThan(0, $j['metrics']['hit']['lo']);
+        $this->assertSame(['a' => true, 'b' => true, 'c' => true], $j['conditions']);
+        $this->assertTrue($j['met']);
+        $this->assertSame($j, shadow_judge_core($days, 500), '種を固定しているので同じ区間');
+
+        // 絞り込みの回収率が -2pt を下回る(90% → 87%)と c を満たさない。-2pt ちょうどは満たす
+        $mk = function (int $ps) use ($days) {
+            foreach ($days as &$x) foreach ($x['cmp'] as &$c) $c['strat']['絞り込み']['shadow']['payout'] = $ps;
+            return $days;
+        };
+        $this->assertFalse(shadow_judge_core($mk(870), 200)['conditions']['c']);
+        $this->assertFalse(shadow_judge_core($mk(870), 200)['met']);
+        $this->assertTrue(shadow_judge_core($mk(880), 200)['conditions']['c']);
+
+        // 的中率の差が日によって +/- で区間が0をまたぐ → b を満たさない
+        $mixed = $days;
+        foreach ($mixed as $d => &$x) {
+            $sign = ((int)substr($d, -2)) % 2;
+            foreach ($x['cmp'] as $i => &$c) { $c['shadow']['hit'] = $c['strat']['的中特化']['shadow']['hit'] = $sign ? ($i < 7 ? 1 : 0) : ($i < 4 ? 1 : 0); }
+        }
+        unset($x, $c);
+        $jm = shadow_judge_core($mixed, 500);
+        $this->assertLessThan(0, $jm['metrics']['hit']['lo']);
+        $this->assertFalse($jm['conditions']['b']);
+        $this->assertFalse($jm['met']);
+        $this->assertNull(shadow_judge_core([], 100)['met'], 'データなしは判定しない');
+    }
+
+    public function test_status_view_renders_strategies_and_judgement(): void
+    {
+        $sm = fn($hp, $hs, $rp, $rs) => ['races' => 100, 'prod' => ['hit' => $hp, 'cost' => 1, 'payout' => 1, 'roi' => $rp],
+                                                 'shadow' => ['hit' => $hs, 'cost' => 1, 'payout' => 1, 'roi' => $rs]];
+        $rows = av_shadow_strat_rows(['的中特化' => $sm(55.0, 58.0, 76.0, 77.5), 'バランス' => $sm(40.0, 41.0, 80.0, 74.0)]);
+        $text = html_entity_decode(strip_tags(implode(' ', array_map(fn($r) => implode(' ', $r), $rows))), ENT_QUOTES, 'UTF-8');
+        foreach (['的中特化', '+3.0pt', '+1.5pt', 'バランス', '-6.0pt'] as $w) $this->assertStringContainsString($w, $text, $w);
+
+        $days = [];
+        for ($d = 6; $d <= 8; $d++) $days["2026-12-0$d"] = ['settled' => 2, 'cmp' => [$this->cmpRow(1.5, 1.4, 0, 1), $this->cmpRow(1.6, 1.5, 1, 1)]];
+        $j = ['from' => '2026-12-06', 'to' => '2026-12-19', 'final' => false, 'n_days' => 14, 'started' => true] + shadow_judge_core($days, 100);
+        $html = implode(' ', array_map(fn($r) => implode(' ', $r), av_shadow_judge_rows($j)));
+        $this->assertStringNotContainsString('< 0', $html, '不等号はエスケープする');
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
+        foreach (['a. 1着確率の log loss', '-0.1000', '+50.0pt', '差 < 0 かつ区間の上端 < 0', 'c. 的中特化の回収率', '絞り込みの回収率', '点推定 ≥ -2.0pt', '満たす'] as $w) {
+            $this->assertStringContainsString($w, $text, $w);
+        }
+        $title = av_shadow_judge_title($j);
+        $this->assertStringContainsString('途中経過', $title);
+        $this->assertStringContainsString('使った日 3/14日・6R', $title);
+        $this->assertStringContainsString('未開始', av_shadow_judge_title(['from' => '2026-12-20', 'to' => '2027-01-02', 'started' => false]));
+
+        $page = av_view_shadow_status(['shadow' => ['model' => 'v3w_cal_a', 'started_at' => null, 'from' => '2026-12-06', 'to' => '2026-12-06',
+            'total' => ['prod' => shadow_summarize([], 'prod'), 'shadow' => shadow_summarize([], 'shadow'), 'strategies' => shadow_summarize_strategies([])],
+            'daily' => [], 'saved' => []], 'judge' => [$j], 'odds_snapshots_daily' => [], 'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
+        $this->assertStringContainsString('戦略別(期間合計)', $page);
+        $this->assertStringContainsString('切り替えの判定 2026-12-06〜2026-12-19', $page);
+    }
 }

@@ -10,6 +10,9 @@
  * 本番(画面・成績・会員・買い目)には一切使わない。api_predict.php が本番の予想と同じタイミングで計算し、
  * shadow_predictions に model='v3w_cal_a' で保存するだけ。的中特化の買い目も本番と同じ関数(build_strategies、
  * 上位5艇の3連単から Harville 確率上位15点、確率比例の傾斜配分)で作り、清算は管理画面の集計時に行う。
+ * 2026-12-05 夜〜: 切り替えると v3w を使う3戦略(的中特化・バランス・絞り込み)が変わるため、バランス・絞り込みも
+ * 同じ関数・同じ賭け金配分で作って strat_json に保存する(一撃重視は v2 なので対象外)。
+ * 切り替えの判定条件(docs/shadow_v3w_cal_20261205.md §5、結果を見る前に固定)は shadow_judge() で計算する。
  * 保存の規則は本番の予測と同じ: 結果確定済みのレースには書かない / 締切後は締切前の保存を上書きしない。
  */
 require_once __DIR__ . '/prediction_guard_lib.php';
@@ -23,6 +26,14 @@ const SHADOW_CAL_PARAMS = [2.015070425398903, -0.5150344329540483, -0.6130634923
 // 影運用を始めた日時は shadow_predictions の最初の created_at(shadow_started_at)。docs/shadow_v3w_cal_20261205.md にも記録
 // 影運用の集計の初日(この日以降のレースのうち、影と本番の両方が締切前に保存されたもの)
 const SHADOW_CAL_FROM = '2026-12-05';
+// 影運用で作る戦略(v3w を使う3戦略。一撃重視は v2 なので対象外)。的中特化は従来の列、他は strat_json に保存
+const SHADOW_STRATEGIES = ['的中特化', 'バランス', '絞り込み'];
+const SHADOW_EXTRA_STRATEGIES = ['バランス', '絞り込み'];
+// 切り替えの判定(docs/shadow_v3w_cal_20261205.md §5。2026-12-05 に固定、変えない)
+const SHADOW_JUDGE_PERIODS = [['2026-12-06', '2026-12-19'], ['2026-12-20', '2027-01-02']];
+const SHADOW_JUDGE_BOOT    = 10000;      // 日単位ブートストラップの回数
+const SHADOW_JUDGE_SEED    = 20261205;   // 乱数の種(同じデータなら同じ区間)
+const SHADOW_JUDGE_ROI_MIN = -2.0;       // 回収率の差(影 − 本番)の点推定の下限(pt)
 
 /**
  * 較正。$p は lane => v3w の1着確率。欠場で6艇未満でも、いる艇だけで合計1にする。
@@ -69,7 +80,14 @@ function shadow_cal_build(array $v3_results, array $odds_map = [], ?string $race
     $probs = shadow_cal_probs($base);
     $lanes = shadow_rank_lanes($probs);
     // 本番と同じ関数・同じ規則で的中特化を作る(prob_ok は本番と同じく合計≒1 で判定)
-    $built = build_strategies($lanes, $probs, true, $odds_map, $race_date)['的中特化'];
+    $all   = build_strategies($lanes, $probs, true, $odds_map, $race_date);
+    $built = $all['的中特化'];
+    $others = [];
+    foreach (SHADOW_EXTRA_STRATEGIES as $t) {
+        $b = $all[$t];
+        $others[$t] = ['combos' => $b['combinations'], 'stakes' => $b['stakes'],
+                       'stake_scheme' => $b['stake_scheme'], 'total_cost' => $b['total_cost']];
+    }
     return [
         'base'         => $base,
         'probs'        => $probs,
@@ -78,6 +96,7 @@ function shadow_cal_build(array $v3_results, array $odds_map = [], ?string $race
         'stakes'       => $built['stakes'],
         'stake_scheme' => $built['stake_scheme'],
         'total_cost'   => $built['total_cost'],
+        'strategies'   => $others,   // バランス・絞り込み(本番と同じ関数・同じ賭け金配分)
     ];
 }
 
@@ -97,8 +116,15 @@ function shadow_ensure_table(PDO $pdo): void {
         total_cost   INT NOT NULL,
         created_at   DATETIME NOT NULL,
         updated_at   DATETIME NOT NULL,
+        strat_json   TEXT NULL,
         PRIMARY KEY (race_id, model)
     )');
+    // 12-05 13:01 に作ったテーブルには strat_json が無いので足す(MySQL / SQLite 共通の構文)
+    try {
+        $pdo->query('SELECT strat_json FROM shadow_predictions WHERE 1 = 0');
+    } catch (PDOException $e) {
+        $pdo->exec('ALTER TABLE shadow_predictions ADD COLUMN strat_json TEXT NULL');
+    }
     $done[$key] = true;
 }
 
@@ -120,14 +146,15 @@ function shadow_persist(PDO $pdo, int $race_id, array $sh, string $model = SHADO
         json_encode((object)$sh['base']), json_encode((object)$sh['probs']), json_encode($sh['lanes']),
         json_encode($sh['combos']), $sh['stakes'] !== null ? json_encode($sh['stakes']) : null,
         $sh['stake_scheme'], (int)$sh['total_cost'],
+        isset($sh['strategies']) ? json_encode($sh['strategies'], JSON_UNESCAPED_UNICODE) : null,
     ];
     if ($exists) {
         $st = $pdo->prepare('UPDATE shadow_predictions SET base_probs = ?, probs = ?, lanes = ?, tokka_combos = ?,
-                             tokka_stakes = ?, stake_scheme = ?, total_cost = ?, updated_at = ? WHERE race_id = ? AND model = ?');
+                             tokka_stakes = ?, stake_scheme = ?, total_cost = ?, strat_json = ?, updated_at = ? WHERE race_id = ? AND model = ?');
         $st->execute(array_merge($vals, [$now, $race_id, $model]));
     } else {
         $st = $pdo->prepare('INSERT INTO shadow_predictions (race_id, model, base_probs, probs, lanes, tokka_combos,
-                             tokka_stakes, stake_scheme, total_cost, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                             tokka_stakes, stake_scheme, total_cost, strat_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $st->execute(array_merge([$race_id, $model], $vals, [$now, $now]));
     }
     return true;
@@ -139,8 +166,10 @@ function shadow_persist(PDO $pdo, int $race_id, array $sh, string $model = SHADO
  * 1レース分の比較(純粋関数)。
  * @param array $r ['finish'=>[1=>lane,2=>,3=>], 'win_odds'=>float|null,
  *                  'prod'=>['top_lane'=>, 'p_winner'=>, 'tokka_hit'=>, 'tokka_cost'=>, 'tokka_payout'=>],
- *                  'shadow'=>['lanes'=>[...], 'probs'=>lane=>p, 'combos'=>[...], 'stakes'=>[...]|null]]
- * @return array ['prod'=>[top1, hit, cost, payout, ll], 'shadow'=>[...]]
+ *                  'shadow'=>['lanes'=>[...], 'probs'=>lane=>p, 'combos'=>[...], 'stakes'=>[...]|null],
+ *                  'strats'=>[type=>['prod'=>['hit'=>,'cost'=>,'payout'=>], 'shadow'=>['combos'=>,'stakes'=>]]](任意。バランス・絞り込み)]
+ * @return array ['prod'=>[top1, hit, cost, payout, ll], 'shadow'=>[...],
+ *                'strat'=>[type=>['prod'=>[hit, cost, payout], 'shadow'=>[...]]](的中特化 + 本番・影の両方があるバランス・絞り込み)]
  */
 function shadow_compare_race(array $r): array {
     $f = $r['finish'];
@@ -150,12 +179,22 @@ function shadow_compare_race(array $r): array {
     $set = calc_settlement($s['combos'], $s['stakes'], $combo, $r['win_odds']);
     $ps = (float)($s['probs'][$winner] ?? $s['probs'][(string)$winner] ?? 0.0);
     $p = $r['prod'];
+    $strat = ['的中特化' => [
+        'prod'   => ['hit' => (int)$p['tokka_hit'], 'cost' => (int)$p['tokka_cost'], 'payout' => (int)$p['tokka_payout']],
+        'shadow' => ['hit' => $set['is_hit'], 'cost' => $set['cost'], 'payout' => $set['payout']],
+    ]];
+    foreach ($r['strats'] ?? [] as $t => $x) {
+        $ss = calc_settlement($x['shadow']['combos'], $x['shadow']['stakes'], $combo, $r['win_odds']);
+        $strat[$t] = ['prod'   => ['hit' => (int)$x['prod']['hit'], 'cost' => (int)$x['prod']['cost'], 'payout' => (int)$x['prod']['payout']],
+                      'shadow' => ['hit' => $ss['is_hit'], 'cost' => $ss['cost'], 'payout' => $ss['payout']]];
+    }
     return [
         'prod' => ['top1' => (int)$p['top_lane'] === $winner ? 1 : 0, 'hit' => (int)$p['tokka_hit'],
                    'cost' => (int)$p['tokka_cost'], 'payout' => (int)$p['tokka_payout'],
                    'll' => -log(max((float)$p['p_winner'], 1e-12))],
         'shadow' => ['top1' => (int)$s['lanes'][0] === $winner ? 1 : 0, 'hit' => $set['is_hit'],
                      'cost' => $set['cost'], 'payout' => $set['payout'], 'll' => -log(max($ps, 1e-12))],
+        'strat' => $strat,
     ];
 }
 
@@ -176,6 +215,31 @@ function shadow_summarize(array $cmp, string $side): array {
 }
 
 /**
+ * 戦略別(的中特化・バランス・絞り込み)の的中率・回収率。戦略ごとに、本番と影の両方があるレースだけで数える。
+ * @return array type => ['races'=>, 'prod'=>['hit'=>%, 'cost'=>, 'payout'=>, 'roi'=>%], 'shadow'=>[...]]
+ */
+function shadow_summarize_strategies(array $cmp): array {
+    $out = [];
+    foreach (SHADOW_STRATEGIES as $type) {
+        $n = 0;
+        $t = ['prod' => ['hit' => 0, 'cost' => 0, 'payout' => 0], 'shadow' => ['hit' => 0, 'cost' => 0, 'payout' => 0]];
+        foreach ($cmp as $c) {
+            if (!isset($c['strat'][$type])) continue;
+            $n++;
+            foreach (['prod', 'shadow'] as $side) foreach ($t[$side] as $k => $_) $t[$side][$k] += $c['strat'][$type][$side][$k];
+        }
+        $row = ['races' => $n];
+        foreach (['prod', 'shadow'] as $side) {
+            $row[$side] = ['hit' => $n ? round($t[$side]['hit'] / $n * 100, 1) : null, 'cost' => $t[$side]['cost'],
+                           'payout' => $t[$side]['payout'],
+                           'roi' => $t[$side]['cost'] > 0 ? round($t[$side]['payout'] / $t[$side]['cost'] * 100, 1) : null];
+        }
+        $out[$type] = $row;
+    }
+    return $out;
+}
+
+/**
  * 影運用と本番を同じレースで比べるための行を DB から集める。
  * 対象: $from〜$to のレースで、着順1〜3着が確定し、本番 v3w の予測(predictions_v2)と本番の的中特化の清算
  * (strategy_results)があり、本番の的中特化・影運用の両方が締切前に作られたもの(本番の成績と同じ基準)。
@@ -183,7 +247,7 @@ function shadow_summarize(array $cmp, string $side): array {
  */
 function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHADOW_CAL_MODEL): array {
     $st = $pdo->prepare("
-        SELECT r.id AS race_id, r.date, sh.probs, sh.lanes, sh.tokka_combos, sh.tokka_stakes,
+        SELECT r.id AS race_id, r.date, sh.probs, sh.lanes, sh.tokka_combos, sh.tokka_stakes, sh.strat_json,
                sr.is_hit, sr.cost, sr.payout
         FROM shadow_predictions sh
         JOIN races r ON r.id = sh.race_id
@@ -218,9 +282,28 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
     $st->execute($ids);
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $o) $odds[(int)$o['race_id']][$o['combo']] = $o['odds'] !== null ? (float)$o['odds'] : null;
 
+    // 本番のバランス・絞り込み(締切前に作られ、清算済みのもの)
+    $prod_st = [];
+    $types = SHADOW_EXTRA_STRATEGIES;
+    $tph = implode(',', array_fill(0, count($types), '?'));
+    $st = $pdo->prepare("SELECT s.race_id, s.strategy_type, sr.is_hit, sr.cost, sr.payout
+                         FROM strategies s JOIN strategy_results sr ON sr.strategy_id = s.id JOIN races r ON r.id = s.race_id
+                         WHERE s.race_id IN ($ph) AND s.strategy_type IN ($tph)
+                           AND s.created_at <= TIMESTAMP(r.date, r.scheduled_time)");
+    $st->execute(array_merge($ids, $types));
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $x) {
+        $prod_st[(int)$x['race_id']][$x['strategy_type']] = ['hit' => (int)$x['is_hit'], 'cost' => (int)$x['cost'], 'payout' => (int)$x['payout']];
+    }
+
     $out = [];
     foreach ($rows as $row) {
         $id = (int)$row['race_id'];
+        $strats = [];
+        $sj = $row['strat_json'] !== null ? json_decode($row['strat_json'], true) : null;
+        foreach ($types as $t) {
+            if (!isset($prod_st[$id][$t], $sj[$t]['combos'])) continue;
+            $strats[$t] = ['prod' => $prod_st[$id][$t], 'shadow' => ['combos' => $sj[$t]['combos'], 'stakes' => $sj[$t]['stakes'] ?? null]];
+        }
         $f  = $finish[$id] ?? [];
         if (!isset($f[1], $f[2], $f[3]) || empty($prod[$id])) continue;
         $top = null;
@@ -235,6 +318,7 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
             'shadow'   => ['lanes' => json_decode($row['lanes'], true), 'probs' => json_decode($row['probs'], true),
                            'combos' => json_decode($row['tokka_combos'], true),
                            'stakes' => $row['tokka_stakes'] !== null ? json_decode($row['tokka_stakes'], true) : null],
+            'strats'   => $strats,
         ];
     }
     return $out;
@@ -252,7 +336,8 @@ function shadow_report(PDO $pdo, string $from, string $to, string $model = SHADO
     foreach ($by_date as $d => $races) {
         $cmp = array_map('shadow_compare_race', $races);
         $all = array_merge($all, $cmp);
-        $daily[$d] = ['prod' => shadow_summarize($cmp, 'prod'), 'shadow' => shadow_summarize($cmp, 'shadow')];
+        $daily[$d] = ['prod' => shadow_summarize($cmp, 'prod'), 'shadow' => shadow_summarize($cmp, 'shadow'),
+                      'strategies' => shadow_summarize_strategies($cmp)];
     }
     $saved = [];
     try {
@@ -271,7 +356,147 @@ function shadow_report(PDO $pdo, string $from, string $to, string $model = SHADO
     } catch (PDOException $e) {}
     return [
         'model' => $model, 'started_at' => $started, 'from' => $from, 'to' => $to,
-        'total' => ['prod' => shadow_summarize($all, 'prod'), 'shadow' => shadow_summarize($all, 'shadow')],
+        'total' => ['prod' => shadow_summarize($all, 'prod'), 'shadow' => shadow_summarize($all, 'shadow'),
+                    'strategies' => shadow_summarize_strategies($all)],
         'daily' => $daily, 'saved' => $saved,
     ];
+}
+
+// ── 切り替えの判定(docs/shadow_v3w_cal_20261205.md §5。2026-12-05、結果を見る前に固定) ─────────
+
+/** 1日分の合計(ブートストラップで日をまとめて計算し直すための足し算できる量) */
+function shadow_day_sums(array $cmp): array {
+    $s = ['n' => 0, 'll_p' => 0.0, 'll_s' => 0.0, 'top1_p' => 0, 'top1_s' => 0, 'strat' => []];
+    foreach (SHADOW_STRATEGIES as $t) $s['strat'][$t] = ['n' => 0, 'hit_p' => 0, 'hit_s' => 0, 'cost_p' => 0, 'pay_p' => 0, 'cost_s' => 0, 'pay_s' => 0];
+    foreach ($cmp as $c) {
+        $s['n']++;
+        $s['ll_p'] += $c['prod']['ll'];     $s['ll_s'] += $c['shadow']['ll'];
+        $s['top1_p'] += $c['prod']['top1']; $s['top1_s'] += $c['shadow']['top1'];
+        foreach ($c['strat'] ?? [] as $t => $x) {
+            if (!isset($s['strat'][$t])) continue;
+            $a = &$s['strat'][$t];
+            $a['n']++;
+            $a['hit_p'] += $x['prod']['hit'];    $a['hit_s'] += $x['shadow']['hit'];
+            $a['cost_p'] += $x['prod']['cost'];  $a['pay_p'] += $x['prod']['payout'];
+            $a['cost_s'] += $x['shadow']['cost']; $a['pay_s'] += $x['shadow']['payout'];
+            unset($a);
+        }
+    }
+    return $s;
+}
+
+/**
+ * 日の合計を足し合わせ、判定に使う差(影 − 本番)を返す。
+ * ll = log loss の差 / hit = 的中特化の的中率の差(pt)/ roi.<戦略> = 回収率の差(pt)。計算できないものは null
+ */
+function shadow_judge_diffs(array $day_sums): array {
+    $n = 0; $llp = 0.0; $lls = 0.0;
+    $st = [];
+    foreach (SHADOW_STRATEGIES as $t) $st[$t] = ['n' => 0, 'hit_p' => 0, 'hit_s' => 0, 'cost_p' => 0, 'pay_p' => 0, 'cost_s' => 0, 'pay_s' => 0];
+    foreach ($day_sums as $d) {
+        $n += $d['n']; $llp += $d['ll_p']; $lls += $d['ll_s'];
+        foreach ($st as $t => $_) foreach ($st[$t] as $k => $__) $st[$t][$k] += $d['strat'][$t][$k];
+    }
+    $tk = $st['的中特化'];
+    $out = [
+        'll'  => $n ? ($lls - $llp) / $n : null,
+        'hit' => $tk['n'] ? ($tk['hit_s'] - $tk['hit_p']) / $tk['n'] * 100 : null,
+    ];
+    foreach (SHADOW_STRATEGIES as $t) {
+        $a = $st[$t];
+        $out['roi.' . $t] = ($a['cost_p'] > 0 && $a['cost_s'] > 0) ? ($a['pay_s'] / $a['cost_s'] - $a['pay_p'] / $a['cost_p']) * 100 : null;
+    }
+    return $out;
+}
+
+/**
+ * 判定(純粋関数)。$days = date => ['settled'=>その日に結果が確定したレース数, 'cmp'=>[shadow_compare_race() の結果...]]
+ * 欠損日(比較できるレースが確定レースの半数未満)を除き、点推定と日単位ブートストラップの95%区間を出して §5 の条件で判定する。
+ * @return array ['days_used'=>[...], 'days_excluded'=>[date=>理由], 'races'=>, 'metrics'=>[key=>['point'=>, 'lo'=>, 'hi'=>]],
+ *                'conditions'=>['a'=>bool|null, 'b'=>, 'c'=>], 'met'=>bool|null]
+ */
+function shadow_judge_core(array $days, int $boot = SHADOW_JUDGE_BOOT, int $seed = SHADOW_JUDGE_SEED): array {
+    ksort($days);
+    $sums = []; $excluded = [];
+    foreach ($days as $d => $x) {
+        $n = count($x['cmp']);
+        if ($n === 0 || $n * 2 < (int)$x['settled']) { $excluded[$d] = $n === 0 ? '比較できるレースなし' : "比較 {$n}R / 確定 {$x['settled']}R"; continue; }
+        $sums[$d] = shadow_day_sums($x['cmp']);
+    }
+    $keys = array_merge(['ll', 'hit'], array_map(fn($t) => 'roi.' . $t, SHADOW_STRATEGIES));
+    $metrics = [];
+    $point = $sums ? shadow_judge_diffs(array_values($sums)) : array_fill_keys($keys, null);
+    foreach ($keys as $k) $metrics[$k] = ['point' => $point[$k], 'lo' => null, 'hi' => null];
+    if ($sums) {
+        $vals = array_fill_keys($keys, []);
+        $list = array_values($sums);
+        $nd = count($list);
+        mt_srand($seed);
+        for ($b = 0; $b < $boot; $b++) {
+            $pick = [];
+            for ($i = 0; $i < $nd; $i++) $pick[] = $list[mt_rand(0, $nd - 1)];
+            foreach (shadow_judge_diffs($pick) as $k => $v) if ($v !== null) $vals[$k][] = $v;
+        }
+        mt_srand();
+        foreach ($keys as $k) {
+            $v = $vals[$k];
+            if (!$v) continue;
+            sort($v);
+            $m = count($v);
+            $metrics[$k]['lo'] = $v[(int)floor(0.025 * ($m - 1))];
+            $metrics[$k]['hi'] = $v[(int)ceil(0.975 * ($m - 1))];
+        }
+    }
+    $ll = $metrics['ll']; $hit = $metrics['hit'];
+    $a = $ll['point'] === null || $ll['hi'] === null ? null : ($ll['point'] < 0 && $ll['hi'] < 0);
+    $b = $hit['point'] === null || $hit['lo'] === null ? null : ($hit['point'] > 0 && $hit['lo'] > 0);
+    // c: 3戦略それぞれの回収率の差の点推定 ≥ -2pt(浮動小数の誤差で境界がずれないよう小数6桁で比べる)
+    $c = true;
+    $roi_pass = [];
+    foreach (SHADOW_STRATEGIES as $t) {
+        $p = $metrics['roi.' . $t]['point'];
+        $roi_pass[$t] = $p === null ? null : round($p, 6) >= SHADOW_JUDGE_ROI_MIN;
+        if ($roi_pass[$t] === null) $c = null;
+        elseif ($c !== null && !$roi_pass[$t]) $c = false;
+    }
+    $met = ($a === null || $b === null || $c === null) ? null : ($a && $b && $c);
+    $races = 0;
+    foreach ($sums as $s) $races += $s['n'];
+    return ['days_used' => array_keys($sums), 'days_excluded' => $excluded, 'races' => $races,
+            'metrics' => $metrics, 'conditions' => ['a' => $a, 'b' => $b, 'c' => $c], 'roi_pass' => $roi_pass, 'met' => $met];
+}
+
+/** 日別の「結果が確定したレース数」(1〜3着がそろったレース。中止・不成立は入らない) */
+function shadow_settled_counts(PDO $pdo, string $from, string $to): array {
+    $st = $pdo->prepare('SELECT r.date, COUNT(*) AS n FROM races r
+                         WHERE r.date BETWEEN ? AND ?
+                           AND (SELECT COUNT(DISTINCT x.actual_rank) FROM results x WHERE x.race_id = r.id AND x.actual_rank IN (1, 2, 3)) = 3
+                         GROUP BY r.date');
+    $st->execute([$from, $to]);
+    $out = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $out[$r['date']] = (int)$r['n'];
+    return $out;
+}
+
+/**
+ * §5 の判定期間ごとの結果。期間の最終日が $today より前なら確定(final)、それ以外は途中経過。
+ * @return array [['from'=>, 'to'=>, 'final'=>bool, 'n_days'=>期間の日数] + shadow_judge_core(), ...]
+ */
+function shadow_judge(PDO $pdo, string $today, string $model = SHADOW_CAL_MODEL): array {
+    $out = [];
+    foreach (SHADOW_JUDGE_PERIODS as [$from, $to]) {
+        $row = ['from' => $from, 'to' => $to, 'final' => $to < $today,
+                'n_days' => (int)(new DateTime($from))->diff(new DateTime($to))->days + 1];
+        if ($from > $today) { $out[] = $row + ['started' => false]; continue; }
+        $days = [];
+        try {
+            $by = shadow_collect($pdo, $from, $to, $model);
+            foreach (shadow_settled_counts($pdo, $from, $to) as $d => $n) $days[$d] = ['settled' => $n, 'cmp' => []];
+            foreach ($by as $d => $races) {
+                $days[$d] = ['settled' => $days[$d]['settled'] ?? count($races), 'cmp' => array_map('shadow_compare_race', $races)];
+            }
+        } catch (PDOException $e) { /* テーブル未作成 */ }
+        $out[] = $row + ['started' => true] + shadow_judge_core($days);
+    }
+    return $out;
 }

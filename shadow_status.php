@@ -4,6 +4,7 @@
  * 1. 較正済み v3w(案A)の影運用と本番を、同じレースで比べた成績(shadow_cal_lib.php の shadow_report)
  * 2. 締切前オッズの保存件数(odds_snapshot_lib.php。日別)
  * 3. DB のテーブル別サイズと、odds_snapshots / shadow_predictions の容量の見込み
+ * 4. 本番への切り替えの判定(docs/shadow_v3w_cal_20261205.md §5。shadow_judge)
  *
  * 呼び出し: ?api_key=xxx&from=YYYY-MM-DD&to=YYYY-MM-DD(既定: 影運用の初日〜本日)。管理者ログインでも可。
  */
@@ -26,6 +27,7 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d
 
 $pdo = get_db();
 $report = shadow_report($pdo, $from, $to);
+$judge  = shadow_judge($pdo, date('Y-m-d'));   // 切り替えの判定(期間は固定。from/to に関係なく §5 の期間で計算)
 $snap   = odds_snapshot_daily_counts($pdo, $from, $to);
 $sizes  = db_table_sizes($pdo);
 
@@ -55,6 +57,7 @@ foreach ($sizes as $s) $db_total += $s['total_mb'];
 av_output([
     'from' => $from, 'to' => $to,
     'shadow' => $report,
+    'judge' => $judge,
     'odds_snapshots_daily' => $snap,
     'db' => ['total_mb' => round($db_total, 1), 'tables' => $sizes, 'projection' => $proj],
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT, 'shadow_status', $AV_PAGE);
