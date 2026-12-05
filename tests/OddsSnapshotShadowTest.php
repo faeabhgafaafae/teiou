@@ -244,7 +244,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertSame(1, $rep['total']['shadow']['races']);
         $this->assertSame(100.0, $rep['total']['prod']['roi']);
         $this->assertSame(100.0, $rep['total']['prod']['top1']);
-        $this->assertSame(['saved' => 2, 'pre_deadline' => 1], $rep['saved']['2026-12-05']);
+        $this->assertSame(['saved' => 2, 'pre_deadline' => 1, 'with_strategies' => 2], $rep['saved']['2026-12-05']);
         $this->assertSame('2026-12-05 10:00:00', $rep['started_at']);
         $this->assertContains('1-2-3', $sh['combos']);
         $this->assertSame(100.0, $rep['total']['shadow']['hit']);
@@ -370,6 +370,7 @@ final class OddsSnapshotShadowTest extends TestCase
             }
             $this->pdo->prepare("INSERT INTO odds_3t VALUES (?, '1-2-3', 7.0)")->execute([$id]);
         }
+        $this->assertSame(['saved' => 2, 'pre_deadline' => 2, 'with_strategies' => 2], shadow_report($this->pdo, '2026-12-06', '2026-12-06')['saved']['2026-12-06']);
         $st = shadow_report($this->pdo, '2026-12-06', '2026-12-06')['total']['strategies'];
         $this->assertSame(2, $st['的中特化']['races']);
         $this->assertSame(1, $st['絞り込み']['races']);

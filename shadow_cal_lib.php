@@ -340,14 +340,21 @@ function shadow_report(PDO $pdo, string $from, string $to, string $model = SHADO
                       'strategies' => shadow_summarize_strategies($cmp)];
     }
     $saved = [];
-    try {
-        $st = $pdo->prepare("SELECT r.date, COUNT(*) AS n,
-                                    SUM(CASE WHEN sh.created_at <= TIMESTAMP(r.date, r.scheduled_time) THEN 1 ELSE 0 END) AS pre
-                             FROM shadow_predictions sh JOIN races r ON r.id = sh.race_id
-                             WHERE sh.model = ? AND r.date BETWEEN ? AND ? GROUP BY r.date ORDER BY r.date");
-        $st->execute([$model, $from, $to]);
-        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $saved[$r['date']] = ['saved' => (int)$r['n'], 'pre_deadline' => (int)$r['pre']];
-    } catch (PDOException $e) {}
+    // with_strategies = バランス・絞り込みも保存された行(strat_json。12-05 夜〜)。列が無い間は数えない
+    foreach (["SUM(CASE WHEN sh.strat_json IS NOT NULL THEN 1 ELSE 0 END)", "0"] as $ws) {
+        try {
+            $st = $pdo->prepare("SELECT r.date, COUNT(*) AS n,
+                                        SUM(CASE WHEN sh.created_at <= TIMESTAMP(r.date, r.scheduled_time) THEN 1 ELSE 0 END) AS pre,
+                                        $ws AS ws
+                                 FROM shadow_predictions sh JOIN races r ON r.id = sh.race_id
+                                 WHERE sh.model = ? AND r.date BETWEEN ? AND ? GROUP BY r.date ORDER BY r.date");
+            $st->execute([$model, $from, $to]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $saved[$r['date']] = ['saved' => (int)$r['n'], 'pre_deadline' => (int)$r['pre'], 'with_strategies' => (int)$r['ws']];
+            }
+            break;
+        } catch (PDOException $e) {}
+    }
     $started = null;
     try {
         $st = $pdo->prepare('SELECT MIN(created_at) FROM shadow_predictions WHERE model = ?');

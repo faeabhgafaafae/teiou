@@ -577,10 +577,10 @@ function av_view_shadow_status(array $d): string {
     foreach ($d['odds_snapshots_daily'] as $date => $c) {
         $sv = $r['saved'][$date] ?? null;
         $rows[] = [av_e($date), av_int($c['races']), av_int($c['pred']), av_int($c['pred_with_odds']), av_int($c['last']), av_int($c['last_120']),
-                   $sv ? av_int($sv['saved']) : '-', $sv ? av_int($sv['pre_deadline']) : '-'];
+                   $sv ? av_int($sv['saved']) : '-', $sv ? av_int($sv['pre_deadline']) : '-', $sv ? av_int($sv['with_strategies'] ?? 0) : '-'];
     }
-    $out .= av_section('保存件数(日別)', '買い目時 = 買い目を保存した時点のオッズ(うちオッズあり)/ 締切前最終 = 締切前に最後に取れたオッズ(うち120通りそろい)/ 影運用 = 影運用の予想(うち締切前に作成)。',
-        av_table([['日付', 'l'], ['出走表のレース'], ['買い目時'], ['うちオッズあり'], ['締切前最終'], ['うち120通り'], ['影運用'], ['うち締切前']], $rows, true));
+    $out .= av_section('保存件数(日別)', '買い目時 = 買い目を保存した時点のオッズ(うちオッズあり)/ 締切前最終 = 締切前に最後に取れたオッズ(うち120通りそろい)/ 影運用 = 影運用の予想(うち締切前に作成 / うちバランス・絞り込みも保存)。',
+        av_table([['日付', 'l'], ['出走表のレース'], ['買い目時'], ['うちオッズあり'], ['締切前最終'], ['うち120通り'], ['影運用'], ['うち締切前'], ['うち3戦略']], $rows, true));
 
     $db = $d['db'];
     $rows = [];
