@@ -2,8 +2,8 @@
 /**
  * save_lane_status.php — 艇の印(欠場 K0/K1・フライング F・出遅れ L0/L1・失格 S0〜S2 など)を race_lane_status に保存する(2026-12-06〜)。
  * download_results.py が成績ファイル(mbrace の K ファイル)の、着順が数字でない行から送る。
- * 影運用の比較で、3連単の返還(K・F・L の艇を含む組)を公式の扱いに合わせるため(docs/shadow_v3w_cal_20261205.md §5 追記3)。
- * 清算(strategy_results)には触らない。
+ * 影運用の比較で、3連単の返還(K・F・L の艇を含む組)を公式の扱いに合わせるため(docs の影運用メモ §5 追記3)。
+ * 本番の清算の表には触らない。
  *
  * POST JSON: {"api_key":"...", "date":"YYYY-MM-DD", "statuses":[{"date","venue","race_no","lane","player_id","code"}, ...]}
  * 0件の日も lane_status_days に「取り込み済み」と記録する(印が無い = 返還なし、と区別するため)。

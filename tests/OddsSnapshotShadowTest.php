@@ -374,7 +374,7 @@ final class OddsSnapshotShadowTest extends TestCase
                       '一撃重視' => '10:00:00'];
             foreach ($types as $t => $hms) {
                 if ($hms === null) continue;
-                $this->pdo->prepare("INSERT INTO strategies (race_id, strategy_type, combinations, created_at) VALUES (?, ?, '[]', ?)")
+                $this->pdo->prepare("INSERT INTO strategies (race_id, strategy_type, combinations, created_at) VALUES (?, ?, '[\"1-3-2\"]', ?)")
                     ->execute([$id, $t, "2026-12-06 $hms"]);
                 $sid = (int)$this->pdo->lastInsertId();
                 $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, ?, 0, 0, 1800)')->execute([$sid, $id]);
