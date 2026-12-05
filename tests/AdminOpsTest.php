@@ -36,7 +36,7 @@ final class AdminOpsTest extends TestCase
     public function test_issues_overlapping_period(): void
     {
         $types = fn(array $xs) => array_column($xs, 'type');
-        $this->assertSame(['leak', 'gap'], $types(data_quality_issues('2026-06-29', '2026-10-08')));
+        $this->assertSame(['leak', 'gap', 'mislabel'], $types(data_quality_issues('2026-06-29', '2026-10-08')));   // mislabel は 06-18〜07-06
         $this->assertSame(['gap'], $types(data_quality_issues('2026-09-09', '2026-10-08', ['gap'])));
         $this->assertSame(['leak'], $types(data_quality_issues('2026-09-28', '2026-09-28')), '期間の終端日を含む');
         $this->assertSame([], data_quality_issues('2026-09-29', '2026-10-04'), 'リーク後・欠損前は該当なし');
