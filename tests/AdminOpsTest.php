@@ -75,7 +75,7 @@ final class AdminOpsTest extends TestCase
         $pdo = new MysqlCompatPdo('sqlite::memory:');   // TIMESTAMP(date, time)(pre_deadline_sql)を SQLite に読み替える
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         foreach ([
-            'CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, venue TEXT DEFAULT '桐生')',
+            "CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, venue TEXT DEFAULT '桐生')",
             'CREATE TABLE entries (race_id INTEGER, lane INTEGER, player_id INTEGER)',
             'CREATE TABLE results (race_id INTEGER, lane INTEGER, player_id INTEGER, actual_rank INTEGER)',
             'CREATE TABLE predictions (race_id INTEGER, player_id INTEGER, predicted_rank INTEGER)',
