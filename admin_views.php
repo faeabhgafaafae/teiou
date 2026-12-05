@@ -487,3 +487,62 @@ function av_view_export_lr_stats(array $d): string {
             '「出力対象」= 出走表と着順(1着)がそろい学習用CSVに含められるレース。赤い行は一部のレースが出力されない日×会場。',
             av_table([['日付', 'l'], ['会場', 'l'], ['レース数'], ['出力対象'], ['出力率']], $rows, true));
 }
+
+// ═══════════ shadow_status.php(影運用・締切前オッズ。2026-12-05〜) ═══════════════
+
+/** 影運用と本番の比較表の行(本番・影・差)。$t = ['prod'=>summary, 'shadow'=>summary] */
+function av_shadow_rows(array $t): array {
+    $p = $t['prod']; $s = $t['shadow'];
+    $d = function ($a, $b, int $dec = 1, string $unit = 'pt') {
+        return ($a === null || $b === null) ? '-' : av_e(sprintf('%+.' . $dec . 'f', $a - $b) . $unit);
+    };
+    return [
+        ['本番 v3w', av_int($p['races']), av_pct($p['top1']), av_pct($p['hit']), av_pct($p['roi']), av_num($p['ll'], 4)],
+        ['影 較正済み v3w(案A)', av_int($s['races']), av_pct($s['top1']), av_pct($s['hit']), av_pct($s['roi']), av_num($s['ll'], 4)],
+        ['class' => 'total', 'cells' => ['差(影 − 本番)', '', $d($s['top1'], $p['top1']), $d($s['hit'], $p['hit']),
+                                          $d($s['roi'], $p['roi']), $d($s['ll'], $p['ll'], 4, '')]],
+    ];
+}
+
+const AV_SHADOW_COLS = [['モデル', 'l'], ['レース数'], ['予想1位の1着率'], ['的中特化 的中率'], ['的中特化 回収率'], ['1着確率の log loss']];
+
+function av_view_shadow_status(array $d): string {
+    $r = $d['shadow'];
+    $out = '<p class="av-desc">影運用の開始: ' . av_e($r['started_at'] ?? '未開始') . '(モデル名 ' . av_e($r['model'])
+        . ')。本番の的中特化と影運用の両方が締切前に作られ、結果が確定したレースだけを比べます。'
+        . '賭け金はどちらも本番と同じ確率比例の傾斜配分、払戻は本番の清算と同じ odds_3t のオッズで計算。log loss は小さいほど良い。</p>';
+    $out .= av_section('期間合計', '数日〜数週間の差は誤差の範囲です(実験では4日分で 1着率 ±5pt・回収率 ±19pt 程度の幅)。',
+        av_table(AV_SHADOW_COLS, av_shadow_rows($r['total'])));
+    $rows = [];
+    foreach ($r['daily'] as $date => $t) {
+        $p = $t['prod']; $s = $t['shadow'];
+        $rows[] = [av_e($date), av_int($p['races']), av_pct($p['top1']), av_pct($s['top1']), av_pct($p['hit']), av_pct($s['hit']),
+                   av_pct($p['roi']), av_pct($s['roi']), av_num($p['ll'], 4), av_num($s['ll'], 4)];
+    }
+    $out .= av_section('日別', '', av_table([['日付', 'l'], ['レース数'], ['1着率 本番'], ['1着率 影'], ['的中率 本番'], ['的中率 影'],
+        ['回収率 本番'], ['回収率 影'], ['log loss 本番'], ['log loss 影']], $rows, true));
+
+    $rows = [];
+    foreach ($d['odds_snapshots_daily'] as $date => $c) {
+        $sv = $r['saved'][$date] ?? null;
+        $rows[] = [av_e($date), av_int($c['races']), av_int($c['pred']), av_int($c['pred_with_odds']), av_int($c['last']), av_int($c['last_120']),
+                   $sv ? av_int($sv['saved']) : '-', $sv ? av_int($sv['pre_deadline']) : '-'];
+    }
+    $out .= av_section('保存件数(日別)', '買い目時 = 買い目を保存した時点のオッズ(うちオッズあり)/ 締切前最終 = 締切前に最後に取れたオッズ(うち120通りそろい)/ 影運用 = 影運用の予想(うち締切前に作成)。',
+        av_table([['日付', 'l'], ['出走表のレース'], ['買い目時'], ['うちオッズあり'], ['締切前最終'], ['うち120通り'], ['影運用'], ['うち締切前']], $rows, true));
+
+    $db = $d['db'];
+    $rows = [];
+    foreach ($db['tables'] as $t => $s) {
+        $rows[] = [av_e($t), av_int($s['rows']), av_num($s['data_mb'], 2), av_num($s['index_mb'], 2), av_num($s['total_mb'], 2)];
+    }
+    $proj = '';
+    foreach ($db['projection'] as $t => $p) {
+        if (!is_array($p)) continue;
+        $proj .= '<p class="av-desc">' . av_e($t) . ': 1行 約' . av_int($p['bytes_per_row']) . 'バイト × 1日 ' . av_num($p['rows_per_day'], 1)
+            . '行 → 1日 ' . av_num($p['per_day_mb'], 2) . 'MB / 30日 ' . av_num($p['per_month_mb'], 1) . 'MB / 1年 ' . av_num($p['per_year_mb'], 1) . 'MB</p>';
+    }
+    $out .= av_section('DB 容量', 'DB 全体 ' . av_num($db['total_mb'], 1) . 'MB(information_schema の概算)。', $proj . av_table(
+        [['テーブル', 'l'], ['行数(概算)'], ['データ MB'], ['索引 MB'], ['合計 MB']], $rows, true));
+    return $out;
+}

@@ -248,14 +248,33 @@ usort($scores, function($a, $b) {
 // 戦略・画面表示の参照モデルは model_switch.php で切り替える。v2 / v3w とも常に両方を保存し、
 // 定数を戻すだけで切り替え前に戻せるようにしている。
 $v3_results = [];
+$v3_inputs  = [];
 try {
+    $v3_inputs  = build_v3_inputs($pdo, $entries, $date, $venue);
     $v3_results = PredictV3::score_race(
-        build_v3_inputs($pdo, $entries, $date, $venue),
+        $v3_inputs,
         ['wind_speed' => $race['wind_speed'], 'wave_height' => $race['wave_height']]
     );
 } catch (Exception $e) {
     $v3_results = []; // v3w が計算できなくても v2 の予測・戦略(フォールバック)は継続
 }
+
+// 較正済み v3w(比較実験の案A)の影運用(2026-12-05〜。shadow_cal_lib.php)。本番の予想・買い目・表示・応答には使わず、
+// shadow_predictions に別モデル名で保存するだけ。本番の買い目を保存した後に呼ぶ(同じオッズ・同じタイミング)。
+$save_shadow = function () use ($pdo, $race_id, $v3_inputs, $date) {
+    if (!$v3_inputs) return;
+    try {
+        require_once __DIR__ . '/shadow_cal_lib.php';
+        $odds_map = [];
+        $os = $pdo->prepare('SELECT combo, odds FROM odds_3t WHERE race_id = ?');
+        $os->execute([(int)$race_id]);
+        foreach ($os->fetchAll(PDO::FETCH_ASSOC) as $o) $odds_map[$o['combo']] = (float)$o['odds'];
+        // 係数は「風速・波高を学習時の中央値に固定した v3w」の確率で推定したため、同じ条件で計算する
+        $base = PredictV3::score_race($v3_inputs, ['wind_speed' => null, 'wave_height' => null]);
+        $sh = shadow_cal_build($base, $odds_map, $date);
+        if ($sh) shadow_persist($pdo, (int)$race_id, $sh);
+    } catch (Throwable $e) { /* 影運用の失敗は本番に影響させない */ }
+};
 
 // 予測結果をDBに保存し、戦略買い目を自動生成する。
 // 結果確定済みレースは保存も買い目再生成もしない(prediction_guard_lib.php)。
@@ -272,6 +291,7 @@ if (persist_predictions($pdo, (int)$race_id, $scores)) {
     } catch (Exception $e) {
         // strategies テーブル未作成時など非致命的エラーは無視
     }
+    $save_shadow();
     $display_model = 'v2';
     $display       = [];
     if (PREDICTION_DISPLAY_MODEL === 'v3w' && $date >= V3W_PREDICTIONS_FROM && count($v3_results) === count($scores)) {
@@ -289,6 +309,7 @@ if (persist_predictions($pdo, (int)$race_id, $scores)) {
     if (!race_is_settled($pdo, (int)$race_id)) {
         try { persist_v3_predictions($pdo, (int)$race_id, $v3_results); } catch (Exception $e) {}
         try { generate_and_save_strategies($pdo, (int)$race_id); } catch (Exception $e) {}
+        $save_shadow();
     }
     $scores  = overlay_stored_predictions($scores, fetch_stored_predictions($pdo, (int)$race_id));
     $display = load_display_predictions($pdo, (int)$race_id, $date, $display_model);

@@ -30,6 +30,7 @@
 
 require_once __DIR__ . '/prediction_guard_lib.php';
 require_once __DIR__ . '/model_switch.php';
+require_once __DIR__ . '/odds_snapshot_lib.php';
 
 // オッズフィルタ閾値（必要に応じて調整）
 // 2026-09-03: バランス上限を25→100倍に変更。25倍上限はv2順位の中穴的中(25-100倍帯)を
@@ -521,6 +522,11 @@ function generate_and_save_strategies(PDO $pdo, int $race_id): array {
             'model_ref'     => $model_ref,
             'total_cost'    => $b['total_cost'],
         ];
+    }
+
+    // 買い目を作った時点のオッズを残す(odds_snapshot_lib.php。kind='pred')。買い目・清算には影響しない
+    if ($saved) {
+        try { odds_snapshot_save_pred($pdo, $race_id, $odds_map); } catch (Exception $e) { /* 保存失敗は無視 */ }
     }
 
     return $saved;

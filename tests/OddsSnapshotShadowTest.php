@@ -1,0 +1,312 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../odds_snapshot_lib.php';
+require_once __DIR__ . '/../shadow_cal_lib.php';
+require_once __DIR__ . '/../admin_views.php';
+
+/**
+ * 2026-12-05〜
+ *  1. 締切前オッズの保存(odds_snapshot_lib.php): 買い目を作った時点(pred)と締切前の最終(last)を1回分ずつ
+ *  2. 較正済み v3w(実験の案A)の影運用(shadow_cal_lib.php): 計算・保存規則・本番との比較集計
+ *  3. どちらも本番の買い目・公開の成績・表示を変えないこと
+ */
+final class OddsSnapshotShadowTest extends TestCase
+{
+    private PDO $pdo;
+
+    protected function setUp(): void
+    {
+        $this->pdo = new MysqlCompatPdo('sqlite::memory:');
+        $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->pdo->exec('CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, venue TEXT, race_no INTEGER,
+            scheduled_time TEXT, odds_updated_at TEXT)');
+        $this->pdo->exec('CREATE TABLE results (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, lane INTEGER,
+            player_id INTEGER, actual_rank INTEGER, UNIQUE (race_id, lane))');
+        $this->pdo->exec('CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, lane INTEGER, player_id INTEGER)');
+        $this->pdo->exec('CREATE TABLE predictions (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, player_id INTEGER,
+            predicted_rank INTEGER, score_total REAL, score_ability REAL, score_course REAL, score_today REAL,
+            score_weather REAL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, player_id))');
+        $this->pdo->exec('CREATE TABLE predictions_v2 (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, player_id INTEGER,
+            predicted_rank INTEGER, win_probability REAL, created_at TEXT, UNIQUE (race_id, player_id))');
+        $this->pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, strategy_type TEXT,
+            combinations TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, strategy_type))');
+        $this->pdo->exec('CREATE TABLE strategy_results (id INTEGER PRIMARY KEY AUTOINCREMENT, strategy_id INTEGER, race_id INTEGER,
+            is_hit INTEGER, payout INTEGER, cost INTEGER)');
+        $this->pdo->exec('CREATE TABLE odds_3t (race_id INTEGER, combo TEXT, odds REAL)');
+    }
+
+    private function addRace(int $id, string $date = '2026-12-05', string $hhmm = '10:30'): void
+    {
+        $this->pdo->prepare("INSERT INTO races (id, date, venue, race_no, scheduled_time, odds_updated_at) VALUES (?, ?, '桐生', 1, ?, ?)")
+            ->execute([$id, $date, $hhmm, "$date 09:55:00"]);
+        for ($lane = 1; $lane <= 6; $lane++) {
+            $this->pdo->prepare('INSERT INTO entries (race_id, lane, player_id) VALUES (?, ?, ?)')->execute([$id, $lane, 5000 + $lane]);
+        }
+    }
+
+    private function allOdds(): array
+    {
+        $o = [];
+        $k = 0;
+        foreach (range(1, 6) as $a) foreach (range(1, 6) as $b) foreach (range(1, 6) as $c) {
+            if ($a !== $b && $b !== $c && $a !== $c) $o["$a-$b-$c"] = 5.0 + $k++;
+        }
+        return $o;
+    }
+
+    private function v3Results(array $probs): array
+    {
+        $out = [];
+        arsort($probs);
+        $rank = 1;
+        foreach ($probs as $lane => $p) {
+            $out[5000 + $lane] = ['lane' => $lane, 'player_id' => 5000 + $lane, 'probability' => $p, 'predicted_rank' => $rank++];
+        }
+        return $out;
+    }
+
+    // ── 1. 締切前オッズ ───────────────────────────────────────
+
+    public function test_last_snapshot_saved_only_before_deadline_and_overwritten(): void
+    {
+        $this->addRace(1);
+        $this->assertTrue(odds_snapshot_save_last($this->pdo, 1, ['1-2-3' => 12.3, '1-3-2' => '20.5'], '2026-12-05 10:00:00'));
+        $this->assertTrue(odds_snapshot_save_last($this->pdo, 1, $this->allOdds(), '2026-12-05 10:29:00'));
+        $s = odds_snapshot_get($this->pdo, 1, 'last');
+        $this->assertSame(120, $s['n_combos'], '最後に取れた分で上書き(1レース1行)');
+        $this->assertSame('2026-12-05 10:29:00', $s['odds_fetched_at']);
+        $this->assertEquals(5.0, $s['odds']['1-2-3']);
+
+        // 締切後の取得は残さない(締切前の最終が残る)
+        $this->assertFalse(odds_snapshot_save_last($this->pdo, 1, ['1-2-3' => 99.9], '2026-12-05 10:31:00'));
+        $this->assertSame(120, odds_snapshot_get($this->pdo, 1, 'last')['n_combos']);
+        $this->assertSame(1, (int)$this->pdo->query('SELECT COUNT(*) FROM odds_snapshots')->fetchColumn());
+        $this->assertFalse(odds_snapshot_save_last($this->pdo, 1, [], '2026-12-05 10:00:00'), '空なら何もしない');
+    }
+
+    public function test_normalize_drops_invalid_entries(): void
+    {
+        $n = odds_snapshot_normalize(['1-3-2' => '20.55', '1-2-3' => 12, 'x' => 3, '1-2-7' => 3, '2-1-3' => null, '2-1-4' => '-']);
+        $this->assertSame(['1-2-3' => 12.0, '1-3-2' => 20.6], $n);
+    }
+
+    public function test_pred_snapshot_saved_with_strategies_and_strategies_unchanged(): void
+    {
+        $this->addRace(1, '2999-01-01');
+        foreach ($this->allOdds() as $c => $o) {
+            $this->pdo->prepare('INSERT INTO odds_3t VALUES (1, ?, ?)')->execute([$c, $o]);
+        }
+        $probs = [1 => 0.40, 2 => 0.20, 3 => 0.15, 4 => 0.12, 5 => 0.08, 6 => 0.05];
+        $scores = [];
+        foreach ([1, 2, 3, 4, 5, 6] as $i => $lane) {
+            $scores[] = ['lane' => $lane, 'player_id' => 5000 + $lane, 'predicted_rank' => $i + 1, 'score_total' => $probs[$lane] * 100,
+                         'score_ability' => 0, 'score_course' => 0, 'score_today' => 0, 'score_weather' => 0];
+        }
+        persist_predictions($this->pdo, 1, $scores);
+        $saved = generate_and_save_strategies($this->pdo, 1);
+        $this->assertCount(4, $saved);
+
+        // 買い目は保存の有無に関係なく、同じ入力の build_strategies と同じ
+        $expect = build_strategies([1, 2, 3, 4, 5, 6], $probs, true, $this->allOdds(), '2999-01-01');
+        foreach ($saved as $s) {
+            $this->assertSame($expect[$s['strategy_type']]['combinations'], $s['combinations'], $s['strategy_type']);
+        }
+        $snap = odds_snapshot_get($this->pdo, 1, 'pred');
+        $this->assertSame(120, $snap['n_combos'], '買い目生成が読んだオッズをそのまま残す');
+        $this->assertSame('2999-01-01 09:55:00', $snap['odds_fetched_at'], '取得時刻は races.odds_updated_at');
+    }
+
+    public function test_daily_counts_and_projection(): void
+    {
+        $this->addRace(1);
+        $this->addRace(2);
+        odds_snapshot_save($this->pdo, 1, 'pred', $this->allOdds(), null);
+        odds_snapshot_save($this->pdo, 2, 'pred', [], null);
+        odds_snapshot_save_last($this->pdo, 1, $this->allOdds(), '2026-12-05 10:00:00');
+        $c = odds_snapshot_daily_counts($this->pdo, '2026-12-05', '2026-12-05')['2026-12-05'];
+        $this->assertSame(['races' => 2, 'pred' => 2, 'pred_with_odds' => 1, 'last' => 1, 'last_120' => 1], $c);
+        $p = odds_snapshot_projection(3000, 350);
+        $this->assertSame(1.0, $p['per_day_mb']);
+        $this->assertSame(365.5, $p['per_year_mb']);
+    }
+
+    // ── 2. 影運用 ─────────────────────────────────────────────
+
+    public function test_calibration_matches_formula(): void
+    {
+        $p = [1 => 0.28, 2 => 0.18, 3 => 0.17, 4 => 0.15, 5 => 0.12, 6 => 0.10];
+        $q = shadow_cal_probs($p);
+        $this->assertEqualsWithDelta(1.0, array_sum($q), 1e-12);
+        // p^γ × exp(c_枠) を合計1にしたもの
+        $w = [];
+        foreach ($p as $l => $v) $w[$l] = pow($v, SHADOW_CAL_PARAMS[0]) * exp($l === 1 ? 0.0 : SHADOW_CAL_PARAMS[$l - 1]);
+        $s = array_sum($w);
+        foreach ($p as $l => $v) $this->assertEqualsWithDelta($w[$l] / $s, $q[$l], 1e-12, "枠$l");
+        $this->assertGreaterThan(0.5, $q[1], '平たすぎる v3w の1号艇を実際の水準(約55%)へ寄せる');
+        // 欠場で5艇でも合計1
+        unset($p[4]);
+        $this->assertEqualsWithDelta(1.0, array_sum(shadow_cal_probs($p)), 1e-12);
+        $this->assertArrayNotHasKey(4, shadow_cal_probs($p));
+        // 係数は最終確認で使った値(final_output.txt)
+        $this->assertSame(2.015070425398903, SHADOW_CAL_PARAMS[0]);
+        $this->assertSame('v3w_cal_a', SHADOW_CAL_MODEL);
+    }
+
+    public function test_calibration_can_reorder_and_tokka_uses_production_rules(): void
+    {
+        // 2号艇がわずかに上でも、枠別係数で1号艇が1位になる
+        $sh = shadow_cal_build($this->v3Results([1 => 0.20, 2 => 0.21, 3 => 0.17, 4 => 0.16, 5 => 0.14, 6 => 0.12]), [], '2026-12-05');
+        $this->assertSame(1, $sh['lanes'][0]);
+        $this->assertCount(TOKKA_POINTS, $sh['combos']);
+        $this->assertSame('prob', $sh['stake_scheme']);
+        $this->assertSame(TOKKA_POINTS * STAKE_UNIT, array_sum($sh['stakes']), '本番と同じ確率比例の傾斜配分');
+        $expect = build_strategies($sh['lanes'], $sh['probs'], true, [], '2026-12-05')['的中特化'];
+        $this->assertSame($expect['combinations'], $sh['combos']);
+        $this->assertSame($expect['stakes'], $sh['stakes']);
+        foreach ($sh['combos'] as $c) {
+            foreach (explode('-', $c) as $l) $this->assertContains((int)$l, array_slice($sh['lanes'], 0, TOKKA_POOL_SIZE));
+        }
+        $this->assertNull(shadow_cal_build($this->v3Results([1 => 0.6, 2 => 0.4])));
+    }
+
+    public function test_shadow_persist_follows_production_freeze_rules(): void
+    {
+        $this->addRace(1);
+        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]));
+        $this->assertTrue(shadow_persist($this->pdo, 1, $sh, SHADOW_CAL_MODEL, '2026-12-05 10:00:00'));
+        $sh2 = shadow_cal_build($this->v3Results([2 => 0.5, 1 => 0.2, 3 => 0.1, 4 => 0.1, 5 => 0.05, 6 => 0.05]));
+        $this->assertTrue(shadow_persist($this->pdo, 1, $sh2, SHADOW_CAL_MODEL, '2026-12-05 10:20:00'), '締切前は上書き');
+        $row = $this->pdo->query('SELECT * FROM shadow_predictions')->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('2026-12-05 10:00:00', $row['created_at'], '作成時刻は最初の保存');
+        $this->assertSame('2026-12-05 10:20:00', $row['updated_at']);
+        $this->assertSame(2, json_decode($row['lanes'], true)[0]);
+
+        $this->assertFalse(shadow_persist($this->pdo, 1, $sh, SHADOW_CAL_MODEL, '2026-12-05 10:31:00'), '締切後は上書きしない');
+        $this->assertSame(2, json_decode($this->pdo->query('SELECT lanes FROM shadow_predictions')->fetchColumn(), true)[0]);
+
+        // 締切前に作れなかったレースは締切後(結果取込み前)に補完する(本番の夜バッチと同じ)
+        $this->addRace(2);
+        $this->assertTrue(shadow_persist($this->pdo, 2, $sh, SHADOW_CAL_MODEL, '2026-12-05 21:00:00'));
+        // 結果確定済みには書かない
+        $this->addRace(3);
+        $this->pdo->exec('INSERT INTO results (race_id, lane, player_id, actual_rank) VALUES (3, 1, 5001, 1)');
+        $this->assertFalse(shadow_persist($this->pdo, 3, $sh, SHADOW_CAL_MODEL, '2026-12-05 10:00:00'));
+        $this->assertSame(2, (int)$this->pdo->query('SELECT COUNT(*) FROM shadow_predictions')->fetchColumn());
+    }
+
+    public function test_compare_race_and_summary(): void
+    {
+        $r = [
+            'finish' => [1 => 1, 2 => 2, 3 => 3], 'win_odds' => 8.5,
+            'prod' => ['top_lane' => 2, 'p_winner' => 0.25, 'tokka_hit' => 0, 'tokka_cost' => 9000, 'tokka_payout' => 0],
+            'shadow' => ['lanes' => [1, 2, 3, 4, 5, 6], 'probs' => [1 => 0.5, 2 => 0.2, 3 => 0.1, 4 => 0.1, 5 => 0.05, 6 => 0.05],
+                         'combos' => ['1-2-3', '1-3-2'], 'stakes' => [600, 400]],
+        ];
+        $c = shadow_compare_race($r);
+        $this->assertSame(['top1' => 1, 'hit' => 1, 'cost' => 1000, 'payout' => 5100], array_diff_key($c['shadow'], ['ll' => 0]));
+        $this->assertEqualsWithDelta(-log(0.5), $c['shadow']['ll'], 1e-12);
+        $this->assertSame(0, $c['prod']['top1']);
+        $this->assertEqualsWithDelta(-log(0.25), $c['prod']['ll'], 1e-12);
+
+        $s = shadow_summarize([$c, $c], 'shadow');
+        $this->assertSame(2, $s['races']);
+        $this->assertSame(100.0, $s['top1']);
+        $this->assertSame(510.0, $s['roi']);
+        $this->assertSame(null, shadow_summarize([], 'prod')['roi']);
+    }
+
+    public function test_report_compares_same_races_created_before_deadline(): void
+    {
+        foreach ([1, 2] as $id) {
+            $this->addRace($id);
+            foreach ([1, 2, 3] as $rk) {
+                $this->pdo->prepare('INSERT INTO results (race_id, lane, player_id, actual_rank) VALUES (?, ?, ?, ?)')->execute([$id, $rk, 5000 + $rk, $rk]);
+            }
+            foreach ([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1] as $lane => $p) {
+                $this->pdo->prepare('INSERT INTO predictions_v2 (race_id, player_id, predicted_rank, win_probability) VALUES (?, ?, ?, ?)')
+                    ->execute([$id, 5000 + $lane, $lane, $p]);
+            }
+            $this->pdo->prepare("INSERT INTO strategies (id, race_id, strategy_type, combinations, created_at) VALUES (?, ?, '的中特化', '[]', ?)")
+                ->execute([$id, $id, '2026-12-05 10:00:00']);
+            $this->pdo->prepare('INSERT INTO strategy_results (strategy_id, race_id, is_hit, payout, cost) VALUES (?, ?, 1, 9000, 9000)')->execute([$id, $id]);
+            $this->pdo->prepare("INSERT INTO odds_3t VALUES (?, '1-2-3', 7.0)")->execute([$id]);
+        }
+        $sh = shadow_cal_build($this->v3Results([1 => 0.3, 2 => 0.2, 3 => 0.15, 4 => 0.15, 5 => 0.1, 6 => 0.1]));
+        shadow_persist($this->pdo, 1, $sh, SHADOW_CAL_MODEL, '2026-12-05 10:00:00');   // 締切前
+        shadow_persist($this->pdo, 2, $sh, SHADOW_CAL_MODEL, '2026-12-05 11:00:00');   // 締切後に作成 → 比較から除く
+
+        $rep = shadow_report($this->pdo, '2026-12-05', '2026-12-05');
+        $this->assertSame(1, $rep['total']['prod']['races']);
+        $this->assertSame(1, $rep['total']['shadow']['races']);
+        $this->assertSame(100.0, $rep['total']['prod']['roi']);
+        $this->assertSame(100.0, $rep['total']['prod']['top1']);
+        $this->assertSame(['saved' => 2, 'pre_deadline' => 1], $rep['saved']['2026-12-05']);
+        $this->assertSame('2026-12-05 10:00:00', $rep['started_at']);
+        $this->assertContains('1-2-3', $sh['combos']);
+        $this->assertSame(100.0, $rep['total']['shadow']['hit']);
+    }
+
+    // ── 3. 本番を変えない(静的) ──────────────────────────────
+
+    private function src(string $f): string
+    {
+        return file_get_contents(dirname(__DIR__) . '/' . $f);
+    }
+
+    public function test_shadow_is_not_used_by_public_pages_or_production_strategies(): void
+    {
+        $allowed = ['shadow_cal_lib.php', 'shadow_status.php', 'admin.php', 'admin_views.php', 'api_predict.php'];
+        foreach (glob(dirname(__DIR__) . '/*.{php,js,html}', GLOB_BRACE) as $p) {
+            $f = basename($p);
+            if (in_array($f, $allowed, true)) continue;
+            $s = file_get_contents($p);
+            $this->assertStringNotContainsString('shadow_predictions', $s, $f);
+            $this->assertStringNotContainsString('shadow_cal', $s, $f);
+            $this->assertStringNotContainsString('shadow_status', $s, $f);
+        }
+        $this->assertStringContainsString("require_admin_or_api_key(\$_GET['api_key'] ?? '')", $this->src('shadow_status.php'));
+        $this->assertDoesNotMatchRegularExpression('/\b(INSERT|UPDATE|DELETE)\b/', $this->src('shadow_status.php'), 'DB に書き込まない');
+
+        // api_predict.php: 影運用は本番の保存の後に呼ぶだけで、応答には入れない
+        $api = $this->src('api_predict.php');
+        $this->assertStringContainsString("} catch (Throwable \$e) { /* 影運用の失敗は本番に影響させない */ }", $api);
+        $this->assertStringContainsString("['wind_speed' => null, 'wave_height' => null]", $api);
+        $resp = substr($api, strrpos($api, 'echo json_encode(['));
+        $this->assertStringNotContainsString('shadow', $resp);
+        $this->assertSame(2, substr_count($api, '$save_shadow();'));
+        $this->assertLessThan(strpos($api, '$save_shadow();'), strpos($api, 'generate_and_save_strategies($pdo, (int)$race_id);'));
+    }
+
+    public function test_snapshot_hooks_do_not_block_production(): void
+    {
+        $gs = $this->src('generate_strategies.php');
+        $this->assertStringContainsString("try { odds_snapshot_save_pred(\$pdo, \$race_id, \$odds_map); } catch (Exception \$e)", $gs);
+        $io = $this->src('import_odds.php');
+        $this->assertStringContainsString('$snapshot_last = odds_snapshot_save_last($pdo, (int)$race_id, $odds);', $io);
+        $this->assertStringContainsString('} catch (Throwable $e) { /* 無視 */ }', $io);
+        $this->assertLessThan(strpos($io, 'odds_snapshot_save_last'), strpos($io, 'UPDATE races SET odds_updated_at'),
+            'オッズの取込みが終わってから保存する');
+    }
+    public function test_status_view_renders_comparison_counts_and_sizes(): void
+    {
+        $sum = fn($top1, $roi, $ll) => ['races' => 140, 'top1' => $top1, 'hit' => 55.0, 'cost' => 1260000, 'payout' => 1000000, 'roi' => $roi, 'll' => $ll];
+        $d = [
+            'shadow' => ['model' => 'v3w_cal_a', 'started_at' => '2026-12-05 12:00:00', 'from' => '2026-12-05', 'to' => '2026-12-06',
+                         'total' => ['prod' => $sum(54.3, 76.9, 1.4397), 'shadow' => $sum(57.1, 78.2, 1.2182)],
+                         'daily' => ['2026-12-05' => ['prod' => $sum(54.3, 76.9, 1.4397), 'shadow' => $sum(57.1, 78.2, 1.2182)]],
+                         'saved' => ['2026-12-05' => ['saved' => 150, 'pre_deadline' => 148]]],
+            'odds_snapshots_daily' => ['2026-12-05' => ['races' => 152, 'pred' => 150, 'pred_with_odds' => 149, 'last' => 151, 'last_120' => 150]],
+            'db' => ['total_mb' => 812.4, 'tables' => ['odds_3t' => ['rows' => 900000, 'data_mb' => 60.0, 'index_mb' => 40.0, 'total_mb' => 100.0]],
+                     'projection' => ['odds_snapshots' => ['bytes_per_row' => 3000, 'rows_per_day' => 301.0, 'per_day_mb' => 0.86,
+                                                           'per_month_mb' => 25.8, 'per_year_mb' => 314.0], 'odds_snapshots_json_avg_bytes' => 1700]],
+        ];
+        $text = html_entity_decode(strip_tags(str_replace('<', ' <', av_view_shadow_status($d))), ENT_QUOTES, 'UTF-8');
+        foreach (['2026-12-05 12:00:00', '影 較正済み v3w(案A)', '本番 v3w', '+2.8pt', '+1.3pt', '-0.2215', '57.1%', '148',
+                  '締切前最終', '1年 314.0MB', 'DB 全体 812.4MB', 'odds_3t'] as $w) {
+            $this->assertStringContainsString($w, $text, $w);
+        }
+        $this->assertStringNotContainsString('pred_with_odds', $text, '英語のキーを出さない');
+        $this->assertStringNotContainsString('`', $this->src('shadow_status.php'));
+    }
+}
