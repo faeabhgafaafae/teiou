@@ -11,6 +11,7 @@ final class MysqlCompatPdo extends PDO
         'odds_snapshots' => 'race_id, kind, bet_type',
         'race_lane_status' => 'race_id, lane',
         'lane_status_days' => 'date',
+        'strategy_results' => 'strategy_id',
     ];
 
     #[\ReturnTypeWillChange]

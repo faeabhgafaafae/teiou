@@ -143,7 +143,7 @@ final class HealthCheckTest extends TestCase
         $this->assertStringContainsString("if send_ok == 0 and not args.allow_empty:", $this->src('scrape_racelist.py'));
         $this->assertStringContainsString("if total_records == 0 and not args.allow_empty:", $this->src('download_results.py'));
         $this->assertStringContainsString('status_code == 404', $this->src('download_results.py'), '404(未公開)だけをスキップ扱い');
-        $this->assertStringContainsString('if odds_ok == 0:', $this->src('scrape_odds_all.py'));
+        $this->assertStringContainsString('if attempted > 0 and odds_ok == 0:', $this->src('scrape_odds_all.py'));   // 締切前で試みたのに0件なら失敗
         $this->assertStringContainsString('if n_all == 0:', $this->src('scrape_odds_all.py'), '当日のレースが DB に無いのは失敗');
         foreach (['scrape_boatrace.py', 'scrape_live.py'] as $f) {
             $this->assertStringContainsString('boatrace_http.blocked_total > 0', $this->src($f), "$f: 403 で1件も取れなければ失敗");

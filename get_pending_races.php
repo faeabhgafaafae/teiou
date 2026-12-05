@@ -28,7 +28,8 @@ try {
 if ($all) {
     $stmt = $pdo->prepare('
         SELECT id AS race_id, date, venue, race_no, scheduled_time,
-               TIMESTAMPDIFF(MINUTE, NOW(), CONCAT(date, " ", scheduled_time)) AS minutes_until_deadline
+               TIMESTAMPDIFF(MINUTE, NOW(), CONCAT(date, " ", scheduled_time)) AS minutes_until_deadline,
+               TIMESTAMPDIFF(SECOND, NOW(), CONCAT(date, " ", scheduled_time)) AS seconds_until_deadline
         FROM races
         WHERE date = :date
           AND scheduled_time IS NOT NULL
@@ -36,11 +37,11 @@ if ($all) {
     ');
     $stmt->execute([':date' => $date]);
 } else {
-    // 締切60分前〜締切5分後のレースを対象にする（締切直後の取り漏らしも拾う）
-    // 加えて、締切5分後を過ぎていても当日中でexhibit_time/start_timingがまだNULL
-    // (needs_scrape)なレースは無期限に対象へ含める。live.ymlの10分毎cronが
-    // GitHub Actions側の遅延で実際には平均2時間強に1回しか発火せず、従来の
-    // 65分の窓だけでは取りこぼしが72%に達していたため(2026-07調査)。
+    // 締切前(締切まで0〜60分)のレースだけを対象にする(2026-12-06〜)。
+    // 以前は締切5分後まで、さらに展示タイム・ST が空の艇がいるレースは締切後も無期限に対象にしていたが、
+    // 欠場の艇は値が入らないため終日対象に残り、レース後のオッズで odds_3t を上書きし続けていた
+    // (清算の払戻が変わる原因。docs/payout_official_20261206.md)。締切後の直前情報の補完は
+    // boatrace.yml の backfill_missed_beforeinfo / 当日分の成績取込みで行う。
     // 締切60分より先のレース(まだ展示情報が未公開)は無駄打ちを避けるため対象外のまま。
     // exhibit_time/start_timingがまだNULLのレースを優先して返す（needs_scrape）
     // minutes_since_odds_update: オッズの最終更新からの経過分数(scrape_live.pyのフェーズ2で
@@ -48,6 +49,7 @@ if ($all) {
     $stmt = $pdo->prepare('
         SELECT r.id AS race_id, r.date, r.venue, r.race_no, r.scheduled_time,
                TIMESTAMPDIFF(MINUTE, NOW(), CONCAT(r.date, " ", r.scheduled_time)) AS minutes_until_deadline,
+               TIMESTAMPDIFF(SECOND, NOW(), CONCAT(r.date, " ", r.scheduled_time)) AS seconds_until_deadline,
                TIMESTAMPDIFF(MINUTE, r.odds_updated_at, NOW()) AS minutes_since_odds_update,
                EXISTS (
                    SELECT 1 FROM entries e
@@ -57,20 +59,8 @@ if ($all) {
         FROM races r
         WHERE r.date = :date
           AND r.scheduled_time IS NOT NULL
-          AND (
-                (
-                    CONCAT(r.date, " ", r.scheduled_time) >= NOW() - INTERVAL 5 MINUTE
-                    AND CONCAT(r.date, " ", r.scheduled_time) <= NOW() + INTERVAL 60 MINUTE
-                )
-                OR (
-                    CONCAT(r.date, " ", r.scheduled_time) < NOW() - INTERVAL 5 MINUTE
-                    AND EXISTS (
-                        SELECT 1 FROM entries e
-                        WHERE e.race_id = r.id
-                          AND (e.exhibit_time IS NULL OR e.start_timing IS NULL)
-                    )
-                )
-              )
+          AND CONCAT(r.date, " ", r.scheduled_time) > NOW()
+          AND CONCAT(r.date, " ", r.scheduled_time) <= NOW() + INTERVAL 60 MINUTE
         ORDER BY needs_scrape DESC, CONCAT(r.date, " ", r.scheduled_time) ASC
     ');
     $stmt->execute([':date' => $date]);

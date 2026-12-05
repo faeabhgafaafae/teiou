@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/official_settlement_lib.php';   // 払戻金の取込み後に清算する(2026-12-06〜)
 
 /**
  * 艇王 - 払戻金インポートAPI
@@ -80,4 +81,13 @@ foreach ($payouts as $p) {
     }
 }
 
-echo json_encode(['ok' => $ok, 'skip' => $skip, 'first_error' => $first_err], JSON_UNESCAPED_UNICODE);
+// 清算(公式の払戻金。official_settlement_lib.php)。成績・艇の印がまだのレースは未清算のまま(取込み後に清算される)
+$settle = [];
+try {
+    $settle = official_settle_races($pdo, array_values(array_filter($race_id_cache)));
+} catch (PDOException $e) {
+    $settle = ['error' => 1];
+    if ($first_err === null) $first_err = '[清算] ' . $e->getMessage();
+}
+
+echo json_encode(['ok' => $ok, 'skip' => $skip, 'first_error' => $first_err, 'settle' => $settle], JSON_UNESCAPED_UNICODE);

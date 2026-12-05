@@ -10,6 +10,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/lane_status_lib.php';
+require_once __DIR__ . '/official_settlement_lib.php';   // 印の取込み後に、その日の払戻金のあるレースを清算する(2026-12-06〜)
 
 header('Content-Type: application/json; charset=utf-8');
 $in = json_decode(file_get_contents('php://input'), true);
@@ -35,4 +36,13 @@ try {
     exit;
 }
 
-echo json_encode(lane_status_save($pdo, $date, $statuses), JSON_UNESCAPED_UNICODE);
+$out = lane_status_save($pdo, $date, $statuses);
+// その日のうち、公式の払戻金があり未清算のレースを清算する(返還の印がそろうのを待っていたレース)。清算済みはそのまま
+if (empty($in['no_settle'])) {
+    $st = $pdo->prepare("SELECT DISTINCT r.id FROM races r JOIN race_payouts p ON p.race_id = r.id AND p.bet_type = '3連単'
+                         JOIN strategies s ON s.race_id = r.id LEFT JOIN strategy_results sr ON sr.strategy_id = s.id
+                         WHERE r.date = ? AND sr.id IS NULL");
+    $st->execute([$date]);
+    $out['settle'] = official_settle_races($pdo, $st->fetchAll(PDO::FETCH_COLUMN));
+}
+echo json_encode($out, JSON_UNESCAPED_UNICODE);

@@ -392,7 +392,7 @@ def send_payouts(payouts, target_date):
         if data.get('error'):
             print(f'  [PAYOUT API ERROR] {data["error"]}')
             return False
-        print(f'  → 払戻金 {data.get("ok", 0)}件登録 / {data.get("skip", 0)}件スキップ')
+        print(f'  → 払戻金 {data.get("ok", 0)}件登録 / {data.get("skip", 0)}件スキップ / 清算 {data.get("settle")}')
         if data.get('first_error'):
             print(f'  [PAYOUT FIRST ERROR] {data["first_error"]}')
         return True
@@ -473,11 +473,12 @@ def main():
             if not send_lane_status(statuses, current):
                 failed_days.append(current.isoformat())
         else:
+            # 清算(2026-12-06〜 公式の払戻金)は、成績・艇の印・払戻金がそろったところでサーバー側が行う。
+            # 返還(K・F・L)を分かるようにするため、艇の印を払戻金より先に送る(save_payouts.php が取込み後に清算する)
             ok_records = send_records(records, current)
+            ok_status  = send_lane_status(statuses, current)
             ok_payouts = send_payouts(payouts, current)
-            # 艇の印は成績・払戻の後に送る。失敗しても成績の取込みは成功扱い(ログで分かるようにする)
-            send_lane_status(statuses, current)
-            if not (ok_records and ok_payouts):
+            if not (ok_records and ok_status and ok_payouts):
                 failed_days.append(current.isoformat())
 
         ok_days += 1

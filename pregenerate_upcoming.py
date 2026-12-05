@@ -26,7 +26,7 @@ import time
 
 import requests
 
-from scrape_live import scrape_odds, send_odds, VENUE_TO_JCD, ODDS_SLEEP_SEC
+from scrape_live import scrape_odds, send_odds, VENUE_TO_JCD, ODDS_SLEEP_SEC, mark_deadlines, before_deadline
 
 API_KEY     = os.environ.get('API_KEY', '')
 API_PENDING = os.environ.get('API_PENDING') or 'https://2410049.moo.jp/get_pending_races.php'
@@ -52,7 +52,7 @@ def upcoming_races(date_str: str) -> list:
     if 'error' in data:
         raise RuntimeError(f'get_pending_races.php error: {data["error"]}')
     races = []
-    for r in data.get('races', []):
+    for r in mark_deadlines(data.get('races', [])):   # 締切前のレースだけ(2026-12-06〜)
         m = r.get('minutes_until_deadline')
         if m is None:
             continue
@@ -112,6 +112,9 @@ def main() -> int:
         if time.time() - start >= BUDGET_SEC:
             print(f'  [予算超過] {sum(counts.values())}/{len(races)}件で打ち切り')
             break
+        if not before_deadline(r):
+            print(f'  [{r["venue"]}] {r["race_no"]}R 締切を過ぎたため取得・生成しない')
+            continue
         if refresh_odds(date_str, r['venue'], int(r['race_no'])):
             odds_ok += 1
         result = generate(date_str, r['venue'], int(r['race_no']))

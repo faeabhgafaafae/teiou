@@ -1,12 +1,15 @@
 <?php
 require_once __DIR__ . '/config.php';
-require_once __DIR__ . '/settlement_lib.php';
+require_once __DIR__ . '/official_settlement_lib.php';   // 清算は公式の払戻金で(2026-12-06〜)
 require_once __DIR__ . '/player_master_lib.php';
 
 /**
  * 艇王 - 競走成績インポートAPI
  * download_results.py からJSONで受け取ってDBに登録し、
- * strategy_results に的中・払戻を記録する
+ * strategy_results に的中・払戻を記録する。
+ * 2026-12-06〜 清算は公式の払戻金(race_payouts)・返還(race_lane_status)で行う(official_settlement_lib.php)。
+ * 清算時の odds_3t は使わない(清算後に上書きされ、ヘルスチェックの再実行で清算し直すと払戻が変わっていたため)。
+ * 公式の払戻金・艇の印がまだ無いレースはここでは清算せず、save_lane_status.php / save_payouts.php の取込み後に清算する。
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -59,6 +62,7 @@ foreach ($records as $r) {
 $ok        = 0;
 $skip      = 0;
 $first_err = null;
+$settle_count = [];
 
 $stmt_race_upsert = $pdo->prepare('
     INSERT INTO races (date, venue, race_no, wind_speed, wind_dir, wave_height)
@@ -94,7 +98,6 @@ $sel_cols = ['id', 'strategy_type', 'combinations'];
 if ($has_stakes)    { $sel_cols[] = 'stakes'; $sel_cols[] = 'stake_scheme'; }
 if ($has_model_ref) { $sel_cols[] = 'model_ref'; }
 $stmt_strats = $pdo->prepare('SELECT ' . implode(', ', $sel_cols) . ' FROM strategies WHERE race_id = ?');
-$stmt_odds   = $pdo->prepare('SELECT odds FROM odds_3t WHERE race_id = ? AND combo = ? LIMIT 1');
 
 // strategy_results の記録用メタデータ列を存在確認・追加(generate_strategies.php と同方式。
 // error 1060 = カラム既存 は正常ケース)。清算時に strategies 側の値をそのまま転記する。
@@ -165,36 +168,10 @@ foreach ($race_groups as $race_records) {
     if (!isset($finish[1], $finish[2], $finish[3])) continue;
     $winning_combo = $finish[1] . '-' . $finish[2] . '-' . $finish[3];
 
-    // このレースの戦略一覧を取得
-    $stmt_strats->execute([$race_id]);
-    $strategies = $stmt_strats->fetchAll();
-    if (!$strategies) continue;
-
-    // 1着払戻オッズを取得
-    $stmt_odds->execute([$race_id, $winning_combo]);
-    $odds_row     = $stmt_odds->fetch();
-    $winning_odds = $odds_row ? (float)$odds_row['odds'] : null;
-
-    foreach ($strategies as $s) {
-        $combos = json_decode($s['combinations'], true);
-        // stakes(傾斜配分)があれば買い目ごとの金額で清算。なければ従来の1点100円均等
-        $stakes = null;
-        if ($has_stakes && !empty($s['stakes'])) {
-            $decoded = json_decode($s['stakes'], true);
-            if (is_array($decoded) && count($decoded) === count($combos)) {
-                $stakes = $decoded;
-            }
-        }
-        $settlement = calc_settlement($combos, $stakes, $winning_combo, $winning_odds);
-        // strategies 側の stake_scheme / model_ref をそのまま転記(過去分・欠損は NULL)
-        $scheme    = ($has_stakes    && isset($s['stake_scheme'])) ? $s['stake_scheme'] : null;
-        $model_ref = ($has_model_ref && isset($s['model_ref']))    ? $s['model_ref']    : null;
-        $vals = [(int)$s['id'], $race_id, $settlement['is_hit'], $settlement['payout'], $settlement['cost']];
-        if ($sr_has['stake_scheme']) $vals[] = $scheme;
-        if ($sr_has['model_ref'])    $vals[] = $model_ref;
-        $stmt_sr->execute($vals);
-    }
+    // 清算(公式の払戻金。払戻金・艇の印が未取込みなら未清算のまま。official_settlement_lib.php)
+    $st = official_settle_race($pdo, $race_id);
+    $settle_count[$st] = ($settle_count[$st] ?? 0) + 1;
 }
 
-echo json_encode(['ok' => $ok, 'skip' => $skip, 'first_error' => $first_err,
+echo json_encode(['ok' => $ok, 'skip' => $skip, 'first_error' => $first_err, 'settle' => $settle_count,
                   'auto_registered' => $auto_registered], JSON_UNESCAPED_UNICODE);

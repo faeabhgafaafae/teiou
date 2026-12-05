@@ -27,8 +27,30 @@ VENUE_TO_JCD = {v: k for k, v in VENUES.items()}
 ODDS_SLEEP_SEC = 1
 
 
+def mark_deadlines(races: list) -> list:
+    """API が返した「締切までの秒数」から、このマシンの時計での締切時刻(_deadline_ts)を付ける。
+    締切を過ぎたレースは外す(2026-12-06〜。レース後のオッズで odds_3t を上書きしないため)"""
+    now = time.time()
+    out = []
+    for r in races:
+        sec = r.get('seconds_until_deadline')
+        if sec is None:
+            m = r.get('minutes_until_deadline')
+            sec = int(m) * 60 if m is not None else None
+        if sec is None or int(sec) <= 0:
+            continue
+        out.append({**r, '_deadline_ts': now + int(sec)})
+    return out
+
+
+def before_deadline(race, margin_sec: int = 0) -> bool:
+    """取得する直前に、まだ締切前か(実行中に締切を過ぎたレースは取らない)"""
+    ts = race.get('_deadline_ts')
+    return ts is not None and time.time() + margin_sec < ts
+
+
 def get_pending_races() -> list:
-    """締切60分前〜締切5分後のレース一覧を取得する（絞り込みはAPI側で実施）"""
+    """締切前(締切まで0〜60分)のレース一覧を取得する(絞り込みはAPI側。2026-12-06〜 締切後のレースは含めない)"""
     res = requests.get(API_PENDING, params={
         'api_key': API_KEY,
     }, timeout=15)
@@ -36,7 +58,7 @@ def get_pending_races() -> list:
     data = res.json()
     if 'error' in data:
         raise RuntimeError(f'get_pending_races error: {data["error"]}')
-    races = data.get('races', [])
+    races = mark_deadlines(data.get('races', []))
 
     # API側でもソート済みだが、念のためここでも
     # 「exhibit_time/start_timing未取得(needs_scrape)」→「締切が近い順」で並べ直す。
@@ -527,6 +549,8 @@ def main():
         if time.time() - phase1_start >= PHASE1_BUDGET_SEC:
             print(f'  [予算超過] フェーズ1を打ち切り ({phase1_processed}/{len(races)}件処理)')
             break
+        if not before_deadline(race):
+            continue   # 実行中に締切を過ぎた
         if _scrape_beforeinfo_for_race(race):
             before_ok += 1
         phase1_processed += 1
@@ -548,6 +572,8 @@ def main():
             print(f'  [予算超過] フェーズ2を打ち切り ({phase2_processed}/{len(odds_races)}件処理, {odds_skipped}件スキップ)')
             break
 
+        if not before_deadline(race):
+            continue   # 締切を過ぎたレースのオッズは取らない(レース後のオッズで上書きしない)
         if _should_skip_odds(race):
             odds_skipped += 1
             continue
