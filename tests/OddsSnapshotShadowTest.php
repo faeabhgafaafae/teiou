@@ -828,7 +828,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertStringContainsString("require_admin_or_api_key(\$_GET['api_key'] ?? '')", $au);
         $this->assertStringContainsString("public_exclusion_sql('r.date') . pre_deadline_sql('sr')", $au, '公開の成績と同じ範囲');
         $this->assertDoesNotMatchRegularExpression('/\b(INSERT|UPDATE|DELETE)\b/', $au, 'DB に書き込まない');
-        $this->assertStringNotContainsString('strategy_results', $this->src('save_lane_status.php') . $this->src('lane_status_lib.php'),
-            '本番の清算には触らない');
+        $this->assertStringNotContainsString('strategy_results', $this->src('lane_status_lib.php'),
+            '計算の関数は本番の清算の表に書かない(清算は 2026-12-06〜 official_settlement_lib.php が行う)');
     }
 }
