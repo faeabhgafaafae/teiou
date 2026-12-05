@@ -495,7 +495,7 @@ td.logic-cell { text-align: left; white-space: normal; min-width: 220px; font-si
   <p class="note">※ <?= htmlspecialchars(SHADOW_CAL_FROM) ?>〜本日、本番の的中特化と影運用の両方が締切前に作られ、結果が確定した同じレースだけを比較
     (影運用の開始 <?= htmlspecialchars($data['shadow']['started_at'] ?? '未開始') ?>)。影運用は v3w の1着確率を p^γ×枠別係数で較正したもの
     (<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/predict_experiment_20261205.md') ?>" target="_blank" rel="noopener">比較実験の案A</a>)で、
-    公開ページ・成績・会員の表示・本番の買い目には使っていません。的中特化・バランス・絞り込みとも本番と同じ関数・同じ賭け金配分で作り(バランス・絞り込みは 12-05 夜から)、戦略別の表は戦略ごとに両方がそろうレースで比較。log loss は小さいほど良い。
+    公開ページ・成績・会員の表示・本番の買い目には使っていません。的中特化・バランス・絞り込み・一撃重視とも本番と同じ関数・同じ賭け金配分で作り(バランス・絞り込みは 12-05 14時台、一撃重視は 12-05 夜から。一撃重視の比べる相手は本番の v2)、戦略別の表は戦略ごとに両方がそろうレースで比較。log loss は小さいほど良い。
     切り替えの判定条件は 12-05 に結果を見る前に固定(<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/shadow_v3w_cal_20261205.md') ?>" target="_blank" rel="noopener">shadow_v3w_cal_20261205.md §5</a>)。
     日別・締切前オッズの保存件数・DB 容量は <a href="shadow_status.php">shadow_status.php</a>。</p>
   <?php endif; ?>

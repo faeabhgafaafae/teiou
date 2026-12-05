@@ -320,8 +320,8 @@ final class OddsSnapshotShadowTest extends TestCase
         $odds['1-2-3'] = 500.0;   // BALANCE_MAX_ODDS 超はバランスから除かれる(本番と同じフィルタ)
         $sh = shadow_cal_build($this->v3Results([1 => 0.40, 2 => 0.2, 3 => 0.15, 4 => 0.12, 5 => 0.08, 6 => 0.05]), $odds, '2026-12-06');
         $ref = build_strategies($sh['lanes'], $sh['probs'], true, $odds, '2026-12-06');
-        $this->assertSame(['バランス', '絞り込み'], array_keys($sh['strategies']));
-        foreach (['バランス', '絞り込み'] as $t) {
+        $this->assertSame(['バランス', '絞り込み', '一撃重視'], array_keys($sh['strategies']));
+        foreach (['バランス', '絞り込み', '一撃重視'] as $t) {
             $this->assertSame($ref[$t]['combinations'], $sh['strategies'][$t]['combos'], $t);
             $this->assertSame($ref[$t]['stakes'], $sh['strategies'][$t]['stakes'], $t);
             $this->assertSame($ref[$t]['total_cost'], $sh['strategies'][$t]['total_cost'], $t);
@@ -329,7 +329,13 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertNotContains('1-2-3', $sh['strategies']['バランス']['combos']);
         $this->assertCount(3, $sh['strategies']['絞り込み']['combos']);
         $this->assertSame(3 * STAKE_UNIT, array_sum($sh['strategies']['絞り込み']['stakes']));
-        $this->assertArrayNotHasKey('一撃重視', $sh['strategies'], '一撃重視(v2)は対象外');
+        // 一撃重視: 影の確率の1位を1着に固定し、ICHIGEKI_MIN_ODDS 未満は除く(本番と同じフィルタ)
+        $this->assertNotEmpty($sh['strategies']['一撃重視']['combos']);
+        foreach ($sh['strategies']['一撃重視']['combos'] as $c) {
+            $this->assertSame($sh['lanes'][0], (int)$c[0]);
+            $this->assertGreaterThanOrEqual(ICHIGEKI_MIN_ODDS, $odds[$c]);
+        }
+        $this->assertSame(count($sh['strategies']['一撃重視']['combos']) * STAKE_UNIT, array_sum($sh['strategies']['一撃重視']['stakes']));
     }
 
     public function test_persist_adds_strat_json_column_to_existing_table(): void
@@ -360,7 +366,8 @@ final class OddsSnapshotShadowTest extends TestCase
                     ->execute([$id, 5000 + $lane, $lane, $p]);
             }
             // 本番: 的中特化は両レース、絞り込みはレース1だけ、バランスはレース2が締切後の作成(比較から除く)
-            $types = ['的中特化' => '10:00:00', '絞り込み' => $id === 1 ? '10:00:00' : null, 'バランス' => $id === 1 ? '10:00:00' : '11:00:00'];
+            $types = ['的中特化' => '10:00:00', '絞り込み' => $id === 1 ? '10:00:00' : null, 'バランス' => $id === 1 ? '10:00:00' : '11:00:00',
+                      '一撃重視' => '10:00:00'];
             foreach ($types as $t => $hms) {
                 if ($hms === null) continue;
                 $this->pdo->prepare("INSERT INTO strategies (race_id, strategy_type, combinations, created_at) VALUES (?, ?, '[]', ?)")
@@ -375,6 +382,8 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertSame(2, $st['的中特化']['races']);
         $this->assertSame(1, $st['絞り込み']['races']);
         $this->assertSame(1, $st['バランス']['races']);
+        $this->assertSame(2, $st['一撃重視']['races'], '一撃重視も本番(v2)と同じレースで比べる');
+        $this->assertSame(0.0, $st['一撃重視']['prod']['roi']);
         $this->assertSame(0.0, $st['絞り込み']['prod']['roi']);
         // 影の絞り込み: 1-2-3 が入っていれば 7.0 × 賭け金で払戻
         $k = array_search('1-2-3', $sh['strategies']['絞り込み']['combos'], true);
@@ -397,7 +406,7 @@ final class OddsSnapshotShadowTest extends TestCase
     private function cmpRow(float $llp, float $lls, int $hp, int $hs, array $roi = []): array
     {
         $strat = [];
-        foreach (SHADOW_STRATEGIES as $t) {
+        foreach (SHADOW_COMPARE_STRATEGIES as $t) {
             [$pp, $ps] = $roi[$t] ?? [$t === '的中特化' ? $hp * 10000 : 900, $t === '的中特化' ? $hs * 10000 : 900];
             $strat[$t] = ['prod' => ['hit' => $t === '的中特化' ? $hp : 0, 'cost' => 1000, 'payout' => $pp],
                           'shadow' => ['hit' => $t === '的中特化' ? $hs : 0, 'cost' => 1000, 'payout' => $ps]];
@@ -426,7 +435,25 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertGreaterThan(0, $j['metrics']['hit']['lo']);
         $this->assertSame(['a' => true, 'b' => true, 'c' => true], $j['conditions']);
         $this->assertTrue($j['met']);
+        $this->assertTrue($j['ichigeki_met'], '一撃重視: a を満たし回収率差 0pt');
         $this->assertSame($j, shadow_judge_core($days, 500), '種を固定しているので同じ区間');
+
+        // 一撃重視(§5 追記): 回収率差 -3pt なら v2 のまま。3戦略の判定は変わらない
+        $ich = $days;
+        foreach ($ich as &$x) foreach ($x['cmp'] as &$c) $c['strat']['一撃重視']['shadow']['payout'] = 870;
+        unset($x, $c);
+        $ji = shadow_judge_core($ich, 200);
+        $this->assertFalse($ji['ichigeki_met']);
+        $this->assertTrue($ji['met']);
+        $this->assertEqualsWithDelta(-3.0, $ji['metrics']['roi.一撃重視']['point'], 1e-9);
+        $this->assertNotNull($ji['metrics']['roi.一撃重視']['lo']);
+        // 条件 a を満たさない(log loss が悪化)と、回収率差が良くても v2 のまま
+        $worse = $days;
+        foreach ($worse as &$x) foreach ($x['cmp'] as &$c) $c['shadow']['ll'] = $c['prod']['ll'] + 0.1;
+        unset($x, $c);
+        $jw = shadow_judge_core($worse, 200);
+        $this->assertFalse($jw['conditions']['a']);
+        $this->assertFalse($jw['ichigeki_met']);
 
         // 絞り込みの回収率が -2pt を下回る(90% → 87%)と c を満たさない。-2pt ちょうどは満たす
         $mk = function (int $ps) use ($days) {
@@ -457,7 +484,9 @@ final class OddsSnapshotShadowTest extends TestCase
                                                  'shadow' => ['hit' => $hs, 'cost' => 1, 'payout' => 1, 'roi' => $rs]];
         $rows = av_shadow_strat_rows(['的中特化' => $sm(55.0, 58.0, 76.0, 77.5), 'バランス' => $sm(40.0, 41.0, 80.0, 74.0)]);
         $text = html_entity_decode(strip_tags(implode(' ', array_map(fn($r) => implode(' ', $r), $rows))), ENT_QUOTES, 'UTF-8');
-        foreach (['的中特化', '+3.0pt', '+1.5pt', 'バランス', '-6.0pt'] as $w) $this->assertStringContainsString($w, $text, $w);
+        $rows = array_merge($rows, av_shadow_strat_rows(['一撃重視' => $sm(10.0, 12.0, 70.0, 75.0)]));
+        $text = html_entity_decode(strip_tags(implode(' ', array_map(fn($r) => implode(' ', $r), $rows))), ENT_QUOTES, 'UTF-8');
+        foreach (['的中特化', '+3.0pt', '+1.5pt', 'バランス', '-6.0pt', '一撃重視(本番は v2)', '+5.0pt'] as $w) $this->assertStringContainsString($w, $text, $w);
 
         $days = [];
         for ($d = 6; $d <= 8; $d++) $days["2026-12-0$d"] = ['settled' => 2, 'cmp' => [$this->cmpRow(1.5, 1.4, 0, 1), $this->cmpRow(1.6, 1.5, 1, 1)]];
@@ -465,12 +494,13 @@ final class OddsSnapshotShadowTest extends TestCase
         $html = implode(' ', array_map(fn($r) => implode(' ', $r), av_shadow_judge_rows($j)));
         $this->assertStringNotContainsString('< 0', $html, '不等号はエスケープする');
         $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
-        foreach (['a. 1着確率の log loss', '-0.1000', '+50.0pt', '差 < 0 かつ区間の上端 < 0', 'c. 的中特化の回収率', '絞り込みの回収率', '点推定 ≥ -2.0pt', '満たす'] as $w) {
+        foreach (['追記. 一撃重視の回収率(影 − 本番 v2)', '条件 a を満たし、かつ点推定 ≥ -2.0pt', 'a. 1着確率の log loss', '-0.1000', '+50.0pt', '差 < 0 かつ区間の上端 < 0', 'c. 的中特化の回収率', '絞り込みの回収率', '点推定 ≥ -2.0pt', '満たす'] as $w) {
             $this->assertStringContainsString($w, $text, $w);
         }
         $title = av_shadow_judge_title($j);
         $this->assertStringContainsString('途中経過', $title);
         $this->assertStringContainsString('使った日 3/14日・6R', $title);
+        $this->assertStringContainsString('3戦略: 全条件を満たす → 切り替える / 一撃重視: v3w_cal_a に切り替える', $title);
         $this->assertStringContainsString('未開始', av_shadow_judge_title(['from' => '2026-12-20', 'to' => '2027-01-02', 'started' => false]));
 
         $page = av_view_shadow_status(['shadow' => ['model' => 'v3w_cal_a', 'started_at' => null, 'from' => '2026-12-06', 'to' => '2026-12-06',
