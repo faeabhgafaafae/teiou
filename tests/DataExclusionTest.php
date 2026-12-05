@@ -52,8 +52,8 @@ final class DataExclusionTest extends TestCase
         $this->assertSame(3, substr_count($lr, "WHERE r.date BETWEEN ? AND ?\" . training_exclusion_sql('r.date') . \""), '検品2本・CSV本体');
         $this->assertSame(3, substr_count($lr, 'WHERE r.date BETWEEN ?'));
         $op = $this->src('export_odds_payouts_v3.php');
-        $this->assertSame(5, substr_count($op, "training_exclusion_sql('r.date')"), 'オッズ・払戻・着順・艇の印・本番の買い目');
-        $this->assertSame(5, substr_count($op, 'WHERE r.date BETWEEN ?'));
+        $this->assertSame(6, substr_count($op, "training_exclusion_sql('r.date')"), 'オッズ・払戻・着順・艇の印・本番の買い目・本番の v3w の予測');
+        $this->assertSame(6, substr_count($op, 'WHERE r.date BETWEEN ?'));
     }
 
     public function test_python_mirror_matches_php(): void

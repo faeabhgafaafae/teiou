@@ -11,6 +11,7 @@
  *   ?api_key=xxx&from=...&to=...&mode=lane_status            艇の印(返還 K・F・L の判定用)と、印を取り込み済みの日(2026-12-06〜)
  *   ?api_key=xxx&from=...&to=...&mode=strategies             本番の買い目と清算(再現成績との比べ合わせ用。2026-12-06〜)
  *       public = 公開の成績の範囲(リーク込み期間・場の取り違えを除く)、pre_deadline = 締切前に作られた買い目
+ *   ?api_key=xxx&from=...&to=...&mode=v3w_pred               本番の v3w の予測確率(predictions_v2。締切後は上書きされない)と保存時刻
  *
  * オッズは行数が多い(約120組/レース)ため、非バッファクエリで1行ずつ
  * ストリーミング出力しPHPメモリを一定に保つ(共有ホスティング対策)。
@@ -25,10 +26,10 @@ $from = $_GET['from'] ?? '';
 $to   = $_GET['to']   ?? '';
 $mode = $_GET['mode'] ?? '';
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)
-    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies'], true)) {
+    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies', 'v3w_pred'], true)) {
     http_response_code(400);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies) は必須です'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies|v3w_pred) は必須です'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -109,6 +110,21 @@ if ($mode === 'odds') {
                        $row['strategy_type'], $row['model_ref'], $row['combinations'], $row['stakes'], $row['created_at'],
                        (int)$row['pre_deadline'], (int)$row['public'], $row['sr_id'] !== null ? 1 : 0,
                        $row['is_hit'], $row['cost'], $row['payout']]);
+    }
+} elseif ($mode === 'v3w_pred') {
+    echo "race_id,lane,prob,saved_at,deadline
+";
+    $stmt = $pdo->prepare("
+        SELECT p.race_id, e.lane, p.win_probability, p.created_at, TIMESTAMP(r.date, r.scheduled_time) AS deadline
+        FROM predictions_v2 p
+        JOIN entries e ON e.race_id = p.race_id AND e.player_id = p.player_id
+        JOIN races r ON p.race_id = r.id
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
+    ");
+    $stmt->execute([$from, $to]);
+    while ($row = $stmt->fetch()) {
+        echo $row['race_id'] . ',' . $row['lane'] . ',' . $row['win_probability'] . ',' . $row['created_at'] . ',' . $row['deadline'] . "
+";
     }
 } else { // finish
     echo "race_id,rank,lane\n";
