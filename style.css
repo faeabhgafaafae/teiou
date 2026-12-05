@@ -271,7 +271,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .hits-rail {
   display: flex; gap: 12px; flex: 1 1 auto; min-width: 0;
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity; scroll-padding-inline: 2px; -webkit-overflow-scrolling: touch;
   padding: 2px 2px 8px; scrollbar-width: thin;
 }
 .hits-rail:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }

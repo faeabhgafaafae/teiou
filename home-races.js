@@ -177,8 +177,8 @@
     }
     function update() {
       var max = rail.scrollWidth - rail.clientWidth;
-      prev.disabled = rail.scrollLeft <= 1;
-      next.disabled = rail.scrollLeft >= max - 1;
+      prev.disabled = rail.scrollLeft <= 4;   // 端の数px(カードの位置合わせ・拡大表示の端数)は端とみなす
+      next.disabled = rail.scrollLeft >= max - 4;
     }
     prev.onclick = function() { rail.scrollBy({ left: -step(), behavior: 'smooth' }); };
     next.onclick = function() { rail.scrollBy({ left: step(), behavior: 'smooth' }); };
