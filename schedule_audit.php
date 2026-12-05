@@ -74,8 +74,35 @@ foreach ($list as $a) {
     $warnings[] = $a;
 }
 
+// 2026-07-06 15時まで、出走表の取込み(scrape_racelist.py)は会場コード15以降の場名が1つずれていた(commit 6d98807)。
+// その間の出走表・締切時刻は隣の場のもの(成績・払戻は場名で取り込むので正しい)。場ごとのレース数と、成績に入っている買い目を数える
+$shift = [];
+$st = $pdo->prepare("SELECT r.venue, COUNT(DISTINCT r.id) AS races,
+        COUNT(DISTINCT CASE WHEN r.scheduled_time IS NOT NULL THEN r.id END) AS with_time,
+        COUNT(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM results x WHERE x.race_id = r.id AND x.actual_rank = 1) THEN r.id END) AS with_result,
+        MIN(r.date) AS min_d, MAX(r.date) AS max_d
+    FROM races r WHERE r.date <= '2026-07-06' AND r.venue IN ('高松','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村')
+    GROUP BY r.venue");
+$st->execute();
+foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $shift[$r['venue']] = $r + ['strategies_counted' => 0, 'cost' => 0, 'payout' => 0];
+$st = $pdo->prepare("SELECT r.venue, COUNT(*) AS n, COALESCE(SUM(sr.cost), 0) AS cost, COALESCE(SUM(sr.payout), 0) AS payout
+    FROM strategy_results sr JOIN races r ON r.id = sr.race_id
+    WHERE r.date <= '2026-07-06' AND r.venue IN ('高松','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村')"
+    . pre_deadline_sql('sr') . ' GROUP BY r.venue');
+$st->execute();
+foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    $shift[$r['venue']]['strategies_counted'] = (int)$r['n'];
+    $shift[$r['venue']]['cost'] = (int)$r['cost'];
+    $shift[$r['venue']]['payout'] = (int)$r['payout'];
+}
+$st = $pdo->prepare("SELECT COUNT(*) AS n, COALESCE(SUM(sr.cost), 0) AS cost, COALESCE(SUM(sr.payout), 0) AS payout, MIN(r.date) AS min_d
+    FROM strategy_results sr JOIN races r ON r.id = sr.race_id WHERE r.date <= '2026-07-06'" . pre_deadline_sql('sr'));
+$st->execute();
+$shift_all = $st->fetch(PDO::FETCH_ASSOC);
+
 echo json_encode([
     'from' => $from, 'to' => $to,
+    'venue_shift_until_20260706' => ['by_venue' => $shift, 'all_venues_counted' => $shift_all],
     'rules' => ['earliest' => SCHEDULE_EARLIEST, 'latest' => SCHEDULE_LATEST, 'latest_midnight' => SCHEDULE_LATEST_MIDNIGHT],
     'summary' => $summary,
     'warnings' => $warnings,
