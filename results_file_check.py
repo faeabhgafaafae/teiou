@@ -10,6 +10,9 @@ download_results.py が、その日の成績を送る前に使う。おかしけ
       中止(cancelled)    … 成績の行・払戻が無い
   - 成績表の行で読めないもの(列がずれた行)が無い
 
+結果がまだ登録されていない場(「データは、この場の全レース終了後に登録されます。」だけの区切り。7/31 の津など、
+過去日でも登録されないまま残ることがある)は、止めずに pending_venues として返し、日ごとの確認で欠けとして出す。
+
 公式のレースの一覧(場・R・状態)は save_official_status.php で保存し、日ごとのそろい具合の確認
 (day_completeness_lib.php)で DB と比べる。
 """
@@ -21,17 +24,27 @@ summary_line_pattern = re.compile(r'^\s{4,}(\d{1,2})R\s+(\S.*)$')
 continuation_pattern = re.compile(r'^\s{10,}\d-\d')
 venue_date_pattern = re.compile(r'^\s+第\s*\d+日\s+(\d{4})/\s*(\d{1,2})/\s*(\d{1,2})\s')
 # 成績表の行らしいもの(着順 01〜06 または印 K0・F・S1 など、枠、登番)。読めなければ列がずれている
+PENDING_TEXT = 'この場の全レース終了後に登録されます'
+pending_venue_pattern = re.compile(r'^\s*ボートレース(.+?)\s*$')
 result_like_pattern = re.compile(r'^\s{2}(0[1-6]|[A-Z]\d?)\s+[1-6]\s+\d{4}\s')
 
 
 def parse_official(content, normalize_venue, venue_pattern):
-    """払戻表から [{'venue', 'race_no', 'status'}] と、場ごとの見出しの日付 {venue: date} を返す"""
+    """払戻表から [{'venue', 'race_no', 'status'}]、場ごとの見出しの日付 {venue: date}、結果が未登録の場 [venue] を返す"""
     lines = content.splitlines()
-    races, venue_dates = [], {}
+    races, venue_dates, pending = [], {}, []
     venue = None
     i = 0
     while i < len(lines):
         line = lines[i]
+        if PENDING_TEXT in line:
+            for back in range(i - 1, max(-1, i - 4), -1):
+                pm = pending_venue_pattern.match(lines[back])
+                if pm:
+                    pending.append(normalize_venue(pm.group(1).replace('\u3000', '').strip()))
+                    break
+            i += 1
+            continue
         m = venue_pattern.match(line)
         if m:
             venue = normalize_venue(m.group(1))
@@ -63,10 +76,10 @@ def parse_official(content, normalize_venue, venue_pattern):
                 i += 1
             continue
         i += 1
-    return races, venue_dates
+    return races, venue_dates, pending
 
 
-def check_day(content, target_date, records, payouts, statuses, official, venue_dates,
+def check_day(content, target_date, records, payouts, statuses, official, venue_dates, pending_venues,
               parse_result_line, parse_status_line):
     """問題の一覧(空ならそろっている)"""
     problems = []
@@ -77,12 +90,12 @@ def check_day(content, target_date, records, payouts, statuses, official, venue_
     n_end = sum(1 for l in lines if l.strip().endswith('KEND'))
     if n_bgn != n_end:
         problems.append(f'場の始まりと終わりの数が合わない(KBGN {n_bgn} / KEND {n_end})')
-    if n_bgn != len(venue_dates):
-        problems.append(f'場の数が合わない(KBGN {n_bgn} / 見出しの日付 {len(venue_dates)})')
+    if n_bgn != len(venue_dates) + len(pending_venues):
+        problems.append(f'場の数が合わない(KBGN {n_bgn} / 見出しの日付 {len(venue_dates)} / 結果が未登録 {len(pending_venues)})')
     for v, d in venue_dates.items():
         if d != target_date:
             problems.append(f'{v}: 見出しの日付が対象日と違う({d} / 対象日 {target_date})')
-    if not official:
+    if not official and not pending_venues:
         problems.append('払戻表にレースが1件も無い')
 
     keys = [(r['venue'], r['race_no']) for r in official]

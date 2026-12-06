@@ -370,10 +370,10 @@ def download_and_parse(target_date):
 
         records, payouts, statuses = parse_txt(content, target_date)
         # [2026-12-06] 中身の確認(results_file_check.py)。公式のレースの一覧(場・R・結果あり/中止/不成立)も返す
-        official, venue_dates = rfc.parse_official(content, normalize_venue, venue_pattern)
-        problems = rfc.check_day(content, target_date, records, payouts, statuses, official, venue_dates,
+        official, venue_dates, pending = rfc.parse_official(content, normalize_venue, venue_pattern)
+        problems = rfc.check_day(content, target_date, records, payouts, statuses, official, venue_dates, pending,
                                  parse_result_line, parse_status_line)
-        return records, payouts, statuses, official, problems
+        return records, payouts, statuses, (official, pending), problems
 
 
 def send_records(records, target_date):
@@ -447,19 +447,22 @@ def send_lane_status(statuses, target_date):
         return False
 
 
-def send_official_status(official, target_date):
+def send_official_status(official_and_pending, target_date):
     """公式のレースの一覧(場・R・ok / void / cancelled)を保存する。日ごとのそろい具合の確認に使う(2026-12-06〜)"""
+    official, pending = official_and_pending
     try:
         res = requests.post(API_URL_OFFICIAL, json={
             'api_key': API_KEY,
             'date':    target_date.isoformat(),
             'races':   official,
+            'pending_venues': pending,
         }, timeout=30)
         data = res.json()
         if res.status_code != 200 or data.get('error'):
             print(f'  [OFFICIAL STATUS API ERROR] HTTP {res.status_code} {data.get("error")}')
             return False
-        print(f'  → 公式のレース一覧 {data.get("ok", 0)}R(中止 {data.get("cancelled", 0)}R・不成立 {data.get("void", 0)}R)')
+        print(f'  → 公式のレース一覧 {data.get("races", 0)}R(中止 {data.get("cancelled", 0)}R・不成立 {data.get("void", 0)}R)'
+              + (f' / 結果が未登録の場: {"・".join(pending)}' if pending else ''))
         return True
     except Exception as e:
         print(f'  [OFFICIAL STATUS SEND ERROR] {e}')
@@ -515,7 +518,9 @@ def main():
             continue
 
         records, payouts, statuses, official, problems = result
-        print(f'{len(records)}件パース / 払戻{len(payouts)}件 / 艇の印{len(statuses)}件 / 公式{len(official)}R ', end='', flush=True)
+        print(f'{len(records)}件パース / 払戻{len(payouts)}件 / 艇の印{len(statuses)}件 / 公式{len(official[0])}R ', end='', flush=True)
+        if official[1]:
+            print(f'[注意] 結果が未登録の場: {"・".join(official[1])}(その場は取り込めない。日ごとの確認で欠けとして出す) ', end='', flush=True)
         total_records += len(records)
 
         if problems:

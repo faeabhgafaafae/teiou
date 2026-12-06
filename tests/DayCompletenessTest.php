@@ -65,6 +65,18 @@ final class DayCompletenessTest extends TestCase
         $this->assertSame(['桐生 1R'], $d['missing']['not_official']);
     }
 
+    /** 成績ファイルで結果が未登録の場(7/31 の津など)は、その場のレース数とともに欠けとして出す */
+    public function test_venue_without_results_in_file_is_a_gap(): void
+    {
+        $this->race('2026-12-05', '戸田', 1);
+        $this->race('2026-12-05', '津', 1, false, false);
+        $this->race('2026-12-05', '津', 2);
+        dc_save_official($this->pdo, '2026-12-05', [['venue' => '戸田', 'race_no' => 1, 'status' => 'ok']], '2026-12-05 22:00:00', ['津']);
+        $d = dc_days($this->pdo, '2026-12-05', '2026-12-05', '2026-12-07')[0];
+        $this->assertSame('gap', $d['status']);
+        $this->assertSame(['成績ファイルに結果が未登録の場: 津(DB のレース 2R)'], $d['gaps'], '津のレースは「公式の一覧に無い」に数えない');
+    }
+
     public function test_day_without_official_list_is_a_gap_and_today_is_pending(): void
     {
         $this->race('2026-12-03', '戸田', 1);

@@ -23,8 +23,8 @@ def sample():
 
 def run(content, day=DAY):
     recs, pays, sts = dr.parse_txt(content, day)
-    off, vd = rc.parse_official(content, dr.normalize_venue, dr.venue_pattern)
-    return off, rc.check_day(content, day, recs, pays, sts, off, vd, dr.parse_result_line, dr.parse_status_line)
+    off, vd, pend = rc.parse_official(content, dr.normalize_venue, dr.venue_pattern)
+    return off, rc.check_day(content, day, recs, pays, sts, off, vd, pend, dr.parse_result_line, dr.parse_status_line)
 
 
 class ResultsFileCheckTest(unittest.TestCase):
@@ -33,6 +33,13 @@ class ResultsFileCheckTest(unittest.TestCase):
         self.assertEqual([], problems)
         self.assertEqual([('若松', 1, 'cancelled'), ('若松', 2, 'cancelled'), ('徳山', 1, 'ok'), ('徳山', 2, 'ok')],
                          [(r['venue'], r['race_no'], r['status']) for r in off])
+
+    def test_venue_without_results_does_not_stop_the_day(self):
+        s = sample().replace('FINALK', '09KBGN\n\n\nボートレース\u3000津\u3000\nデータは、この場の全レース終了後に登録されます。\n\n\n09KEND\nFINALK')
+        off, problems = run(s)
+        self.assertEqual([], problems, '結果が未登録の場があっても、ほかの場は取り込む')
+        self.assertEqual(['津'], rc.parse_official(s, dr.normalize_venue, dr.venue_pattern)[2])
+        self.assertEqual(4, len(off))
 
     def test_wrong_date_stops(self):
         _, problems = run(sample(), date(2026, 11, 19))

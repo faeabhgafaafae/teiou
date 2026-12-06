@@ -22,16 +22,28 @@ function dc_ensure_tables(PDO $pdo): void {
         PRIMARY KEY (date, venue, race_no)
     )');
     $pdo->exec('CREATE TABLE IF NOT EXISTS official_status_days (
-        date        DATE NOT NULL PRIMARY KEY,
-        n_races     INT NOT NULL,
-        imported_at DATETIME NOT NULL
+        date           DATE NOT NULL PRIMARY KEY,
+        n_races        INT NOT NULL,
+        pending_venues TEXT NULL,
+        imported_at    DATETIME NOT NULL
     )');
+    try {
+        $pdo->query('SELECT pending_venues FROM official_status_days LIMIT 0');
+    } catch (PDOException $e) {   // 2026-12-06 の最初の版には無かった列
+        $pdo->exec('ALTER TABLE official_status_days ADD COLUMN pending_venues TEXT NULL');
+    }
 }
 
-/** 1日分の公式のレース一覧を置き換える。不正な行が1件でもあれば何も書かずに例外 */
-function dc_save_official(PDO $pdo, string $date, array $races, string $now): array {
+/**
+ * 1日分の公式のレース一覧を置き換える。不正な行が1件でもあれば何も書かずに例外。
+ * $pending_venues: 成績ファイルで結果がまだ登録されていない場(その場のレースは一覧に無い)
+ */
+function dc_save_official(PDO $pdo, string $date, array $races, string $now, array $pending_venues = []): array {
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) throw new InvalidArgumentException('date');
-    if (!$races) throw new InvalidArgumentException('races が0件');
+    if (!$races && !$pending_venues) throw new InvalidArgumentException('races が0件');
+    foreach ($pending_venues as $v) {
+        if (!is_string($v) || $v === '' || mb_strlen($v) > 20) throw new InvalidArgumentException('pending_venues が不正');
+    }
     $seen = [];
     $count = ['ok' => 0, 'void' => 0, 'cancelled' => 0];
     foreach ($races as $r) {
@@ -52,14 +64,14 @@ function dc_save_official(PDO $pdo, string $date, array $races, string $now): ar
         $ins = $pdo->prepare('INSERT INTO official_race_status (date, venue, race_no, status) VALUES (?, ?, ?, ?)');
         foreach ($races as $r) $ins->execute([$date, (string)$r['venue'], (int)$r['race_no'], (string)$r['status']]);
         $pdo->prepare('DELETE FROM official_status_days WHERE date = ?')->execute([$date]);
-        $pdo->prepare('INSERT INTO official_status_days (date, n_races, imported_at) VALUES (?, ?, ?)')
-            ->execute([$date, count($races), $now]);
+        $pdo->prepare('INSERT INTO official_status_days (date, n_races, pending_venues, imported_at) VALUES (?, ?, ?, ?)')
+            ->execute([$date, count($races), $pending_venues ? implode(',', $pending_venues) : null, $now]);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
         throw $e;
     }
-    return $count + ['races' => count($races)];
+    return $count + ['races' => count($races), 'pending_venues' => $pending_venues];
 }
 
 /**
@@ -95,9 +107,12 @@ function dc_days(PDO $pdo, string $from, string $to, string $today): array {
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $off[substr((string)$r['date'], 0, 10)][$r['venue'] . '#' . (int)$r['race_no']] = $r['status'];
         }
-        $st = $pdo->prepare('SELECT date FROM official_status_days WHERE date BETWEEN ? AND ?');
+        $st = $pdo->prepare('SELECT * FROM official_status_days WHERE date BETWEEN ? AND ?');
         $st->execute([$from, $to]);
-        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $d) $offDays[substr((string)$d, 0, 10)] = true;
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $pv = (string)($r['pending_venues'] ?? '');
+            $offDays[substr((string)$r['date'], 0, 10)] = $pv === '' ? [] : explode(',', $pv);
+        }
     } catch (PDOException $e) { /* まだ一度も保存していない */ }
 
     $out = [];
@@ -135,9 +150,15 @@ function dc_days(PDO $pdo, string $from, string $to, string $today): array {
                 if (!$hasRows) $miss['no_result'][] = $label;
                 if ($status === 'ok' && (int)$r['n_pay'] === 0) $miss['no_payout'][] = $label;
             }
+            $pendingVenues = $offDays[$d];
             foreach ($rows as $key => $r) {
-                // 公式の一覧に無いのに成績があるレース(場の取り違えなど)
-                if (!isset($o[$key]) && (int)$r['n_res'] > 0) $miss['not_official'][] = str_replace('#', ' ', $key) . 'R';
+                // 公式の一覧に無いのに成績があるレース(場の取り違えなど)。結果が未登録の場のレースは別に数える
+                if (isset($o[$key]) || in_array($r['venue'], $pendingVenues, true)) continue;
+                if ((int)$r['n_res'] > 0) $miss['not_official'][] = str_replace('#', ' ', $key) . 'R';
+            }
+            foreach ($pendingVenues as $v) {
+                $n = count(array_filter($rows, fn($r) => $r['venue'] === $v));
+                $day['gaps'][] = "成績ファイルに結果が未登録の場: {$v}(DB のレース {$n}R)";
             }
             $names = ['no_race' => 'DB にレースが無い', 'no_result' => '成績が無い', 'no_payout' => '3連単の払戻が無い',
                       'not_official' => '公式の一覧に無いレースに成績がある'];
