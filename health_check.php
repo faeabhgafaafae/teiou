@@ -13,6 +13,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/health_lib.php';
 require_once __DIR__ . '/data_quality.php';
+require_once __DIR__ . '/day_completeness_lib.php';   // 日ごとのデータのそろい具合(2026-12-06〜)
 
 header('Content-Type: application/json; charset=utf-8');
 require_admin_or_api_key($_GET['api_key'] ?? '');
@@ -26,9 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $check  = (string)($in['check'] ?? '');
     $status = (string)($in['status'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
-        || !in_array($check, ['racelist', 'odds', 'strategies', 'results', 'schedule'], true)
+        || !in_array($check, ['racelist', 'odds', 'strategies', 'results', 'schedule', 'completeness'], true)
         || !in_array($status, ['ok', 'retrying', 'alert', 'pending'], true)) {
-        json_response(['error' => 'date / check(racelist|odds|strategies|results|schedule) / status(ok|retrying|alert|pending) が不正'], 400);
+        json_response(['error' => 'date / check(racelist|odds|strategies|results|schedule|completeness) / status(ok|retrying|alert|pending) が不正'], 400);
     }
     hc_record($pdo, $date, $check, $status, mb_substr((string)($in['detail'] ?? ''), 0, 1000), !empty($in['action']), $now);
     json_response(['ok' => true]);
@@ -60,7 +61,9 @@ foreach (schedule_anomalies($pdo, $date, $date) as $a) {
 }
 $out = ['date' => $date, 'now' => $now, 'summary' => $summary, 'reason_labels' => HC_REASON_LABELS, 'checks' => $checks,
         'unsettled_races' => $unsettled, 'known_gap' => data_quality_issue_on($date, ['gap']) !== null,
-        'schedule_warnings' => $schedule_warnings];
+        'schedule_warnings' => $schedule_warnings,
+        // 公式のレース一覧(成績ファイル)と、成績・3連単の払戻のそろい具合。当日は pending
+        'completeness' => dc_days($pdo, $date, $date, substr($now, 0, 10))[0] ?? null];
 if (($_GET['detail'] ?? '') === '1') {
     $late = [];
     foreach ($rows as $rid => $r) {

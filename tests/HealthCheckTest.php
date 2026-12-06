@@ -186,7 +186,9 @@ final class HealthCheckTest extends TestCase
         $yml = $this->src('.github/workflows/boatrace.yml');
         $this->assertSame(2, substr_count($yml, "if: github.event.inputs.job != 'results_only'"), '事前生成と v3w 補完の2ステップ');
         $this->assertStringContainsString("github.event.inputs.job == 'results_only'", $yml);
-        $this->assertStringContainsString('[ "$(wc -l < "$f")" -le 1 ]', $yml);
+        // ヘッダだけ・JSON の CSV などは check_export_csv.py で弾く(2026-12-06〜。tests/py で確かめる)
+        $this->assertStringContainsString('python check_export_csv.py "$TARGET" data "$ST"', $yml);
+        $this->assertStringContainsString("if not body and ids:", $this->src('check_export_csv.py'), 'ヘッダだけの CSV は失敗');
         // schedule が遅れて UTC の日付をまたいでも、予定時刻の日付を基準に対象日を決める(当日の未公開成績を取りに行かない)
         $this->assertStringContainsString('if [ "$(date -u +%H)" -lt 12 ]; then', $yml);
         $this->assertStringContainsString('if [ "$(date -u +%H)" -lt 11 ]; then', $yml);

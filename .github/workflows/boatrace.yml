@@ -422,22 +422,19 @@ jobs:
         run: |
           mkdir -p data
           BASE="https://2410049.moo.jp"
+          ST="$RUNNER_TEMP/csv_status.txt"; : > "$ST"
           for mode in odds payouts finish; do
-            curl -s --max-time 170 -o "data/${mode}_${TARGET}.csv" \
-              "${BASE}/export_odds_payouts_v3.php?api_key=${API_KEY}&from=${TARGET}&to=${TARGET}&mode=${mode}"
+            code=$(curl -sS --max-time 170 -o "data/${mode}_${TARGET}.csv" -w '%{http_code}' \
+              "${BASE}/export_odds_payouts_v3.php?api_key=${API_KEY}&from=${TARGET}&to=${TARGET}&mode=${mode}" || true)
+            echo "${mode}_${TARGET}.csv ${code}" >> "$ST"
           done
-          curl -s --max-time 170 -o "data/lr_v3_${TARGET}.csv" \
-            "${BASE}/export_lr_data_v3.php?api_key=${API_KEY}&from=${TARGET}&to=${TARGET}"
+          code=$(curl -sS --max-time 170 -o "data/lr_v3_${TARGET}.csv" -w '%{http_code}' \
+            "${BASE}/export_lr_data_v3.php?api_key=${API_KEY}&from=${TARGET}&to=${TARGET}" || true)
+          echo "lr_v3_${TARGET}.csv ${code}" >> "$ST"
 
-          # レース未確定等でJSONエラー応答/空応答/ヘッダ行だけが返った場合はコミット対象から外す
-          # (2026-11-19〜29 はヘッダだけの CSV を毎晩コミットしていた)
-          for f in "data/odds_${TARGET}.csv" "data/payouts_${TARGET}.csv" "data/finish_${TARGET}.csv" "data/lr_v3_${TARGET}.csv"; do
-            if [ -f "$f" ] && { [ ! -s "$f" ] || head -c 1 "$f" | grep -q '{' || [ "$(wc -l < "$f")" -le 1 ]; }; then
-              echo "::warning::${f} は不正な応答・0件のため破棄します"
-              head -c 300 "$f"; echo
-              rm -f "$f"
-            fi
-          done
+          # [2026-12-06] HTTP ステータス・列・対象日・行数を確かめ、1つでもおかしければ 4つとも消して失敗で終える
+          # (その日の CSV はコミットしない。check_export_csv.py)。以前は空・JSON・ヘッダだけの CSV を消すだけだった
+          python check_export_csv.py "$TARGET" data "$ST"
 
       - name: 差分があればdata/CSVをコミット・push
         run: |

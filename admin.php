@@ -22,6 +22,7 @@ require_once __DIR__ . '/model_status_lib.php';
 require_once __DIR__ . '/data_quality.php';
 require_once __DIR__ . '/generate_strategies.php';  // 戦略ロジックの定数(TOKKA_POINTS 等)の表示用。関数定義のみ
 require_once __DIR__ . '/health_lib.php';           // 毎時ヘルスチェックの記録(healthcheck.py)
+require_once __DIR__ . '/day_completeness_lib.php'; // 日ごとのデータのそろい具合(2026-12-06〜)
 require_once __DIR__ . '/shadow_cal_lib.php';       // 較正済み v3w の影運用(2026-12-05〜)
 require_once __DIR__ . '/admin_views.php';           // 影運用の比較表(av_shadow_rows)
 $user = current_user();
@@ -43,7 +44,7 @@ $data = [
     'exhibit_total' => 0, 'exhibit_filled' => 0,
     'odds_races' => 0, 'before_last' => null, 'odds_last' => null,
     'top1_daily' => [], 'strat_7d' => [], 'strat_all' => [], 'strat_points' => [], 'strat_timing' => [],
-    'health' => [], 'shadow' => null, 'shadow_judge' => [], 'shadow_eq' => null, 'shadow_judge_eq' => [],
+    'health' => [], 'completeness' => [], 'shadow' => null, 'shadow_judge' => [], 'shadow_eq' => null, 'shadow_judge_eq' => [],
 ];
 
 try {
@@ -79,6 +80,8 @@ try {
 
     // ── 5a. 毎時ヘルスチェックの記録(直近3日。health_lib.php) ────────
     $data['health'] = hc_list($pdo, date('Y-m-d', strtotime('-3 days')));
+    // ── 5a'. 日ごとのデータのそろい具合(成績データの開始日〜本日。day_completeness_lib.php) ────────
+    $data['completeness'] = dc_days($pdo, ADMIN_DATA_FROM, $today, $today);
 
     // ── 5b. データ品質: 買い目の初回生成時刻と締切の比較(model_status_lib.php) ────────
     $data['strat_timing'] = ms_strategy_timing($pdo, ADMIN_DATA_FROM, $today);
@@ -675,7 +678,7 @@ h2.sub { scroll-margin-top: 12px; }
   </ul>
   <?php endif; ?>
   <?php
-    $HC_NAMES  = ['racelist' => '出走表', 'odds' => 'オッズ', 'strategies' => '買い目', 'results' => '成績・買い目', 'schedule' => '締切時刻'];
+    $HC_NAMES  = ['racelist' => '出走表', 'odds' => 'オッズ', 'strategies' => '買い目', 'results' => '成績・買い目', 'schedule' => '締切時刻', 'completeness' => 'データのそろい具合'];
     $HC_STATUS = ['ok' => '正常', 'retrying' => '自動再実行中', 'alert' => '要対応', 'pending' => '判定前'];
     $hc_alerts = array_values(array_filter($data['health'], fn($h) => $h['status'] === 'alert'));
   ?>
@@ -708,6 +711,36 @@ h2.sub { scroll-margin-top: 12px; }
   </div>
   <p class="note">※ 毎時、出走表・オッズ・成績・買い目の欠けを確認し、欠けていれば取得をやり直します(同じ日・項目で最大2回)。それでも直らないと「要対応」になります。</p>
   <details class="more"><summary>詳しく</summary><p class="note">healthcheck.yml(cron-job.org から毎時)が health_check.php で確認し、欠けていれば boatrace.yml を対象日指定で再実行します。</p></details>
+
+  <?php
+    $dc_gaps = array_values(array_filter($data['completeness'], fn($d) => $d['status'] === 'gap'));
+    $dc_ok = count(array_filter($data['completeness'], fn($d) => $d['status'] === 'ok'));
+  ?>
+  <h3 class="dq-sub">日ごとのデータのそろい具合</h3>
+  <?php if ($dc_gaps): ?>
+  <div class="error-box"><b>欠けのある日が <?= count($dc_gaps) ?>日あります</b>(成績ファイルの公式のレース一覧と比べた結果)</div>
+  <?php endif; ?>
+  <div class="table-wrap">
+    <table class="dash">
+      <thead><tr><th>日付</th><th>レース</th><th>成績あり</th><th>3連単の払戻あり</th><th>中止・不成立</th><th>欠け</th></tr></thead>
+      <tbody>
+      <?php foreach ($dc_gaps as $d): ?>
+        <tr>
+          <td><?= htmlspecialchars($d['date']) ?></td>
+          <td><?= (int)$d['races'] ?><?= $d['official'] ? '(公式 ' . (int)$d['official']['races'] . ')' : '' ?></td>
+          <td><?= (int)$d['with_results'] ?></td>
+          <td><?= (int)$d['with_payouts'] ?></td>
+          <td><?= $d['cancelled_or_void'] === null ? '—' : (int)$d['cancelled_or_void'] ?></td>
+          <td class="logic-cell worse"><?= htmlspecialchars(implode(' / ', $d['gaps'])) ?>
+            <?php foreach ($d['missing'] as $list): ?><br><span class="note"><?= htmlspecialchars(implode('・', $list)) ?></span><?php endforeach; ?></td>
+        </tr>
+      <?php endforeach; ?>
+      <?php if (!$dc_gaps): ?><tr><td colspan="6" class="no-data">欠けのある日はありません</td></tr><?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">※ <?= ADMIN_DATA_FROM ?>〜前日の <?= $dc_ok + count($dc_gaps) ?>日を確認(欠けなし <?= $dc_ok ?>日)。成績ファイル(払戻表)に並ぶレースと状態(結果あり・中止・3連単不成立)を正として、DB のレース・成績・3連単の払戻と比べます。</p>
+  <details class="more"><summary>詳しく</summary><p class="note">公式のレース一覧は夜の成績取込み(download_results.py)が保存します。ファイルの中身(日付・行・払戻)がおかしい日は取込みを止め、Actions の失敗として通知します。前日分は毎時のヘルスチェックでも確認し、欠けていれば成績を取り直します。</p></details>
 
   <h3 class="dq-sub">締切後に初めて生成された買い目</h3>
   <div class="table-wrap">

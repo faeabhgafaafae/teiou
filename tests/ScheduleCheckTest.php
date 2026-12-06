@@ -93,8 +93,8 @@ final class ScheduleCheckTest extends TestCase
         $this->assertStringContainsString("[締切時刻の確認]", $this->src('scrape_racelist.py'));
 
         $hc = $this->src('health_check.php');
-        $this->assertStringContainsString("'schedule_warnings' => \$schedule_warnings]", $hc);
-        $this->assertStringContainsString("'results', 'schedule'], true)", $hc);
+        $this->assertStringContainsString("'schedule_warnings' => \$schedule_warnings,", $hc);
+        $this->assertStringContainsString("'results', 'schedule', 'completeness'], true)", $hc);
         $py = $this->src('healthcheck.py');
         $this->assertStringContainsString("record(date, 'schedule', 'alert',", $py);
         $this->assertStringContainsString("'schedule' => '締切時刻'", $this->src('admin.php'));

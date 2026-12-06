@@ -11,6 +11,7 @@ admin.php のデータ品質欄に警告を出す(再実行の直後は結果待
 | racelist(出走表) | 当日 8:00〜20:00 | boatrace.jp の開催場のうち、出走表が1件も無い場 | job=racelist |
 | odds(オッズ) | 当日 8:30〜20:30 | 締切60分以内のレースの半数以上(3R以上)でオッズなし | job=odds |
 | results(成績・買い目) | 前日(終日)・当日 23:00〜 | 締切済みで未清算、または買い目なしのレースが3R以上 | job=results + target_date |
+| completeness(データのそろい具合) | 前日(終日)・当日 23:00〜 | 成績ファイルの公式のレース一覧と比べ、レース・成績・3連単の払戻が1Rでも欠けている、または一覧が未取込み | job=results + target_date |
 
 [2026-11-30] alert が1件でもあればジョブを失敗(exit 1)で終え、Step Summary に一覧を出す(GitHub の失敗通知で
 気づけるように)。boatrace.jp の開催場が取れない・前日のレースが DB に0件、も alert にする。data_quality.php に
@@ -84,6 +85,9 @@ def get_status(date: str) -> dict:
     return res.json()
 
 
+# この実行で起動した再実行(同じ job・対象日を1回の実行で2回起動しない。2026-12-06〜)
+DISPATCHED: set = set()
+
 # この実行で alert になった項目。1件でもあればジョブを失敗(exit 1)にして GitHub の通知メールで気づけるようにする
 # (2026-11-18〜 alert は管理画面にしか出ず、取得が10日以上止まったまま気づかなかった。design_scrape_block_20261130.md)
 ALERTS: list[str] = []
@@ -101,6 +105,10 @@ def record(date: str, check: str, status: str, detail: str, action: bool) -> Non
 
 
 def dispatch(job: str, target_date: str | None = None) -> bool:
+    if (job, target_date) in DISPATCHED:
+        print(f'  → この実行で起動済み(job={job} {target_date or ""})')
+        return True
+    DISPATCHED.add((job, target_date))
     cmd = ['gh', 'workflow', 'run', 'boatrace.yml', '--repo', REPO, '-f', f'job={job}']
     if target_date:
         cmd += ['-f', f'target_date={target_date}']
@@ -209,6 +217,15 @@ def main() -> int:
             parts.append(f'買い目なし {sm["missing_strategy"]}R')
         problem = ' / '.join(parts) + f'(締切済み {sm["past_deadline"]}R)' if parts else None
         handle(date, 'results', problem, 'results', date, prev.get((date, 'results')), now)
+
+        # データのそろい具合(2026-12-06〜): 成績ファイルの公式のレース一覧と比べて、レース・成績・3連単の払戻が欠けていないか。
+        # 成績の取り直し(job=results)で直るので再実行し、直らなければ alert
+        dc = st.get('completeness')
+        if dc and dc.get('status') in ('ok', 'gap'):
+            problem = ' / '.join(dc['gaps']) if dc['status'] == 'gap' else None
+            if problem and dc.get('missing'):
+                problem += '(' + '、'.join(f'{x}' for xs in dc['missing'].values() for x in xs[:3]) + ' など)'
+            handle(date, 'completeness', problem, 'results', date, prev.get((date, 'completeness')), now)
 
     if ALERTS:
         print('\n[ALERT] 自動再実行で解消しない問題があります(ジョブを失敗にして通知します):')

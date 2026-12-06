@@ -28,11 +28,13 @@ import tempfile
 import subprocess
 from datetime import date, datetime, timezone, timedelta
 from boatrace_http import BROWSER_HEADERS, SESSION, BlockedError, fetch, make_session  # noqa: F401
+import results_file_check as rfc
 
 # ─── 設定 ──────────────────────────────────────────────
 API_URL          = os.environ.get('API_URL', 'https://2410049.moo.jp/import_results.php')
 API_URL_PAYOUTS  = os.environ.get('API_URL_PAYOUTS', 'https://2410049.moo.jp/save_payouts.php')
 API_URL_LANE_STATUS = os.environ.get('API_URL_LANE_STATUS', 'https://2410049.moo.jp/save_lane_status.php')
+API_URL_OFFICIAL = os.environ.get('API_URL_OFFICIAL', 'https://2410049.moo.jp/save_official_status.php')
 API_KEY          = os.environ.get('API_KEY', 'teio2025')
 SLEEP_SEC = 3
 
@@ -338,6 +340,11 @@ def download_and_parse(target_date):
         if e.response is not None and e.response.status_code == 404:
             return None
         raise
+    # [2026-12-06] 200 以外(リダイレクト先のページなど)・LZH でない中身は、その日の取込みを止める
+    if res.status_code != 200:
+        raise RuntimeError(f'HTTP {res.status_code}({url})')
+    if res.content[2:5] != b'-lh':
+        raise RuntimeError(f'LZH ではない応答です(先頭 {res.content[:16]!r}、{len(res.content)} バイト)')
     # 一時ディレクトリに保存して解凍
     with tempfile.TemporaryDirectory() as tmpdir:
         lzh_path = os.path.join(tmpdir, f'k{yymmdd}.lzh')
@@ -361,7 +368,12 @@ def download_and_parse(target_date):
         with open(txts[0], 'rb') as f:
             content = f.read().decode('shift_jis', errors='replace')
 
-        return parse_txt(content, target_date)
+        records, payouts, statuses = parse_txt(content, target_date)
+        # [2026-12-06] 中身の確認(results_file_check.py)。公式のレースの一覧(場・R・結果あり/中止/不成立)も返す
+        official, venue_dates = rfc.parse_official(content, normalize_venue, venue_pattern)
+        problems = rfc.check_day(content, target_date, records, payouts, statuses, official, venue_dates,
+                                 parse_result_line, parse_status_line)
+        return records, payouts, statuses, official, problems
 
 
 def send_records(records, target_date):
@@ -435,6 +447,25 @@ def send_lane_status(statuses, target_date):
         return False
 
 
+def send_official_status(official, target_date):
+    """公式のレースの一覧(場・R・ok / void / cancelled)を保存する。日ごとのそろい具合の確認に使う(2026-12-06〜)"""
+    try:
+        res = requests.post(API_URL_OFFICIAL, json={
+            'api_key': API_KEY,
+            'date':    target_date.isoformat(),
+            'races':   official,
+        }, timeout=30)
+        data = res.json()
+        if res.status_code != 200 or data.get('error'):
+            print(f'  [OFFICIAL STATUS API ERROR] HTTP {res.status_code} {data.get("error")}')
+            return False
+        print(f'  → 公式のレース一覧 {data.get("ok", 0)}R(中止 {data.get("cancelled", 0)}R・不成立 {data.get("void", 0)}R)')
+        return True
+    except Exception as e:
+        print(f'  [OFFICIAL STATUS SEND ERROR] {e}')
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--start', default=None)
@@ -444,6 +475,8 @@ def main():
                         help='艇の印と払戻金だけを送る(成績は送らない)。払戻金の取込み後にサーバーが公式の払戻金で清算する。過去分の取り直し用')
     parser.add_argument('--lane-status-only', action='store_true',
                         help='艇の印(race_lane_status)だけを送る。成績・払戻は送らない(清算をやり直さない)。過去分の取込み用')
+    parser.add_argument('--official-status-only', action='store_true',
+                        help='公式のレースの一覧(結果あり・中止・不成立)だけを送る。成績・払戻は送らない。過去分の取込み用(2026-12-06〜)')
     parser.add_argument('--allow-empty', action='store_true',
                         help='取込み0件(全日ファイル未公開)でも成功で終える(既定は失敗。2026-11-18 の障害で0件のまま成功表示されたため)')
     args = parser.parse_args()
@@ -460,6 +493,7 @@ def main():
     ok_days = skip_days = 0
     total_records = 0
     failed_days = []
+    problem_days = {}
 
     while current <= end:
         print(f'[{current}] ', end='', flush=True)
@@ -480,19 +514,31 @@ def main():
             time.sleep(1)
             continue
 
-        records, payouts, statuses = result
-        print(f'{len(records)}件パース / 払戻{len(payouts)}件 / 艇の印{len(statuses)}件 ', end='', flush=True)
+        records, payouts, statuses, official, problems = result
+        print(f'{len(records)}件パース / 払戻{len(payouts)}件 / 艇の印{len(statuses)}件 / 公式{len(official)}R ', end='', flush=True)
         total_records += len(records)
 
-        if args.download_only:
+        if problems:
+            # [2026-12-06] ファイルの中身がおかしい日は、成績・払戻・印のどれも送らずに止める(一部だけ入るのを避ける)
+            print()
+            print(f'  [ERROR] 成績ファイルの確認で問題があるため、この日の取込みを止めました:')
+            for p in problems:
+                print(f'    - {p}')
+            failed_days.append(current.isoformat())
+            problem_days[current.isoformat()] = problems
+        elif args.download_only:
             print('(送信スキップ)')
+        elif args.official_status_only:
+            if not send_official_status(official, current):
+                failed_days.append(current.isoformat())
         elif args.lane_status_only:
             if not send_lane_status(statuses, current):
                 failed_days.append(current.isoformat())
         elif args.payouts_only:
             ok_status  = send_lane_status(statuses, current)
             ok_payouts = send_payouts(payouts, current)
-            if not (ok_status and ok_payouts):
+            ok_off     = send_official_status(official, current)
+            if not (ok_status and ok_payouts and ok_off):
                 failed_days.append(current.isoformat())
         else:
             # 清算(2026-12-06〜 公式の払戻金)は、成績・艇の印・払戻金がそろったところでサーバー側が行う。
@@ -500,7 +546,8 @@ def main():
             ok_records = send_records(records, current)
             ok_status  = send_lane_status(statuses, current)
             ok_payouts = send_payouts(payouts, current)
-            if not (ok_records and ok_status and ok_payouts):
+            ok_off     = send_official_status(official, current)
+            if not (ok_records and ok_status and ok_payouts and ok_off):
                 failed_days.append(current.isoformat())
 
         ok_days += 1
@@ -516,6 +563,7 @@ def main():
             f'## ⚠️ 競走成績取込 一部失敗\n\n'
             f'- 失敗日数: {len(failed_days)}日\n'
             f'- 失敗日: {", ".join(failed_days)}\n'
+            + ''.join(f'- {d} 成績ファイルの確認で止めた理由: {" / ".join(ps)}\n' for d, ps in problem_days.items())
         )
         sys.exit(1)
 
