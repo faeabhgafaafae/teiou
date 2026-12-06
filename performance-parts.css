@@ -1,0 +1,47 @@
+/*
+ * performance-parts.css — 成績・回収率(performance.php)の部品の見た目(2026-12-06 に performance.php の <style> から移した。値はそのまま)。
+ * 同じ部品を管理画面の一部のページでも使う。ここを直すと両方のページが変わる。
+ * 部品: ページの見出し行・期間のプルダウンと説明文の帯・注記・戦略カード(全体サマリー)・表・フィルタの行・推移のグラフと凡例
+ */
+.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; }
+.back-btn:hover { background: var(--navy-weak); }
+.page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.container { max-width: 1000px; margin: 0 auto; padding: 20px 16px; }
+.note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
+/* 期間フィルタ(全体サマリー・日別推移・会場別内訳・戦略比較表に連動) */
+.period-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; padding: 12px 14px; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 4px; }
+.period-filter label { font-size: 12px; font-weight: 700; color: var(--navy); flex-shrink: 0; }
+.period-filter select { flex: 1 1 240px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; color: var(--ink); background: var(--surface); }
+.period-desc { flex: 1 1 100%; font-size: 12px; color: var(--sub); line-height: 1.6; margin: 0; }
+.period-desc.caution { color: var(--gold); font-weight: 600; }
+.loading { text-align: center; padding: 30px; color: var(--sub); font-size: 13px; }
+.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 14px; color: var(--minus); font-size: 13px; }
+/* 戦略カード(サマリー) */
+/* 4戦略は外側カードの中なので、内側は枠を付けず 1px の罫線(グリッドの隙間)で区切る */
+.strategy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--line); }
+.strategy-card.card { margin: 0; border: 0; border-radius: 0; background: var(--surface); padding: 12px 16px; }
+.strategy-card-name { font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
+.strategy-card-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); padding: 3px 0; }
+.strategy-card-row strong { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.strategy-card-row.profit-plus strong { color: var(--ink); }
+.strategy-card-row.profit-minus strong { color: var(--ink); }  /* 回収率は赤を常用しない */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); }
+table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 480px; }
+table.data-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+table.data-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+table.data-table tr:last-child td { border-bottom: none; }
+.roi-plus { color: var(--ink); font-weight: 700; }
+.roi-minus { color: var(--ink); font-weight: 700; }  /* 回収率は赤を常用しない */
+/* 会場別内訳・会場横断比較のフィルタ */
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.filter-row select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; color: var(--ink); }
+.filter-row label { font-size: 12px; color: var(--sub); font-weight: 600; }
+svg.bar-chart { width: 100%; height: auto; }
+/* 折れ線グラフ */
+.chart-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; }
+.chart-legend-item { display: flex; align-items: center; gap: 4px; }
+.chart-legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+svg.trend-chart { width: 100%; height: auto; }
+@media (max-width: 600px) {
+  .strategy-grid { grid-template-columns: 1fr; }  /* 12px 以上の文字では2列だと項目名が折り返すので1列 */
+}

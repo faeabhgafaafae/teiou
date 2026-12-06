@@ -34,41 +34,10 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
 <title>艇王 - 成績・回収率</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<!-- 部品の見た目(期間の帯・戦略カード・表・推移のグラフ)は performance-parts.css(管理画面の再現成績と共通。2026-12-06〜) -->
+<link rel="stylesheet" href="performance-parts.css?v=<?= filemtime(__DIR__ . '/performance-parts.css') ?>">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-.back-btn { color: var(--navy); text-decoration: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: background 0.15s; }
-.back-btn:hover { background: var(--navy-weak); }
-.page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-.container { max-width: 1000px; margin: 0 auto; padding: 20px 16px; }
-
-.note { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.6; }
-
-/* 期間フィルタ(全体サマリー・日別推移・会場別内訳・戦略比較表に連動) */
-.period-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; padding: 12px 14px; background: var(--navy-weak); border: 1px solid var(--line); border-radius: 4px; }
-.period-filter label { font-size: 12px; font-weight: 700; color: var(--navy); flex-shrink: 0; }
-.period-filter select { flex: 1 1 240px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; color: var(--ink); background: var(--surface); }
-.period-desc { flex: 1 1 100%; font-size: 12px; color: var(--sub); line-height: 1.6; margin: 0; }
-.period-desc.caution { color: var(--gold); font-weight: 600; }
-.loading { text-align: center; padding: 30px; color: var(--sub); font-size: 13px; }
-.error-msg { background: var(--minus-weak); border: 1px solid var(--line); border-radius: 8px; padding: 14px; color: var(--minus); font-size: 13px; }
-
-/* 戦略カード(サマリー) */
-/* 4戦略は外側カードの中なので、内側は枠を付けず 1px の罫線(グリッドの隙間)で区切る */
-.strategy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--line); }
-.strategy-card.card { margin: 0; border: 0; border-radius: 0; background: var(--surface); padding: 12px 16px; }
-.strategy-card-name { font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
-.strategy-card-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); padding: 3px 0; }
-.strategy-card-row strong { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.strategy-card-row.profit-plus strong { color: var(--ink); }
-.strategy-card-row.profit-minus strong { color: var(--ink); }  /* 回収率は赤を常用しない */
-
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; border: 1px solid var(--line); }
-table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 480px; }
-table.data-table th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
-table.data-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
-table.data-table tr:last-child td { border-bottom: none; }
-.roi-plus { color: var(--ink); font-weight: 700; }
-.roi-minus { color: var(--ink); font-weight: 700; }  /* 回収率は赤を常用しない */
 
 /* プレミアム限定バナー */
 .premium-lock { text-align: center; padding: 30px 16px; }
@@ -76,12 +45,6 @@ table.data-table tr:last-child td { border-bottom: none; }
 .premium-lock p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .premium-lock a { display: inline-block; padding: 9px 22px; border-radius: 8px; background: var(--gold); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 .premium-lock a:hover { background: var(--gold); }
-
-/* 会場別内訳・会場横断比較のフィルタ */
-.filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
-.filter-row select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; color: var(--ink); }
-.filter-row label { font-size: 12px; color: var(--sub); font-weight: 600; }
-svg.bar-chart { width: 100%; height: auto; }
 
 /* 個別レース詳細(スコア内訳) */
 .race-detail-row { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
@@ -105,19 +68,10 @@ svg.bar-chart { width: 100%; height: auto; }
 .bk-value { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .bk-sub { color: var(--sub); font-size: 12px; }
 .bk-chip { background: var(--navy-weak); color: var(--navy); border-radius: 4px; padding: 1px 7px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
-
-/* 折れ線グラフ */
-.chart-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; }
-.chart-legend-item { display: flex; align-items: center; gap: 4px; }
-.chart-legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-svg.trend-chart { width: 100%; height: auto; }
-
-@media (max-width: 600px) {
-  .strategy-grid { grid-template-columns: 1fr; }  /* 12px 以上の文字では2列だと項目名が折り返すので1列 */
-}
 </style>
 <script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
 <script src="strategy-colors.js?v=<?php echo (int)@filemtime(__DIR__ . '/strategy-colors.js'); ?>"></script>
+<script src="performance-charts.js?v=<?php echo (int)@filemtime(__DIR__ . '/performance-charts.js'); ?>"></script>
 <script src="prediction-factors.js?v=<?php echo (int)@filemtime(__DIR__ . '/prediction-factors.js'); ?>"></script>
 </head>
 <body>
@@ -423,75 +377,7 @@ async function loadSummary() {
 // ============================================================
 // 2. 日別推移グラフ(SVG、premiumのみ)
 // ============================================================
-function buildTrendChart(daily, metricKey, metricSuffix) {
-  var strategies = {};
-  daily.forEach(function(d) {
-    if (!strategies[d.strategy_type]) strategies[d.strategy_type] = [];
-    strategies[d.strategy_type].push(d);
-  });
-
-  var dates = [];
-  daily.forEach(function(d) { if (dates.indexOf(d.date) === -1) dates.push(d.date); });
-  dates.sort();
-
-  var W = 640, H = 220, padL = 40, padR = 10, padT = 10, padB = 24;
-  var plotW = W - padL - padR, plotH = H - padT - padB;
-
-  var values = daily.map(function(d) { return d[metricKey]; });
-  var minV = Math.min(0, Math.min.apply(null, values));
-  var maxV = Math.max(10, Math.max.apply(null, values));
-  var range = maxV - minV || 1;
-
-  function xPos(i) { return padL + (dates.length <= 1 ? 0 : (i / (dates.length - 1)) * plotW); }
-  function yPos(v) { return padT + plotH - ((v - minV) / range) * plotH; }
-
-  var svgParts = [];
-  svgParts.push('<svg class="trend-chart" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">');
-  // 0ライン
-  var zeroY = yPos(0);
-  svgParts.push('<line x1="' + padL + '" y1="' + zeroY + '" x2="' + (W - padR) + '" y2="' + zeroY + '" stroke="var(--line)" stroke-width="1" />');
-
-  Object.keys(strategies).forEach(function(type) {
-    var color = strategyChartColor(type);   // グラフは落ち着いた4色(枠番色とは別)
-    var points = [];
-    dates.forEach(function(date, i) {
-      var row = strategies[type].filter(function(d) { return d.date === date; })[0];
-      if (row) points.push(xPos(i) + ',' + yPos(row[metricKey]));
-    });
-    if (points.length > 0) {
-      svgParts.push('<polyline points="' + points.join(' ') + '" fill="none" stroke="' + color + '" stroke-width="2" />');
-    }
-  });
-
-  // x軸ラベル(先頭・末尾のみ)
-  if (dates.length > 0) {
-    svgParts.push('<text x="' + padL + '" y="' + (H - 6) + '" font-size="12" fill="var(--line)">' + dates[0] + '</text>');
-    svgParts.push('<text x="' + (W - padR) + '" y="' + (H - 6) + '" font-size="12" fill="var(--line)" text-anchor="end">' + dates[dates.length - 1] + '</text>');
-  }
-
-  svgParts.push('</svg>');
-
-  var wrap = document.createElement('div');
-  wrap.innerHTML = svgParts.join('');
-  return wrap.firstChild;
-}
-
-function buildLegend(types) {
-  var legend = document.createElement('div');
-  legend.className = 'chart-legend';
-  types.forEach(function(t) {
-    var item = document.createElement('div');
-    item.className = 'chart-legend-item';
-    var dot = document.createElement('span');
-    dot.className = 'chart-legend-dot';
-    dot.style.background = strategyChartColor(t);
-    var label = document.createElement('span');
-    label.textContent = t;
-    item.appendChild(dot); item.appendChild(label);
-    legend.appendChild(item);
-  });
-  return legend;
-}
+// 推移のグラフ・凡例(buildTrendChart / buildLegend)は performance-charts.js(管理画面の再現成績と共通。2026-12-06〜)
 
 function getDailyBucket() {
   var s = document.getElementById('dailyBucketSelect');

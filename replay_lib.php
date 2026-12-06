@@ -139,3 +139,57 @@ function replay_cumulative(array $daily): array {
     }
     return $out;
 }
+
+// ── 画面(replay_status.php)の推移のグラフ用(2026-12-06〜。performance.php と同じ buildTrendChart に渡す行を作る) ──
+
+/** 日付 → 点の区切り(月 = YYYY-MM、週 = その週の月曜の日付) */
+function replay_bucket(string $date, string $unit): string {
+    if ($unit === 'month') return substr($date, 0, 7);
+    $t = strtotime($date);
+    return date('Y-m-d', $t - ((int)date('N', $t) - 1) * 86400);
+}
+
+/**
+ * 日別を期間 [from, to] の月ごと・週ごとの点に分ける。
+ * @return array [bucket => ['label'=>, 'sum'=>[type => 合計(的中率・回収率つき)], 'cum'=>[type => 期間の初めからの合計]]]
+ */
+function replay_points(array $daily, string $from, string $to, string $unit): array {
+    ksort($daily);
+    $z = ['n' => 0, 'hits' => 0, 'cost' => 0, 'payout' => 0];
+    $out = []; $acc = array_fill_keys(REPLAY_TYPES, $z);
+    foreach ($daily as $d => $types) {
+        if ($d < $from || $d > $to) continue;
+        $b = replay_bucket($d, $unit);
+        if (!isset($out[$b])) $out[$b] = ['sum' => array_fill_keys(REPLAY_TYPES, $z)];
+        foreach (REPLAY_TYPES as $t) {
+            if (!isset($types[$t])) continue;
+            foreach ($z as $k => $_) { $out[$b]['sum'][$t][$k] += $types[$t][$k]; $acc[$t][$k] += $types[$t][$k]; }
+        }
+        $out[$b]['cum'] = array_map('replay_rates', $acc);
+    }
+    foreach ($out as $b => &$p) {
+        $p['sum'] = array_map('replay_rates', $p['sum']);
+        // 月は「7月」、週は月曜の日付(期間の最初の週だけ期間の初日)
+        $p['label'] = $unit === 'month' ? substr($b, 0, 4) . '-' . substr($b, 5, 2) : date('Y-m-d', strtotime(max($b, $from)));
+    }
+    unset($p);
+    return $out;
+}
+
+/**
+ * buildTrendChart に渡す行: [{date, strategy_type, hit_rate, roi, cum_roi}]。roi・cum_roi は performance.php と同じく
+ * 損益率(回収率 − 100。0 の線 = 回収率 100%)。1点のレースが $min_n 未満の点は出さない(累積は累積のレース数で判断)。
+ */
+function replay_series(array $daily, string $from, string $to, string $unit, int $min_n = 1): array {
+    $rows = [];
+    foreach (replay_points($daily, $from, $to, $unit) as $p) {
+        foreach (REPLAY_TYPES as $t) {
+            $s = $p['sum'][$t]; $c = $p['cum'][$t] ?? null;
+            $row = ['date' => $p['label'], 'strategy_type' => $t];
+            if ($s['n'] >= $min_n && $s['roi'] !== null) { $row['hit_rate'] = $s['hit_rate']; $row['roi'] = round($s['roi'] - 100, 2); }
+            if ($c && $c['n'] >= $min_n && $c['roi'] !== null) $row['cum_roi'] = round($c['roi'] - 100, 2);
+            if (count($row) > 2) $rows[] = $row;
+        }
+    }
+    return $rows;
+}

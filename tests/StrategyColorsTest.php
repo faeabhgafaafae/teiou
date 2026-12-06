@@ -36,9 +36,13 @@ final class StrategyColorsTest extends TestCase
         }
         $this->assertDoesNotMatchRegularExpression('/--st-(tokka|balance|ichigeki|shibori):/', $css, '戦略を枠番色で塗る旧定義は撤去');
         // グラフ・凡例だけが色分けを使う
-        $perf = $this->src('performance.php');
-        $this->assertStringContainsString('var color = strategyChartColor(type);', $perf);
-        $this->assertStringContainsString('dot.style.background = strategyChartColor(t);', $perf);
+        // 2026-12-06〜 グラフ・凡例の関数は performance-charts.js(管理画面と共通)。既定の色は strategyChartColor
+        $charts = $this->src('performance-charts.js');
+        $this->assertStringContainsString('var colorOf = opts.colorOf || strategyChartColor;', $charts);
+        $this->assertStringContainsString('var color = colorOf(type);', $charts);
+        $this->assertStringContainsString('dot.style.background = colorOf(t);', $charts);
+        $this->assertStringNotContainsString('`', $charts, 'WAF: テンプレートリテラル不可');
+        $this->assertStringContainsString('performance-charts.js', $this->src('performance.php'));
         $this->assertStringContainsString('function strategyColor(', $js);
         $this->assertStringContainsString('function strategyBgColor(', $js);
         $this->assertStringNotContainsString('`', $js, 'WAF: テンプレートリテラル不可');
