@@ -7,6 +7,7 @@
  * (毎時の自動チェックと再実行)・admin.php(警告表示)で共用する。
  * 集計は PHP 側で行い、DB の日時関数に依存しない(テストは SQLite)。DB の時刻は JST。
  */
+require_once __DIR__ . '/odds_snapshot_lib.php';   // 買い目を作った時点のオッズ(balance_without_odds の判定)
 
 // 締切前に買い目を作れなかった理由
 const HC_REASON_LABELS = [
@@ -31,7 +32,7 @@ function hc_minus_minutes(string $dt, int $min): string {
 /**
  * 1日分のレースごとの状態。
  * @return array race_id => [venue, race_no, deadline, n_entries, first_entry, n_odds, first_strategy,
- *                           settled, balance_without_odds]
+ *                           settled, balance_without_odds, balance_odds_drift]
  */
 function hc_race_rows(PDO $pdo, string $date, float $balance_max_odds = 100.0): array {
     $stmt = $pdo->prepare("
@@ -58,6 +59,7 @@ function hc_race_rows(PDO $pdo, string $date, float $balance_max_odds = 100.0): 
             'first_strategy' => $r['first_strategy'],
             'settled'        => (int)$r['settled'] > 0,
             'balance_without_odds' => false,
+            'balance_odds_drift'   => false,   // 作った時点では上限以下、後から上限を超えた(オッズ条件は効いていた)
         ];
     }
     if (!$rows) return [];
@@ -74,12 +76,28 @@ function hc_race_rows(PDO $pdo, string $date, float $balance_max_odds = 100.0): 
     $st = $pdo->prepare("SELECT s.race_id, s.combinations FROM strategies s JOIN races r ON r.id = s.race_id
                          WHERE r.date = ? AND s.strategy_type = 'バランス'");
     $st->execute([$date]);
+    $flagged = [];   // race_id => 今のオッズで上限超えの組
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $s) {
         $rid = (int)$s['race_id'];
         if (!isset($rows[$rid], $over[$rid])) continue;
         foreach (json_decode((string)$s['combinations'], true) ?: [] as $c) {
-            if (isset($over[$rid][$c])) { $rows[$rid]['balance_without_odds'] = true; break; }
+            if (isset($over[$rid][$c])) $flagged[$rid][] = $c;
         }
+    }
+    // 2026-12-06〜: 今の odds_3t は締切前の取り直しや夜の確定オッズで上書きされるため、買い目を作った時点では
+    // 上限以下だった組も上限超えに見える(12/6 の12件はすべてこれ。audit_balance_odds.php)。
+    // 買い目を作った時点のオッズ(odds_snapshots kind='pred')が残っていれば、そちらで判定する:
+    //   作った時点のオッズにその組があり、上限以下 → オッズ条件は効いていた(balance_odds_drift。後から上限を超えただけ)
+    //   作った時点のオッズが無い・その組が無い・上限超え → balance_without_odds
+    // 作った時点のオッズが残っていないレース(2026-12-05 の朝まで)は、従来どおり今のオッズで判定する。
+    foreach ($flagged as $rid => $combos) {
+        $pred = odds_snapshot_get($pdo, $rid, 'pred');
+        $drift = $pred !== null && $pred['n_combos'] > 0;
+        foreach ($combos as $c) {
+            if (!$drift) break;
+            if (!isset($pred['odds'][$c]) || $pred['odds'][$c] > $balance_max_odds) $drift = false;
+        }
+        $rows[$rid][$drift ? 'balance_odds_drift' : 'balance_without_odds'] = true;
     }
     return $rows;
 }
@@ -103,7 +121,7 @@ function hc_day_summary(array $rows, string $now): array {
         'races' => count($rows), 'venues_with_entries' => [], 'races_with_entries' => 0,
         'past_deadline' => 0, 'pregenerated' => 0, 'late' => 0, 'missing_strategy' => 0,
         'reasons' => array_fill_keys(array_keys(HC_REASON_LABELS), 0),
-        'odds_missing_upcoming' => 0, 'upcoming' => 0, 'balance_without_odds' => 0,
+        'odds_missing_upcoming' => 0, 'upcoming' => 0, 'balance_without_odds' => 0, 'balance_odds_drift' => 0,
         'unsettled_past_deadline' => 0, 'settled' => 0,
     ];
     foreach ($rows as $r) {
@@ -113,6 +131,7 @@ function hc_day_summary(array $rows, string $now): array {
         }
         if ($r['settled']) $s['settled']++;
         if ($r['balance_without_odds']) $s['balance_without_odds']++;
+        if (!empty($r['balance_odds_drift'])) $s['balance_odds_drift']++;
         $dl = $r['deadline'];
         if ($dl !== null && $dl > $now && $dl <= date('Y-m-d H:i:s', strtotime($now) + 3600) && $r['n_entries'] > 0) {
             $s['upcoming']++;                       // 締切まで60分以内

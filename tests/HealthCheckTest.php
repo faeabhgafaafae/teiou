@@ -16,9 +16,9 @@ final class HealthCheckTest extends TestCase
         return file_get_contents(dirname(__DIR__) . '/' . $f);
     }
 
-    private function db(): PDO
+    private function db(bool $compat = false): PDO
     {
-        $pdo = new PDO('sqlite::memory:');
+        $pdo = $compat ? new MysqlCompatPdo('sqlite::memory:') : new PDO('sqlite::memory:');   // compat: odds_snapshots の ON DUPLICATE
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         foreach ([
             'CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, venue TEXT, race_no INTEGER, scheduled_time TEXT)',
@@ -77,6 +77,32 @@ final class HealthCheckTest extends TestCase
         $this->assertSame(2, $s['unsettled_past_deadline'], '出走表のある締切済みレース 1〜4 のうち未清算の 3, 4');
         $this->assertSame(1, $s['upcoming'], 'レース6(締切まで30分)');
         $this->assertSame(1, $s['odds_missing_upcoming']);
+    }
+
+    public function test_balance_odds_judged_with_odds_at_generation(): void
+    {
+        $pdo = $this->db(true);
+        // 今のオッズ(確定オッズなど)ではどれも 100倍超の組がバランスに入っている
+        // 7: 作った時点では 97.8倍(後から超えた) / 8: 作った時点でオッズが無かった / 9: 作った時点のオッズに組が無い
+        // 10: 作った時点のオッズが残っていない(従来どおり今のオッズで判定)
+        foreach ([7, 8, 9, 10] as $id) {
+            $this->race($pdo, $id, '10:00', '2026-11-06 07:30:00', '2026-11-06 09:40:00', true, '桐生', ['5-1-3'], ['5-1-3' => 102.3]);
+        }
+        odds_snapshot_save_pred($pdo, 7, ['5-1-3' => 97.8, '1-2-3' => 5.0], '2026-11-06 09:55:00');
+        odds_snapshot_save_pred($pdo, 8, [], '2026-11-06 09:55:00');
+        odds_snapshot_save_pred($pdo, 9, ['1-2-3' => 5.0], '2026-11-06 09:55:00');
+
+        $rows = hc_race_rows($pdo, '2026-11-06');
+        $this->assertFalse($rows[7]['balance_without_odds'], '作った時点では上限以下 = オッズ条件は効いていた');
+        $this->assertTrue($rows[7]['balance_odds_drift']);
+        $this->assertTrue($rows[8]['balance_without_odds'], '作った時点でオッズ無し');
+        $this->assertTrue($rows[9]['balance_without_odds'], '作った時点のオッズにその組が無い');
+        $this->assertTrue($rows[10]['balance_without_odds'], 'スナップショットが無ければ従来どおり');
+        $this->assertFalse($rows[10]['balance_odds_drift']);
+
+        $s = hc_day_summary($rows, '2026-11-06 12:00:00');
+        $this->assertSame(3, $s['balance_without_odds']);
+        $this->assertSame(1, $s['balance_odds_drift']);
     }
 
     public function test_record_counts_attempts(): void

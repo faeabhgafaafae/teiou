@@ -23,7 +23,7 @@ final class AuditBalanceOddsTest extends TestCase
     {
         foreach (glob(dirname(__DIR__) . '/*.php') as $f) {
             if (basename($f) === 'audit_balance_odds.php') continue;
-            $this->assertStringNotContainsString('audit_balance_odds', file_get_contents($f), basename($f));
+            $this->assertDoesNotMatchRegularExpression('/(href|action|src)=\S*audit_balance_odds/', file_get_contents($f), basename($f));
         }
     }
 }

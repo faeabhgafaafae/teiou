@@ -42,7 +42,7 @@ function audit_balance_odds_day(PDO $pdo, string $date, array &$races): array {
                          WHERE s.race_id = ? AND s.strategy_type = 'バランス'");
     $oq = $pdo->prepare('SELECT combo, odds, updated_at FROM odds_3t WHERE race_id = ? AND odds > ?');
     foreach ($rows as $rid => $r) {
-        if (!$r['balance_without_odds']) continue;
+        if (!$r['balance_without_odds'] && empty($r['balance_odds_drift'])) continue;   // health_lib の両方(2026-12-06〜分けた)
         $count['flagged']++;
         $st->execute([$rid]);
         $s = $st->fetch(PDO::FETCH_ASSOC) ?: [];
