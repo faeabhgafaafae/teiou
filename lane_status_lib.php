@@ -76,10 +76,10 @@ function official_settle(array $combos, ?array $stakes, array $official, array $
 
 /**
  * レースごとの公式払戻金(3連単)・返還の艇・印の取り込み済みの日を読む。
- * @return array ['official'=>race_id=>[combo=>amount], 'refund'=>race_id=>[lane,...], 'days'=>[date=>true]]
+ * @return array ['official'=>race_id=>[combo=>amount], 'refund'=>race_id=>[lane,...], 'days'=>[date=>true], 'live'=>[race_id=>true]]
  */
 function official_payout_data(PDO $pdo, array $race_ids): array {
-    $out = ['official' => [], 'refund' => [], 'days' => []];
+    $out = ['official' => [], 'refund' => [], 'days' => [], 'live' => []];
     if (!$race_ids) return $out;
     foreach (array_chunk(array_values(array_unique(array_map('intval', $race_ids))), 500) as $chunk) {
         $ph = implode(',', array_fill(0, count($chunk), '?'));
@@ -97,5 +97,16 @@ function official_payout_data(PDO $pdo, array $race_ids): array {
     try {
         foreach ($pdo->query('SELECT date FROM lane_status_days')->fetchAll(PDO::FETCH_COLUMN) as $d) $out['days'][substr($d, 0, 10)] = true;
     } catch (PDOException $e) {}
+    // 日中の結果取り込み(live_results_lib.php)で、公式ページの「返還」と印がそろって取り込めたレース(2026-12-06〜)。
+    // その日の成績ファイルがまだでも、このレースの返還は分かっているので清算できる
+    $out['live'] = [];
+    try {
+        foreach (array_chunk(array_values(array_unique(array_map('intval', $race_ids))), 500) as $chunk) {
+            $ph = implode(',', array_fill(0, count($chunk), '?'));
+            $st = $pdo->prepare("SELECT race_id FROM live_result_log WHERE race_id IN ($ph) AND status = 'imported'");
+            $st->execute($chunk);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) $out['live'][(int)$id] = true;
+        }
+    } catch (PDOException $e) { /* 表が無い */ }
     return $out;
 }

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/official_settlement_lib.php';   // 払戻金の取込み後に清算する(2026-12-06〜)
+require_once __DIR__ . '/live_results_lib.php';          // 日中の結果取り込みとの突き合わせ(2026-12-06〜)
 
 /**
  * 艇王 - 払戻金インポートAPI
@@ -81,6 +82,18 @@ foreach ($payouts as $p) {
     }
 }
 
+// 日中の結果取り込み(live_results_lib.php)で入れたレースは、公式の成績ファイルの払戻金が正。
+// 成績ファイルに無い組の行(日中に読んだもの)を消してから清算し直す
+$keep = [];
+foreach ($payouts as $p) {
+    $rid = $race_id_cache[($p['date'] ?? '') . '|' . ($p['venue'] ?? '') . '|' . (int)($p['race_no'] ?? 0)] ?? null;
+    if ($rid) $keep[$rid][] = ($p['bet_type'] ?? '') . '|' . ($p['combo'] ?? '');
+}
+$live_pruned = 0;
+try { $live_pruned = live_results_prune($pdo, 'race_payouts', $keep); } catch (PDOException $e) {
+    if ($first_err === null) $first_err = '[日中の取り込みの整理] ' . $e->getMessage();
+}
+
 // 清算(公式の払戻金。official_settlement_lib.php)。成績・艇の印がまだのレースは未清算のまま(取込み後に清算される)
 $settle = [];
 try {
@@ -90,4 +103,11 @@ try {
     if ($first_err === null) $first_err = '[清算] ' . $e->getMessage();
 }
 
-echo json_encode(['ok' => $ok, 'skip' => $skip, 'first_error' => $first_err, 'settle' => $settle], JSON_UNESCAPED_UNICODE);
+// 日中に取り込んだ値(着順・払戻・返還・清算)と、夜の一括取り込み後の値を比べて食い違いを live_result_log に残す
+$live_check = ['checked' => 0, 'diff' => []];
+try { $live_check = live_results_reconcile($pdo, array_values(array_filter($race_id_cache))); } catch (PDOException $e) {
+    if ($first_err === null) $first_err = '[日中の取り込みとの比較] ' . $e->getMessage();
+}
+$live_check['pruned_payouts'] = $live_pruned;
+
+echo json_encode(['ok' => $ok, 'skip' => $skip, 'first_error' => $first_err, 'settle' => $settle, 'live_check' => $live_check], JSON_UNESCAPED_UNICODE);

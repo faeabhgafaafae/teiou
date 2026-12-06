@@ -2,6 +2,7 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/official_settlement_lib.php';   // 清算は公式の払戻金で(2026-12-06〜)
 require_once __DIR__ . '/player_master_lib.php';
+require_once __DIR__ . '/live_results_lib.php';   // 日中の結果取り込みで入れた着順の整理(2026-12-06〜)
 
 /**
  * 艇王 - 競走成績インポートAPI
@@ -162,6 +163,13 @@ foreach ($race_groups as $race_records) {
             }
         }
         $finish[(int)$r['actual_rank']] = (int)$r['lane'];
+    }
+
+    // 日中の結果取り込みで入れたレースは成績ファイルが正。成績ファイルに無い枠の着順の行(日中に読んだもの)を消す
+    try {
+        live_results_prune($pdo, 'results', [$race_id => array_map(fn($r) => (string)(int)$r['lane'], $race_records)]);
+    } catch (PDOException $e) {
+        if ($first_err === null) $first_err = '[日中の取り込みの整理] ' . $e->getMessage();
     }
 
     // 1〜3着が揃っていなければ戦略照合しない

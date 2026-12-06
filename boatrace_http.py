@@ -11,6 +11,8 @@ boatrace_http.py — boatrace.jp / mbrace.or.jp への HTTP 取得の共通処�
 403 を受けたら BlockedError(HTTPError の派生)を投げる。呼び出し側で「データなし」と区別できるようにし、
 ジョブを失敗させて気づけるようにするため(design_scrape_block_20261130.md)。
 """
+import atexit
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -70,9 +72,24 @@ def check_blocked(res: requests.Response) -> None:
     raise BlockedError(msg, response=res)
 
 
+# 公式サイトへのリクエスト数(2026-12-06〜)。終了時に1行出す(1日のリクエスト数を Actions のログから数えるため。
+# 日中の結果取り込みを足したときの増え方の確認。docs/live_results_20261206.md)。urllib3 の再試行は数に入らない
+request_count = 0
+
+
+def _print_request_count() -> None:
+    if request_count:
+        print(f'[boatrace_http] 公式サイトへのリクエスト {request_count}回', flush=True)
+
+
+atexit.register(_print_request_count)
+
+
 def fetch(url: str, *, timeout: float = 30, session: requests.Session | None = None,
           headers: dict | None = None) -> requests.Response:
     """GET して 403 は BlockedError、その他の 4xx/5xx は HTTPError を投げる"""
+    global request_count
+    request_count += 1
     res = (session or SESSION).get(url, timeout=timeout, headers=headers)
     check_blocked(res)
     res.raise_for_status()

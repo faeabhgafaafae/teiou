@@ -404,6 +404,12 @@ def send_payouts(payouts, target_date):
         print(f'  → 払戻金 {data.get("ok", 0)}件登録 / {data.get("skip", 0)}件スキップ / 清算 {data.get("settle")}')
         if data.get('first_error'):
             print(f'  [PAYOUT FIRST ERROR] {data["first_error"]}')
+        # 日中の結果取り込み(fetch_results_live.py)との突き合わせ。食い違いはサーバーの live_result_log に残り、値は成績ファイルで直る
+        lc = data.get('live_check') or {}
+        if lc.get('checked'):
+            print(f'  → 日中の取り込みと比較 {lc["checked"]}R / 食い違い {len(lc.get("diff") or {})}R / 消した払戻の行 {lc.get("pruned_payouts", 0)}')
+            for rid, keys in (lc.get('diff') or {}).items():
+                print(f'  [日中の取り込みと食い違い] race_id={rid}: {", ".join(keys)}(成績ファイルの値で直しました)')
         return True
     except Exception as e:
         print(f'  [PAYOUT SEND ERROR] {e}')

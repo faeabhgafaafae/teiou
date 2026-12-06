@@ -10,8 +10,9 @@
  * 清算しない(未清算のまま残す)条件:
  *   - 1〜3着がそろっていない(中止など)
  *   - 公式の 3連単の払戻がまだ無い(取込み前・特払い・不成立)
- *   - その日の艇の印(race_lane_status)がまだ取り込まれていない(返還が分からない)
- * 呼び出し: import_results.php(成績の取込み後)、save_lane_status.php・save_payouts.php(印・払戻の取込み後)、
+ *   - その日の艇の印(race_lane_status)がまだ取り込まれていない(返還が分からない)。
+ *     ただし日中の結果取り込み(live_results_lib.php)で、そのレースの返還が公式ページと合ったものは清算する(2026-12-06〜)
+ * 呼び出し: live_results.php(日中の結果取り込み)、import_results.php(成績の取込み後)、save_lane_status.php・save_payouts.php(印・払戻の取込み後)、
  *           resettle_official.php(過去分の清算し直し)。
  */
 require_once __DIR__ . '/lane_status_lib.php';
@@ -61,7 +62,8 @@ function official_settle_race_plan(PDO $pdo, int $race_id): array {
 
     $data = official_payout_data($pdo, [$race_id]);
     if (empty($data['official'][$race_id])) return ['status' => 'no_official', 'rows' => []];
-    if (!isset($data['days'][$date])) return ['status' => 'no_lane_status', 'rows' => []];
+    // 艇の印: その日の成績ファイルを取り込み済み、または日中の結果取り込みでこのレースの返還が分かっている(live_results_lib.php)
+    if (!isset($data['days'][$date]) && empty($data['live'][$race_id])) return ['status' => 'no_lane_status', 'rows' => []];
 
     $q = official_settle_stmt($pdo);
     $q['strats']->execute([$race_id]);
