@@ -8,15 +8,49 @@ on:
     - cron: '*/10 23-23,0-12 * * *'
   workflow_dispatch:
 
-# 外部cronから10分ごとに叩かれる場合の同時実行制御。
-# 前のrunが15分以内に完了しないケースでは新runが古いrunをキャンセルして起動する。
-# import_beforeinfo.php はCOALESCE UPDATEで冪等なので中断されても安全。
-concurrency:
-  group: live-scrape
-  cancel-in-progress: true
+# 同時実行の制御(2026-12-06〜): 実行どうしが途中で止め合わないよう、ワークフロー全体の concurrency
+# (次の起動が実行中の回を打ち切る設定)をやめ、ジョブごとのグループで順番待ちにする(cancel-in-progress: false)。
+#   直前情報・オッズ(live-scrape)/ 締切前の予想生成(live-pregen)/ 日中の結果取り込み(live-results)
+# 以前は GitHub の予備の定期起動や次の起動が、実行中の直前情報・オッズを途中で止めていた(12/5 に5回、12/6 に3回)。
+# GitHub の予備の定期起動(schedule)は、cron-job.org からの起動(workflow_dispatch)が直近 20分以内にあれば
+# 何もせずに終わる(gate)。cron-job.org が止まっているときだけ動く。
 
 jobs:
+  # 予備の定期起動のときだけ動く。直近の cron-job.org からの起動を見て、動かすかどうかを決める
+  # (確かめられなかったときは動かす側に倒す)
+  gate:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RECENT_MIN: '20'
+        run: |
+          last=$(gh run list -w live.yml -e workflow_dispatch -L 1 --json createdAt --jq '.[0].createdAt // ""' || true)
+          run=true
+          if [ -n "$last" ]; then
+            age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+            echo "直近の cron-job.org からの起動: $last($((age / 60))分前)"
+            if [ "$age" -lt $((RECENT_MIN * 60)) ]; then run=false; fi
+          else
+            echo "直近の cron-job.org からの起動を確かめられなかった。動かす"
+          fi
+          if [ "$run" = false ]; then echo "直近に起動があるので、予備の定期起動は何もしない"; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   scrape_live:
+    needs: gate
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.run != 'false') }}
+    concurrency:
+      group: live-scrape
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -45,6 +79,11 @@ jobs:
   # 締切後は保存済みの予想・買い目を上書きしない(prediction_guard_lib.php)ので、
   # 夜バッチは締切前に作れなかったレースの補完だけになる。
   pregenerate_upcoming:
+    needs: gate
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.run != 'false') }}
+    concurrency:
+      group: live-pregen
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -72,6 +111,11 @@ jobs:
   # オッズは取らない。結果がまだ出ていなければ次の回にまわす。夜の一括取り込み(boatrace.yml fetch_results)はそのまま。
   # 起動は15分ごと(cron-job.org)なので、1回の起動の中で約1分ごとに対象を聞き直し、13分で終える。
   fetch_results_live:
+    needs: gate
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.run != 'false') }}
+    concurrency:
+      group: live-results
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

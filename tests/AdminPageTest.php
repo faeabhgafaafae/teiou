@@ -8,7 +8,7 @@ final class AdminPageTest extends TestCase
 {
     private function src(): string
     {
-        return file_get_contents(dirname(__DIR__) . '/admin.php');
+        return str_replace("\r\n", "\n", file_get_contents(dirname(__DIR__) . '/admin.php'));
     }
 
     public function test_toc_links_every_section_and_detail_pages(): void
@@ -67,9 +67,7 @@ final class AdminPageTest extends TestCase
     public function test_internal_model_and_file_names_are_hidden_in_table_text(): void
     {
         $s = $this->src();
-        preg_match('/function admin_plain\(string \$s\): string \{.*?
-\}
-/s', $s, $m);
+        preg_match('/function admin_plain\(string \$s\): string \{.*?\n\}\n/s', $s, $m);
         $this->assertNotEmpty($m);
         if (!function_exists('admin_plain')) eval($m[0]);
         $this->assertSame('影 均等配分 / 欠損。', admin_plain('影 均等配分(v3w_cal_a_eq) / 欠損(design_scrape_block_20261130.md)。'));
