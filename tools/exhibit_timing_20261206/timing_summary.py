@@ -86,9 +86,9 @@ def main(timing_csv, *polls):
     gap = L['last_fetch_min_before'] - L['final_pred_min_before']
     print('最後の直前情報 → 最後の作成の間隔:', q(gap))
     if P['exhibit_min_before'].notna().any():
-        for thr in [P['exhibit_min_before'].median(), P['exhibit_min_before'].quantile(.25)]:
+        for name, thr in [('中央値', P['exhibit_min_before'].median()), ('25%', P['exhibit_min_before'].quantile(.25))]:
             share = (L['last_fetch_min_before'] > thr).mean() * 100
-            print(f'最後の直前情報が締切 {thr:.0f} 分前より前だったレース(= その時点で展示が出ていない見込み): {share:.0f}%')
+            print(f'最後の直前情報が締切 {thr:.1f} 分前(公式に出る時刻の{name})より前だったレース(= その時点で展示が出ていない見込み): {share:.0f}%')
     L.to_csv(timing_csv.replace('.csv', '_per_race.csv'), index=False, encoding='utf-8')
 
 
