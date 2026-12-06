@@ -205,6 +205,7 @@ final class LiveResultsTest extends TestCase
         $this->assertStringContainsString('/owpc/pc/race/raceresult?', $py);
         $this->assertDoesNotMatchRegularExpression('#/race/odds#', $py, 'オッズは取らない(締切後のオッズは取らない決まり)');
         $this->assertStringContainsString("'mode': 'due'", $py, '対象(締切を過ぎて結果が無いレース)はサーバーが決める');
+        $this->assertStringContainsString('if time.monotonic() >= stop_at:', $py, '1回の中でも時間の上限を守る(次の起動に打ち切られない)');
         $yml = $this->src('.github/workflows/live.yml');
         $this->assertStringContainsString('run: python fetch_results_live.py', $yml);
         $this->assertStringContainsString("live_results_prune(\$pdo, 'race_payouts', \$keep)", $this->src('save_payouts.php'));

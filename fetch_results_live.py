@@ -159,10 +159,14 @@ def api(payload: dict) -> dict:
     return data
 
 
-def one_round(stats: dict) -> int:
-    """対象を聞いて取りに行く。取りに行った件数を返す"""
+def one_round(stats: dict, stop_at: float) -> int:
+    """対象を聞いて取りに行く。取りに行った件数を返す。stop_at(time.monotonic)を過ぎたら途中でやめる
+    (2026-12-06: たまっていたレースを1回で取りに行き、ジョブが15分を超えて次の起動に打ち切られたため)"""
     due = api({'mode': 'due'}).get('races', [])[:MAX_PER_ROUND]
     for r in due:
+        if time.monotonic() >= stop_at:
+            print('  時間切れ。残りは次の起動で取りに行きます')
+            break
         jcd = JCD.get(r['venue'])
         if not jcd:
             continue
@@ -202,9 +206,10 @@ def main():
     boatrace_http.abort_after_blocks = 5
     stats = {'requests': 0, 'imported': 0, 'not_yet': 0, 'cancelled': 0, 'error': 0}
     start = time.monotonic()
+    stop_at = start + LOOP_BUDGET_SEC
     while True:
         try:
-            one_round(stats)
+            one_round(stats, stop_at)
         except SystemExit:
             raise
         except Exception as e:
