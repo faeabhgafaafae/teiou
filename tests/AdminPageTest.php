@@ -76,6 +76,7 @@ final class AdminPageTest extends TestCase
         $this->assertSame('確率比例 2026-12-06', admin_plain('確率比例(v3w_cal_a) 2026-12-06'));
         $this->assertStringContainsString('htmlspecialchars(admin_plain($iss[\'text\']))', $s, 'データ品質の注意の文');
         $this->assertStringContainsString('<table class="dash judge">', $s, '判定の表は条件の列が縦に崩れない幅');
+        $this->assertStringContainsString('htmlspecialchars(admin_plain(av_shadow_choice_text(', $s, '案の選択の一文');
         $this->assertStringContainsString('table.dash.judge td:first-child { min-width: 13em;', $s);
     }
 }

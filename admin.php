@@ -574,7 +574,7 @@ h2.sub { scroll-margin-top: 12px; }
   <?php endif; ?>
   <?php endforeach; ?>
   <?php if (!empty($j0['started']) && !empty($je0['started'])): ?>
-  <p class="note"><strong><?= htmlspecialchars(av_shadow_choice_text(shadow_judge_choose($j0, $je0), !empty($j0['final']))) ?></strong></p>
+  <p class="note"><strong><?= htmlspecialchars(admin_plain(av_shadow_choice_text(shadow_judge_choose($j0, $je0), !empty($j0['final'])))) ?></strong></p>
   <?php endif; ?>
   <?php endforeach; ?>
   <p class="note">※ <?= htmlspecialchars(SHADOW_CAL_FROM) ?>〜本日、本番と影運用の両方が締切前に作られ、結果が確定した同じレースだけを比べています。影運用は公開ページ・成績・本番の買い目には使っていません。日別は <a href="shadow_status.php">影運用の詳細</a>。</p>
