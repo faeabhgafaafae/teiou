@@ -5,7 +5,9 @@
  * 日ごとのそろい具合の確認(day_completeness_lib.php)にだけ使う。予想・買い目・清算には触らない。
  *
  * POST JSON: {"api_key":"...", "date":"YYYY-MM-DD", "races":[{"venue","race_no","status"}, ...], "pending_venues":["津", ...]}
- *            pending_venues = 成績ファイルで結果がまだ登録されていない場(欠けとして出す)
+ *            , "stopped_venues":{"場": "理由", ...}}
+ *            pending_venues = 成績ファイルで結果が登録されていない場(開催中止など)
+ *            stopped_venues = 成績ファイルの確認で取込みを止めた場と理由('' はファイル全体。ヘルスチェックの警告に出す)
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/day_completeness_lib.php';
@@ -20,7 +22,8 @@ if (!$in || ($in['api_key'] ?? '') !== API_KEY) {
 $date = (string)($in['date'] ?? '');
 $races = $in['races'] ?? null;
 $pending = $in['pending_venues'] ?? [];
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !is_array($races) || !is_array($pending)) {
+$stopped = $in['stopped_venues'] ?? [];
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !is_array($races) || !is_array($pending) || !is_array($stopped)) {
     http_response_code(400);
     echo json_encode(['error' => 'date / races が不正'], JSON_UNESCAPED_UNICODE);
     exit;
@@ -37,7 +40,7 @@ try {
 
 $now = (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s');
 try {
-    echo json_encode(dc_save_official($pdo, $date, $races, $now, array_values($pending)), JSON_UNESCAPED_UNICODE);
+    echo json_encode(dc_save_official($pdo, $date, $races, $now, array_values($pending), $stopped), JSON_UNESCAPED_UNICODE);
 } catch (InvalidArgumentException $e) {
     http_response_code(400);
     echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);

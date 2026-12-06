@@ -370,10 +370,19 @@ def download_and_parse(target_date):
 
         records, payouts, statuses = parse_txt(content, target_date)
         # [2026-12-06] 中身の確認(results_file_check.py)。公式のレースの一覧(場・R・結果あり/中止/不成立)も返す
-        official, venue_dates, pending = rfc.parse_official(content, normalize_venue, venue_pattern)
-        problems = rfc.check_day(content, target_date, records, payouts, statuses, official, venue_dates, pending,
+        races, pending = rfc.parse_official(content, normalize_venue, venue_pattern)
+        problems = rfc.check_day(content, target_date, records, payouts, statuses, normalize_venue, venue_pattern,
                                  parse_result_line, parse_status_line)
-        return records, payouts, statuses, (official, pending), problems
+        return records, payouts, statuses, {'races': races, 'pending': pending}, problems
+
+
+def drop_stopped_venues(records, payouts, statuses, official, problems):
+    """問題のあった場(problems のキー。'' はファイル全体)の行を除く。ほかの場はそのまま取り込む(2026-12-06〜)"""
+    stopped = {v for v in problems if v != rfc.FILE}
+    keep = lambda rows: [r for r in rows if r['venue'] not in stopped]
+    off = {'races': keep(official['races']), 'pending': official['pending'],
+           'stopped': {v: ' / '.join(ps) for v, ps in problems.items()}}
+    return keep(records), keep(payouts), keep(statuses), off
 
 
 def send_records(records, target_date):
@@ -447,15 +456,17 @@ def send_lane_status(statuses, target_date):
         return False
 
 
-def send_official_status(official_and_pending, target_date):
-    """公式のレースの一覧(場・R・ok / void / cancelled)を保存する。日ごとのそろい具合の確認に使う(2026-12-06〜)"""
-    official, pending = official_and_pending
+def send_official_status(official, target_date):
+    """公式のレースの一覧(場・R・ok / void / cancelled)、結果が未登録の場、取込みを止めた場と理由を保存する。
+    日ごとのそろい具合の確認(ヘルスチェックの警告・管理画面)に使う(2026-12-06〜)"""
+    pending = official['pending']
     try:
         res = requests.post(API_URL_OFFICIAL, json={
             'api_key': API_KEY,
             'date':    target_date.isoformat(),
-            'races':   official,
+            'races':   official['races'],
             'pending_venues': pending,
+            'stopped_venues': official.get('stopped') or {},
         }, timeout=30)
         data = res.json()
         if res.status_code != 200 or data.get('error'):
@@ -518,20 +529,23 @@ def main():
             continue
 
         records, payouts, statuses, official, problems = result
-        print(f'{len(records)}件パース / 払戻{len(payouts)}件 / 艇の印{len(statuses)}件 / 公式{len(official[0])}R ', end='', flush=True)
-        if official[1]:
-            print(f'[注意] 結果が未登録の場: {"・".join(official[1])}(その場は取り込めない。日ごとの確認で欠けとして出す) ', end='', flush=True)
+        print(f'{len(records)}件パース / 払戻{len(payouts)}件 / 艇の印{len(statuses)}件 / 公式{len(official["races"])}R ', end='', flush=True)
+        if official['pending']:
+            print(f'[注意] 結果が未登録の場(開催中止など): {"・".join(official["pending"])} ', end='', flush=True)
+
+        # [2026-12-06] 中身のおかしい場だけ取込みを止め(成績・払戻・印を送らない)、ほかの場は取り込む。
+        # 止めた場と理由はサーバーに記録してヘルスチェックの警告に出し、この実行も失敗で終える(通知)
+        records, payouts, statuses, official = drop_stopped_venues(records, payouts, statuses, official, problems)
+        if problems:
+            print()
+            print('  [ERROR] 成績ファイルの確認で問題のある場の取込みを止めました(ほかの場は取り込みます):')
+            for v, ps in problems.items():
+                print(f'    - {v or "ファイル全体"}: {" / ".join(ps)}')
+            failed_days.append(current.isoformat())
+            problem_days[current.isoformat()] = [f'{v or "ファイル全体"}: {" / ".join(ps)}' for v, ps in problems.items()]
         total_records += len(records)
 
-        if problems:
-            # [2026-12-06] ファイルの中身がおかしい日は、成績・払戻・印のどれも送らずに止める(一部だけ入るのを避ける)
-            print()
-            print(f'  [ERROR] 成績ファイルの確認で問題があるため、この日の取込みを止めました:')
-            for p in problems:
-                print(f'    - {p}')
-            failed_days.append(current.isoformat())
-            problem_days[current.isoformat()] = problems
-        elif args.download_only:
+        if args.download_only:
             print('(送信スキップ)')
         elif args.official_status_only:
             if not send_official_status(official, current):
@@ -568,7 +582,7 @@ def main():
             f'## ⚠️ 競走成績取込 一部失敗\n\n'
             f'- 失敗日数: {len(failed_days)}日\n'
             f'- 失敗日: {", ".join(failed_days)}\n'
-            + ''.join(f'- {d} 成績ファイルの確認で止めた理由: {" / ".join(ps)}\n' for d, ps in problem_days.items())
+            + ''.join(f'- {d} 成績ファイルの確認で取込みを止めた場: {" / ".join(ps)}\n' for d, ps in problem_days.items())
         )
         sys.exit(1)
 

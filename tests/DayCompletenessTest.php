@@ -65,16 +65,37 @@ final class DayCompletenessTest extends TestCase
         $this->assertSame(['桐生 1R'], $d['missing']['not_official']);
     }
 
-    /** 成績ファイルで結果が未登録の場(7/31 の津など)は、その場のレース数とともに欠けとして出す */
-    public function test_venue_without_results_in_file_is_a_gap(): void
+    /** 成績ファイルで結果が未登録の場: DB にもレースが無ければ開催中止とみて注記だけ(7/30〜8/1 の津)、成績の無いレースがあれば欠け */
+    public function test_venue_without_results_in_file(): void
     {
         $this->race('2026-12-05', '戸田', 1);
-        $this->race('2026-12-05', '津', 1, false, false);
-        $this->race('2026-12-05', '津', 2);
+        $this->race('2026-12-05', '桐生', 1, false, false);
+        $this->race('2026-12-05', '桐生', 2);
+        dc_save_official($this->pdo, '2026-12-05', [['venue' => '戸田', 'race_no' => 1, 'status' => 'ok']], '2026-12-05 22:00:00', ['津', '桐生']);
+        $d = dc_days($this->pdo, '2026-12-05', '2026-12-05', '2026-12-07')[0];
+        $this->assertSame(['成績ファイルに結果が未登録の場: 桐生(DB のレース 2R のうち成績なし 1R)'], $d['gaps'], '桐生のレースは「公式の一覧に無い」に数えない');
+        $this->assertSame(['成績ファイルに結果が未登録の場: 津(DB のレース 0R・成績なし 0R。開催中止など)'], $d['notes']);
+
         dc_save_official($this->pdo, '2026-12-05', [['venue' => '戸田', 'race_no' => 1, 'status' => 'ok']], '2026-12-05 22:00:00', ['津']);
         $d = dc_days($this->pdo, '2026-12-05', '2026-12-05', '2026-12-07')[0];
+        $this->assertSame('gap', $d['status'], '桐生は一覧にも未登録にも無いのに成績がある');
+        dc_save_official($this->pdo, '2026-12-05', [['venue' => '戸田', 'race_no' => 1, 'status' => 'ok'], ['venue' => '桐生', 'race_no' => 1, 'status' => 'cancelled'],
+                                                     ['venue' => '桐生', 'race_no' => 2, 'status' => 'ok']], '2026-12-05 22:00:00', ['津']);
+        $d = dc_days($this->pdo, '2026-12-05', '2026-12-05', '2026-12-07')[0];
+        $this->assertSame('ok', $d['status'], '開催中止の場・中止のレースだけでは欠けにしない');
+    }
+
+    /** 成績ファイルの確認で取込みを止めた場は、理由つきで欠けとして出す(ヘルスチェックの警告)。その場のレースは「公式の一覧に無い」に数えない */
+    public function test_stopped_venue_is_a_gap(): void
+    {
+        $this->race('2026-12-05', '戸田', 1);
+        $this->race('2026-12-05', '桐生', 1);
+        dc_save_official($this->pdo, '2026-12-05', [['venue' => '戸田', 'race_no' => 1, 'status' => 'ok']], '2026-12-05 22:00:00', [],
+                         ['桐生' => '見出しの日付が対象日と違う', '' => 'ファイルが最後までそろっていない']);
+        $d = dc_days($this->pdo, '2026-12-05', '2026-12-05', '2026-12-07')[0];
         $this->assertSame('gap', $d['status']);
-        $this->assertSame(['成績ファイルに結果が未登録の場: 津(DB のレース 2R)'], $d['gaps'], '津のレースは「公式の一覧に無い」に数えない');
+        $this->assertSame(['成績ファイルの確認で取込みを止めた場: 桐生(見出しの日付が対象日と違う)',
+                           '成績ファイル全体の問題(ファイルが最後までそろっていない)'], $d['gaps']);
     }
 
     public function test_day_without_official_list_is_a_gap_and_today_is_pending(): void
@@ -135,8 +156,10 @@ final class DayCompletenessTest extends TestCase
         $dl = $src('download_results.py');
         $this->assertStringContainsString('problems = rfc.check_day(', $dl);
         $this->assertStringContainsString("if res.content[2:5] != b'-lh':", $dl, 'LZH でない応答は止める');
-        $this->assertMatchesRegularExpression('/if problems:\n(.*\n){1,3}.*この日の取込みを止めました/', $dl, '問題のある日は何も送らない');
-        $this->assertLessThan(strpos($dl, 'elif args.download_only:'), strpos($dl, 'if problems:'), '送る前に確かめる');
+        $drop = strpos($dl, 'records, payouts, statuses, official = drop_stopped_venues(records, payouts, statuses, official, problems)');
+        $this->assertNotFalse($drop, '問題のある場の行だけ除いて、ほかの場は送る');
+        $this->assertLessThan(strpos($dl, 'if args.download_only:'), $drop, '送る前に除く');
+        $this->assertStringContainsString("'stopped_venues': official.get('stopped') or {},", $dl, '止めた場はサーバーに記録(ヘルスチェックの警告)');
 
         $yml = $src('.github/workflows/boatrace.yml');
         $this->assertStringContainsString('python check_export_csv.py "$TARGET" data "$ST"', $yml);
