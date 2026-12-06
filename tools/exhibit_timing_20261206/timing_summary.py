@@ -35,7 +35,7 @@ def poll_summary(files):
         st, st_prev = first_seen(g, 'official_st', full_st)
         gg = g.sort_values('min_to_deadline', ascending=False)
         db = gg[gg['db_needs_scrape'] == False]  # noqa: E712
-        out.append({'race_id': rid, 'venue': g['venue'].iloc[0], 'race_no': g['race_no'].iloc[0], 'deadline': g['deadline'].iloc[0],
+        out.append({'date': g['date'].iloc[0] if 'date' in g else '2026-12-06', 'race_id': rid, 'venue': g['venue'].iloc[0], 'race_no': g['race_no'].iloc[0], 'deadline': g['deadline'].iloc[0],
                     'boats': full, 'exhibit_min_before': ex, 'exhibit_prev_poll': ex_prev,
                     'st_min_before': st, 'st_prev_poll': st_prev,
                     'db_min_before': db['min_to_deadline'].iloc[0] if len(db) else None})
@@ -78,6 +78,16 @@ def main(timing_csv, *polls):
     print('展示タイム:', q(P['exhibit_min_before']))
     print('展示ST    :', q(P['st_min_before']))
     print('こちらの DB にそろった時刻:', q(P['db_min_before']))
+    # 遅い側(締切に近い側): 95% のレースはこの時刻までに出ている = 締切の何分前の 5% 点
+    for col, name in [('exhibit_min_before', '展示タイム'), ('st_min_before', '展示ST')]:
+        x = P[col]
+        print(f"遅い側 {name}: 一番遅いレース 締切 {x.min():.1f}分前 / 95%点(95%のレースはこれより前に出ている) {x.quantile(.05):.1f}分前")
+    both = P[['exhibit_min_before', 'st_min_before']].min(axis=1)
+    print(f"遅い側 展示タイム・ST の両方: 一番遅いレース {both.min():.1f}分前 / 95%点 {both.quantile(.05):.1f}分前(n={both.notna().sum()})")
+    if 'date' in P:
+        for d, g in P.groupby('date'):
+            b = g[['exhibit_min_before', 'st_min_before']].min(axis=1)
+            print(f"  {d}: n={len(g)} 両方そろう 中央値 {b.median():.1f} / 一番遅い {b.min():.1f} / 95%点 {b.quantile(.05):.1f}")
     L = log_summary(timing_csv)
     print('\n## 今の取り込み・予想を固めた時刻(Actions のログ。', ', '.join(sorted(L['date'].unique())), ')')
     print('最後の作成(締切前):', q(L['final_pred_min_before']))
