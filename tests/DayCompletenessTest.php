@@ -133,6 +133,12 @@ final class DayCompletenessTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER)\b/', $dc, '読み取り専用');
         $this->assertStringContainsString("training_exclusion_sql('r.date')", $dc, '夜の CSV と同じレースで数える');
 
+        foreach (['predictions', 'predictions_v2', 'strategies', 'strategy_results', 'shadow_predictions'] as $t) {
+            $this->assertStringContainsString("'$t'", $dc, "欠損日に $t の行が無いことを確かめられる");
+        }
+        require_once dirname(__DIR__) . '/data_quality.php';
+        $this->assertSame('gap', data_quality_issue_on('2026-08-08')['type'] ?? null, '8/8 は既知の欠損日(全日の検査で判明)');
+
         $so = $src('save_official_status.php');
         $this->assertLessThan(strpos($so, 'new PDO('), strpos($so, "(\$in['api_key'] ?? '') !== API_KEY"), 'キーが先');
 

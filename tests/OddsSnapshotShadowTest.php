@@ -263,7 +263,8 @@ final class OddsSnapshotShadowTest extends TestCase
     public function test_shadow_is_not_used_by_public_pages_or_production_strategies(): void
     {
         $allowed = ['shadow_cal_lib.php', 'shadow_status.php', 'admin.php', 'admin_views.php', 'api_predict.php',
-                    'schedule_audit.php'];   // 管理者用の読み取り専用(締切時刻の洗い出しで影運用の保存の有無を数える)
+                    'schedule_audit.php',    // 管理者用の読み取り専用(締切時刻の洗い出しで影運用の保存の有無を数える)
+                    'data_completeness.php'];   // 管理者用の読み取り専用(欠損日に影運用の予想が無いことを数える)
         foreach (glob(dirname(__DIR__) . '/*.{php,js,html}', GLOB_BRACE) as $p) {
             $f = basename($p);
             if (in_array($f, $allowed, true)) continue;
