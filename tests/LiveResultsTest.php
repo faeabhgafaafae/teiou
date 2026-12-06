@@ -72,8 +72,8 @@ final class LiveResultsTest extends TestCase
 
     public function test_due_only_today_past_deadline_without_results_with_backoff(): void
     {
-        $this->race(1, '14:50:00');               // 締切10分後 → 対象
-        $this->race(2, '14:58:00');               // 締切2分後 → まだ(発走・確定前)
+        $this->race(1, '14:48:00');               // 締切12分後 → 対象
+        $this->race(2, '14:51:00');               // 締切9分後 → まだ(公式に結果が出るのは締切の約12分後から。最初は11分後)
         $this->race(3, '15:20:00');               // 締切前 → 対象外
         $this->race(4, '10:30:00');               // 締切 270分後 → 日中は諦める(夜の一括取り込み)
         $this->race(5, '14:30:00');               // 着順が入っている → 対象外
@@ -87,7 +87,9 @@ final class LiveResultsTest extends TestCase
         live_results_mark($this->pdo, 1, 'not_yet', self::NOW);
         $this->assertSame([], $this->due('2026-12-06 15:00:30'));
         $this->assertSame([1], $this->due('2026-12-06 15:01:00'));
-        $this->assertSame([1, 2], $this->due('2026-12-06 15:02:00'));
+        $this->assertSame([1], $this->due('2026-12-06 15:01:59'), 'レース2は締切から10分台');
+        $this->assertSame([1, 2], $this->due('2026-12-06 15:02:00'), 'レース2は締切11分後から');
+        $this->assertSame(11, LIVE_FIRST_TRY_MIN);
         // 締切30〜90分は5分、90分〜は15分空ける
         live_results_mark($this->pdo, 1, 'not_yet', '2026-12-06 15:30:00');
         $this->assertNotContains(1, $this->due('2026-12-06 15:33:00'));

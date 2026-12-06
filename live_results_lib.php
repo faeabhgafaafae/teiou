@@ -24,7 +24,8 @@
 require_once __DIR__ . '/official_settlement_lib.php';
 require_once __DIR__ . '/player_master_lib.php';
 
-const LIVE_FIRST_TRY_MIN = 4;     // 締切からこの分数を過ぎたら取りに行く(発走・確定まで)
+const LIVE_FIRST_TRY_MIN = 11;    // 締切からこの分数を過ぎたら取りに行く(2026-12-06: 4→11。公式に結果が出るのは締切の12分後以降だった。
+                                  // 4分では1レース平均 8.2回取りに行き、ほとんど「まだ結果なし」だった。docs/live_results_20261206.md)
 const LIVE_GIVE_UP_MIN   = 240;   // 締切からこの分数を過ぎたら日中は諦める(夜の一括取り込みで入る)
 const LIVE_BET_TYPES = ['3連単', '3連複', '2連単', '2連複', '拡連複', '単勝', '複勝'];
 
