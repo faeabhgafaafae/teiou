@@ -67,6 +67,33 @@ jobs:
           API_ODDS: ${{ secrets.API_URL_ODDS }}
         run: python pregenerate_upcoming.py
 
+  # [準備中・本番未適用] 締切の直前(2〜6分前)に直前情報を取り直してから、予想・買い目(影運用の予想も同じ入力)を固める。
+  # 最後の作成の時点で展示がまだ DB に入っていないレースが約3割あったため(docs/exhibit_timing_20261206.md)。
+  # 1回の起動の中で約1分ごとに対象を探し、13分で終える。オッズは締切前のものだけ取る。
+  finalize_upcoming:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: 締切直前の直前情報の取り直しと予想の確定
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          API_PENDING: ${{ secrets.API_URL_PENDING }}
+          API_ODDS: ${{ secrets.API_URL_ODDS }}
+          API_URL: ${{ secrets.API_URL_BEFOREINFO }}
+          PYTHONUNBUFFERED: '1'
+        run: python finalize_upcoming.py
+
   # [2026-12-06] 日中の結果取り込み。締切を過ぎて結果がまだ入っていないレースだけ、boatrace.jp の結果ページから
   # 着順・公式の払戻金・艇の印を取り込み、清算する(的中一覧・トップの的中の帯に早く出すため。live_results_lib.php)。
   # オッズは取らない。結果がまだ出ていなければ次の回にまわす。夜の一括取り込み(boatrace.yml fetch_results)はそのまま。
