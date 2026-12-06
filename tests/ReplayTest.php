@@ -72,7 +72,8 @@ final class ReplayTest extends TestCase
     {
         $day = fn($c, $p, $h) => array_fill_keys(REPLAY_TYPES, ['n' => 10, 'hits' => $h, 'cost' => $c, 'payout' => $p]);
         $main = ['2026-07-01' => $day(6000, 5000, 3), '2026-08-01' => $day(6000, 6600, 4)];
-        $act = ['2026-07-01' => $day(6000, 4000, 2), '2026-08-01' => $day(6000, 5000, 3)];
+        $aday = fn($c, $p, $h) => array_fill_keys(REPLAY_TYPES, ['n' => 400, 'hits' => $h, 'cost' => $c, 'payout' => $p]);
+        $act = ['2026-07-01' => $aday(6000, 4000, 200), '2026-08-01' => $aday(6000, 5000, 300)];
         $sum = fn($d) => replay_sum($d, '2026-06-29', '2026-12-31');
         $rate = ['n' => 100, 'hit_rate' => 50.12, 'roi' => 80.55];
         return [
@@ -86,27 +87,80 @@ final class ReplayTest extends TestCase
             'periods' => ['全期間' => ['from' => '2026-07-01', 'to' => '2026-08-01', 'replay' => $sum($main), 'noex' => $sum($main), 'actual' => $sum($act)]],
             'monthly' => ['replay' => replay_monthly($main), 'actual' => replay_monthly($act)],
             'cumulative' => ['replay' => replay_cumulative($main), 'actual' => replay_cumulative($act)],
+            'daily' => ['replay' => $main, 'actual' => $act],
         ];
     }
 
     public function test_view_renders_charts_tables_and_notes(): void
     {
+        // 2026-12-06 作り直し: 期間の切り替え → 戦略カード → 推移のグラフ(指標・戦略の切り替え)→ 月別の表 → 折りたたみ
         $html = av_view_replay_status($this->viewData());
-        $this->assertSame(3, substr_count($html, '<svg'), '月別の回収率・的中率、累積の回収率');
-        $this->assertStringContainsString('stroke-dasharray:6 4', $html, '本番の実績は破線で重ねる');
-        $this->assertStringContainsString('参考値です', $html);
-        $this->assertStringContainsString('公開ページには載せていません', $html);
+        $this->assertLessThan(strpos($html, 'strategy-grid'), strpos($html, 'period-filter'));
+        $this->assertLessThan(strpos($html, 'rp-chart wide'), strpos($html, 'strategy-grid'));
+        $this->assertLessThan(strpos($html, '<h2>月別</h2>'), strpos($html, 'rp-chart wide'));
+        $this->assertLessThan(strpos($html, '<details class="rp-fold"><summary>本番の実績との比べ合わせ'), strpos($html, '<h2>月別</h2>'));
+        foreach (['一撃重視', '差の原因', '注記'] as $f) $this->assertStringContainsString('<summary>' . $f . '</summary>', $html, "$f は折りたたみ");
+        $this->assertSame(2, substr_count($html, '<svg'), 'グラフは1つ(PC 幅とスマホ幅の2枚を CSS で出し分け)');
+        $this->assertSame(5, substr_count($html, 'class="card strategy-card'), '4戦略 + 合計');
+        $this->assertStringContainsString('period=v3w', $html, '期間の切り替えはリンク(JS なし)');
+        $this->assertStringContainsString('metric=cum', $html);
+        $this->assertStringContainsString('<span class="rp-tag">参考にならない</span>', $html, '学習2日の7月');
+        $this->assertStringContainsString('class="rp-few"', $html);
+        $this->assertStringContainsString('class="rp-tip"', $html, '点にカーソルを合わせると値');
+        $this->assertStringNotContainsString('stroke-dasharray:6 4', $html, '全戦略のときは再現の4本だけ');
+        $this->assertSame(4, substr_count($html, 'class="rp-chart wide"><svg') ? substr_count(explode('class="rp-chart narrow"', explode('class="rp-chart wide"', $html)[1])[0], '<polyline') : 0);
         $this->assertStringContainsString('確定オッズ', $html, 'オッズの条件は確定オッズで代用したと注記');
         $this->assertStringContainsString('6/29〜6/30 の2日', $html, '最初の月の学習日数');
-        $this->assertStringContainsString('2日', $html);
         $this->assertStringContainsString('+28.8pt [+12.8, +48.9]', $html);
+        $this->assertStringContainsString('公開ページには載せていない', $html);
         $this->assertStringNotContainsString('<script', $html, 'WAF: JS なし');
         $text = html_entity_decode(strip_tags(str_replace('<', ' <', $html)), ENT_QUOTES, 'UTF-8');
         $this->assertDoesNotMatchRegularExpression('/\d\.\d{2,}%/', $text, '割合は小数1桁');
         foreach (['hit_rate', 'roi', 'payout', 'train_days'] as $k) $this->assertDoesNotMatchRegularExpression('/\b' . $k . '\b/', $text);
 
+        // 戦略を1つ選ぶ → 再現(実線)と本番の実績(破線)の2本。回収率は 100% の基準線
+        $d = $this->viewData();
+        $d['view'] = ['period' => 'all', 'metric' => 'roi', 'strategy' => 'バランス'];
+        $one = av_view_replay_status($d);
+        $wide = explode('class="rp-chart narrow"', explode('class="rp-chart wide"', $one)[1])[0];
+        $this->assertSame(2, substr_count($wide, '<polyline'));
+        $this->assertSame(1, substr_count($wide, 'stroke-dasharray:6 4'));
+        $this->assertStringContainsString('class="rp-ref"', $wide);
+        $d['view']['metric'] = 'hit_rate';
+        $this->assertStringNotContainsString('class="rp-ref"', av_view_replay_status($d), '的中率は基準線なし');
+        // 不正な選択は既定に戻す
+        $this->assertSame(['period' => 'all', 'metric' => 'roi', 'strategy' => 'all'], av_rp_view(['period' => 'x', 'metric' => '<b>', 'strategy' => '合計']));
+
         $empty = av_view_replay_status(['monthly' => ['replay' => [], 'actual' => []]]);
         $this->assertStringContainsString('まだ保存されていません', $empty);
+    }
+
+    public function test_short_periods_use_weekly_points_and_break_at_gaps(): void
+    {
+        $day = array_fill_keys(REPLAY_TYPES, ['n' => 10, 'hits' => 2, 'cost' => 6000, 'payout' => 5000]);
+        $daily = [];
+        foreach (['2026-11-05', '2026-11-10', '2026-11-17', '2026-11-30', '2026-12-01'] as $dt) $daily[$dt] = $day;
+        $pts = av_rp_points($daily, '2026-11-05', '2026-12-01', 'week');
+        $this->assertSame(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30'], array_keys($pts), '月曜から週ごと。データの無い週も点の位置を作る');
+        $this->assertSame(['11/5', '11/9', '11/16', '11/23', '11/30'], array_column($pts, 'label'));
+        $this->assertNull(av_rp_value($pts['2026-11-23'], '的中特化', 'roi', 1), '欠損期間の週は点なし(線を切る)');
+        $this->assertEqualsWithDelta(83.33, av_rp_value($pts['2026-11-23'], '的中特化', 'cum', 1), 0.01, '累積は前の値のまま');
+        $this->assertSame(50, $pts['2026-11-30']['cum']['的中特化']['n'], '期間の初めからの累積(5日分)');
+        $this->assertSame(['2026-07', '2026-08'], array_keys(av_rp_points(['2026-07-03' => $day, '2026-08-20' => $day], '2026-07-01', '2026-08-31', 'month')));
+        $this->assertSame('week', AV_RP_PERIODS['nov']['bucket']);
+        $this->assertSame('month', AV_RP_PERIODS['all']['bucket']);
+    }
+
+    /** performance.php と同じ部品(期間の切り替え・戦略カード・凡例・表)は、performance.php と同じ CSS にしておく */
+    public function test_shared_parts_match_performance_page(): void
+    {
+        $av = $this->src('admin_views.php');
+        $block = substr($av, strpos($av, '/* performance.php と同じ部品'), strpos($av, '/* 再現成績(replay_status.php)だけの部品') - strpos($av, '/* performance.php と同じ部品'));
+        $perf = $this->src('performance.php');
+        $lines = array_slice(array_filter(array_map('trim', explode("\n", $block))), 1);
+        $this->assertGreaterThan(10, count($lines));
+        foreach ($lines as $l) $this->assertStringContainsString($l, $perf, "performance.php と同じでない: $l");
+        $this->assertStringContainsString("'purpose' => '参考値です。公開ページには載せていません。オッズの条件は確定オッズで代用しています。'", $this->src('replay_status.php'), '一番上の注意書きは2行以内');
     }
 
     public function test_line_chart_breaks_at_missing_values(): void

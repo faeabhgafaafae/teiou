@@ -3,18 +3,20 @@
  * replay_status.php — 再現成績(現行の予想方式 v3w の作り方で 6/29 から計算し直した参考値)の管理画面(2026-12-06〜)。
  * 読み取り専用・DB書き込みなし。管理者ログインまたは api_key。公開ページ(performance.php など)には載せない・リンクしない。
  *
- * 1. 期間の集計(全期間・9/29〜・11/5〜12/1): 再現と本番の実績(公開の成績と同じ範囲)
- * 2. 月別の回収率・的中率の折れ線(4戦略。本番の実績がある月は破線で重ねる)
- * 3. 累積の回収率の推移
- * 4. 月別の表(各月の予想に使ったモデルの学習期間・日数)
- * 5. 9/29〜の本番の実績との比べ合わせ(同じレース)と差の原因(replay_report.py が計算して保存した表)
+ * 画面(2026-12-06 作り直し。performance.php と同じ部品・見た目。表示は admin_views.php の av_view_replay_status):
+ * 1. 期間の切り替え(全期間 / 9/29〜 / 11/5〜12/1。下のカード・グラフ・表が連動)
+ * 2. 戦略カード(4戦略+合計。再現の的中率・回収率・レース数と、本番の実績・差)
+ * 3. 推移のグラフ(回収率 / 的中率 / 累積の回収率。全戦略 = 再現4本、戦略1つ = 再現(実線)と本番(破線))
+ * 4. 月別の表(学習の日数。7月は学習2日で色つき)
+ * 5. 折りたたみ: 本番の実績との比べ合わせ・一撃重視・差の原因・注記
  * 再現の値は replay_save.php で保存したもの(replay_lib.php)。本番の実績はここで DB から集計する。
  */
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/admin_views.php';
 require_once __DIR__ . '/replay_lib.php';
 require_once __DIR__ . '/data_quality.php';
-$AV_PAGE = ['title' => '再現成績(現行方式で6/29から計算し直した参考値)', 'purpose' => '現行の予想方式(v3w の作り方)で、運用開始の 6/29 から今までを計算し直した成績。各月の予想は、その月より前のデータだけで学習し直したモデルで作った(ウォークフォワード)。買い目は本番と同じ関数、払戻は公式の払戻金。本番の予想・買い目・公開の成績は変えておらず、公開ページには載せていない。'];
+// 一番上の注意書きは2行以内(スマホ幅でも)。詳しい説明は画面の「注記」(折りたたみ)へ
+$AV_PAGE = ['title' => '再現成績(現行方式で6/29から計算し直した参考値)', 'purpose' => '参考値です。公開ページには載せていません。オッズの条件は確定オッズで代用しています。'];
 
 require_admin_or_api_key($_GET['api_key'] ?? '');
 
@@ -38,4 +40,7 @@ av_output([
     'periods' => $periods,
     'monthly' => ['replay' => $main ? replay_monthly($main) : [], 'actual' => replay_monthly($actual)],
     'cumulative' => ['replay' => replay_cumulative($main), 'actual' => replay_cumulative($actual)],
+    // 2026-12-06〜 画面の期間の切り替え(週ごとの点)に使う日別の値と、表示の選択(?period=&metric=&strategy=)
+    'daily' => ['replay' => $main, 'actual' => $actual],
+    'view' => av_rp_view(['period' => $_GET['period'] ?? '', 'metric' => $_GET['metric'] ?? '', 'strategy' => $_GET['strategy'] ?? '']),
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT, 'replay_status', $AV_PAGE);
