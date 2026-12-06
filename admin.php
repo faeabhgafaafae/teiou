@@ -167,6 +167,14 @@ for ($d = $today; $d >= V3W_PRODUCTION_FROM; $d = date('Y-m-d', strtotime($d . '
 // 同じ注意(欠損など)で続く日は1行にまとめる(2026-12-06〜。11/19〜11/29 が1日1行で続いていた)
 $top1_rows = admin_merge_issue_rows($top1_rows);
 
+/**
+ * 画面に出す文から内部の名前を外す(2026-12-06〜): モデル名の括弧書き「(v3w_cal_a_eq)」「(v3w_cal_a)」と、
+ * ファイル名の括弧書き「(design_….md)」「(docs/….md)」。値・判定は変えない。元の文は「詳しく」・各ツールのページにある
+ */
+function admin_plain(string $s): string {
+    return preg_replace(['/[((]v3w_cal_a(?:_eq)?[))]/u', '/[((][^()()]*\.md[^()()]*[))]/u'], '', $s);
+}
+
 /** 1着的中率の日別表で、注意(欠損など)だけの日が続く部分を1行にまとめる。行は新しい日付から並ぶ。'date' は「始め〜終わり」 */
 function admin_merge_issue_rows(array $rows): array {
     $out = [];
@@ -321,6 +329,9 @@ details.more summary { font-size: 12px; color: var(--navy); cursor: pointer; }
 details.more .note { margin-top: 4px; }
 td.name, th.name { white-space: nowrap; text-align: left; }
 table.dash.fit { min-width: 0; }
+table.dash.judge td:first-child { min-width: 13em; text-align: left; }
+table.dash.judge td:nth-child(4) { min-width: 11em; }
+table.dash.judge td:last-child { white-space: nowrap; }
 table.dash th.grp { border-bottom: 1px solid var(--line); }
 h2.sub { scroll-margin-top: 12px; }
 </style>
@@ -412,7 +423,7 @@ h2.sub { scroll-margin-top: 12px; }
   </div>
   <div class="history">
     <?php foreach (MODEL_SWITCH_HISTORY as $h): ?>
-      <div><b><?= htmlspecialchars($h['date']) ?></b><?= htmlspecialchars($h['text']) ?></div>
+      <div><b><?= htmlspecialchars($h['date']) ?></b><?= htmlspecialchars(admin_plain($h['text'])) ?></div>
     <?php endforeach; ?>
     <div>v3w の予測が無いレースは <?= model_badge(STRATEGY_MODEL_FALLBACK) ?> で買い目を作ります。v2 の予測は常に並行保存しています。</div>
   </div>
@@ -508,7 +519,7 @@ h2.sub { scroll-margin-top: 12px; }
       <tbody>
       <?php foreach (av_shadow_rows($data['shadow']['total'], $data['shadow_eq']['total'] ?? null) as $row):
           $cells = $row['cells'] ?? $row; ?>
-        <tr<?= isset($row['class']) ? ' class="total-row"' : '' ?>><?php foreach ($cells as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
+        <tr<?= isset($row['class']) ? ' class="total-row"' : '' ?>><?php foreach ($cells as $i => $cell): ?><td<?= $i === 0 ? ' class="name"' : '' ?>><?= admin_plain($cell) ?></td><?php endforeach; ?></tr>
       <?php endforeach; ?>
       </tbody>
     </table>
@@ -523,7 +534,7 @@ h2.sub { scroll-margin-top: 12px; }
       </thead>
       <tbody>
       <?php foreach ($strat_rows as $cells): ?>
-        <tr><td class="name"><?= $cells[0] ?></td><?php foreach (array_slice($cells, 1, 7) as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
+        <tr><td class="name"><?= admin_plain($cells[0]) ?></td><?php foreach (array_slice($cells, 1, 7) as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
       <?php endforeach; ?>
       </tbody>
     </table>
@@ -537,7 +548,7 @@ h2.sub { scroll-margin-top: 12px; }
       </thead>
       <tbody>
       <?php foreach ($strat_rows as $cells): ?>
-        <tr><td class="name"><?= $cells[0] ?></td><?php foreach (array_slice($cells, 8) as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
+        <tr><td class="name"><?= admin_plain($cells[0]) ?></td><?php foreach (array_slice($cells, 8) as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
       <?php endforeach; ?>
       </tbody>
     </table>
@@ -548,14 +559,14 @@ h2.sub { scroll-margin-top: 12px; }
   <?php foreach ($data['shadow_judge'] ?? [] as $ji => $j0):
         $je0 = $data['shadow_judge_eq'][$ji] ?? null;
         foreach (array_filter([$j0, $je0]) as $j): ?>
-  <p class="note"><strong>切り替えの判定 <?= htmlspecialchars(av_shadow_judge_title($j)) ?></strong></p>
+  <p class="note"><strong>切り替えの判定 <?= htmlspecialchars(admin_plain(av_shadow_judge_title($j))) ?></strong></p>
   <?php if (!empty($j['started'])): ?>
   <div class="table-wrap">
-    <table class="dash">
+    <table class="dash judge">
       <thead><tr><?php foreach (AV_SHADOW_JUDGE_COLS as $c): ?><th><?= htmlspecialchars($c[0]) ?></th><?php endforeach; ?></tr></thead>
       <tbody>
       <?php foreach (av_shadow_judge_rows($j) as $cells): ?>
-        <tr><?php foreach ($cells as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
+        <tr><?php foreach ($cells as $cell): ?><td><?= admin_plain($cell) ?></td><?php endforeach; ?></tr>
       <?php endforeach; ?>
       </tbody>
     </table>
@@ -658,7 +669,7 @@ h2.sub { scroll-margin-top: 12px; }
     <li class="dq-item <?= htmlspecialchars($iss['type']) ?>">
       <span class="dq-tag"><?= htmlspecialchars($DQ_LABELS[$iss['type']] ?? $iss['type']) ?></span>
       <span class="dq-period"><?= htmlspecialchars($iss['from'] === $iss['to'] ? $iss['from'] : $iss['from'] . '〜' . $iss['to']) ?></span>
-      <?= htmlspecialchars($iss['text']) ?>
+      <?= htmlspecialchars(admin_plain($iss['text'])) ?>
     </li>
     <?php endforeach; ?>
   </ul>

@@ -63,4 +63,19 @@ final class AdminPageTest extends TestCase
         $this->assertNull($out[1]['t']);
         $this->assertStringContainsString('$top1_rows = admin_merge_issue_rows($top1_rows);', $s);
     }
+
+    public function test_internal_model_and_file_names_are_hidden_in_table_text(): void
+    {
+        $s = $this->src();
+        preg_match('/function admin_plain\(string \$s\): string \{.*?
+\}
+/s', $s, $m);
+        $this->assertNotEmpty($m);
+        if (!function_exists('admin_plain')) eval($m[0]);
+        $this->assertSame('影 均等配分 / 欠損。', admin_plain('影 均等配分(v3w_cal_a_eq) / 欠損(design_scrape_block_20261130.md)。'));
+        $this->assertSame('確率比例 2026-12-06', admin_plain('確率比例(v3w_cal_a) 2026-12-06'));
+        $this->assertStringContainsString('htmlspecialchars(admin_plain($iss[\'text\']))', $s, 'データ品質の注意の文');
+        $this->assertStringContainsString('<table class="dash judge">', $s, '判定の表は条件の列が縦に崩れない幅');
+        $this->assertStringContainsString('table.dash.judge td:first-child { min-width: 13em;', $s);
+    }
 }
