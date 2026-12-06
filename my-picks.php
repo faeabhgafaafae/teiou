@@ -398,7 +398,7 @@ document.getElementById('savePickBtn').addEventListener('click', async function(
   try {
     var res = await fetch('save_user_pick.php', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Teiou-Request': '1' },
       body: JSON.stringify({
         venue: selectedVenue, date: selectedDate, race_no: selectedRaceNo,
         bet_type: betType, combo: combo, cost: cost
@@ -798,7 +798,7 @@ async function deletePick(id) {
   try {
     var res = await fetch('delete_user_pick.php', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Teiou-Request': '1' },
       body: JSON.stringify({ id: id })
     });
     var data = await res.json();

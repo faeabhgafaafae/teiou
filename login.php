@@ -27,7 +27,9 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 } catch (PDOException $e) { /* 既存テーブルなら無視 */ }
 
-$ip       = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+// 回数制限には REMOTE_ADDR だけを使う。X-Forwarded-For・Client-IP などのヘッダーは送る側が自由に書けるため使わない。
+// (2026-12-06 に本番で確認: REMOTE_ADDR は接続元。request_ip_check.php)
+$ip       = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 $ip_hash  = hash('sha256', $ip);
 $window   = date('Y-m-d H:i:s', strtotime('-15 minutes'));
 

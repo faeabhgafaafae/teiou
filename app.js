@@ -253,7 +253,7 @@ async function toggleFavoriteVenue(venueName) {
   try {
     var res = await fetch('toggle_favorite.php', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Teiou-Request': '1' },
       body: JSON.stringify({ venue: venueName })
     });
 

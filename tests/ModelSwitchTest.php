@@ -232,6 +232,23 @@ final class ModelSwitchTest extends TestCase
         }
     }
 
+    /** get_prediction.php の表示は、モデルを指定せず PREDICTION_DISPLAY_MODEL(v3w)で読み、実際に使ったモデルを返す */
+    public function test_get_prediction_displays_v3w(): void
+    {
+        $this->assertSame('v3w', PREDICTION_DISPLAY_MODEL, '表示モデルは v3w');
+        $this->prepareRace(1, true);
+        $d = load_display_predictions($this->pdo, 1, self::RACE_DATE, $used);   // 既定のモデルで読む(get_prediction.php と同じ呼び方)
+        $this->assertSame('v3w', $used);
+        $this->assertSame(1, $d[5002]['predicted_rank'], 'v3w の本命(2号艇)が1位');
+
+        $src = str_replace("\r\n", "\n", file_get_contents(dirname(__DIR__) . '/get_prediction.php'));
+        $this->assertStringContainsString('$usedModel   = null;', $src, '初期値で v2 と誤解させない');
+        $this->assertStringContainsString('load_display_predictions($pdo, $raceId, $date, $usedModel)', $src, 'モデルを指定せず既定(v3w)で読む');
+        $this->assertStringContainsString("'model'            => \$usedModel,", $src, '実際に使ったモデルを返す');
+        $this->assertStringContainsString('explain_race($pdo, $raceId, $usedModel)', $src, '根拠も同じモデルで出す');
+        $this->assertStringNotContainsString('$displayModel', $src);
+    }
+
     public function test_apply_display_ranks_reorders_and_requires_all_boats(): void
     {
         $rows = [];

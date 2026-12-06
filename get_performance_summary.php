@@ -7,7 +7,6 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/data_quality.php';
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 $pdo = get_db();
 

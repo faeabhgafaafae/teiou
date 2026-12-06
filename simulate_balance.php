@@ -17,7 +17,6 @@ require_once __DIR__ . '/admin_views.php';
 $AV_PAGE = ['title' => 'バランス戦略シミュレーター', 'purpose' => 'バランス戦略のオッズ上限・下限・期待値フィルタを変えた場合の成績を、過去の結果で比較する画面(読み取り専用)。days で対象日数を指定。'];
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 require_admin_or_api_key($_GET['api_key'] ?? '');
 

@@ -6,7 +6,6 @@
 require_once __DIR__ . '/config.php';
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 $date = $_GET['date'] ?? date('Y-m-d');
 

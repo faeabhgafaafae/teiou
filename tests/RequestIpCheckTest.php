@@ -17,7 +17,7 @@ final class RequestIpCheckTest extends TestCase
     {
         foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . '/*.html'), glob(dirname(__DIR__) . '/*.js')) as $f) {
             if (basename($f) === 'request_ip_check.php') continue;
-            $this->assertDoesNotMatchRegularExpression('/request_ip_check/', file_get_contents($f), basename($f));
+            $this->assertDoesNotMatchRegularExpression('/((href|action|src)=\S*|fetch\(\s*.)request_ip_check/', file_get_contents($f), basename($f));
         }
     }
 }

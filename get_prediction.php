@@ -6,7 +6,6 @@ require_once __DIR__ . '/plan_access.php';
 require_once __DIR__ . '/model_explain_lib.php';
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 $date    = $_GET['date']    ?? '';
 $venue   = $_GET['venue']   ?? '';
@@ -64,9 +63,11 @@ try {
     $stmt->execute([$raceId]);
     $predictions = $stmt->fetchAll();
     // 予測順位・スコア(1着確率×100)は表示モデル(model_switch.php)の値に差し替える。
-    $displayModel = 'v2';
-    $predictions  = apply_display_ranks(
-        $predictions, load_display_predictions($pdo, $raceId, $date, $displayModel)
+    // $usedModel には、load_display_predictions が実際に使ったモデル(v3w / v2)が入る。
+    // どれを使うかは model_switch.php の PREDICTION_DISPLAY_MODEL(今は v3w)と、そのレースに v3w の予測があるかで決まる。
+    $usedModel   = null;
+    $predictions = apply_display_ranks(
+        $predictions, load_display_predictions($pdo, $raceId, $date, $usedModel)
     );
 } catch (PDOException $e) {
     json_response(['error' => 'データベースエラーが発生しました'], 500);
@@ -76,7 +77,7 @@ try {
 // 下げた要因。旧 v1 の配点(選手能力40点など)の内訳は廃止(2026-11-07)。Standard 以上のみ。
 if ($canViewDetails && !empty($predictions)) {
     try {
-        $factors = explain_race($pdo, $raceId, $displayModel);
+        $factors = explain_race($pdo, $raceId, $usedModel);
     } catch (Exception $e) {
         $factors = [];
     }
@@ -97,6 +98,6 @@ json_response([
     'race_no'          => (int)$race_no,
     'plan'             => $plan,
     'can_view_details' => $canViewDetails,
-    'model'            => $displayModel,
+    'model'            => $usedModel,
     'predictions'      => $predictions,
 ]);

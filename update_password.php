@@ -1,7 +1,7 @@
 <?php
-session_start();
-require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/auth.php';   // セッションの Cookie の設定もここ
 header('Content-Type: application/json; charset=utf-8');
+require_same_site_post();
 
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);

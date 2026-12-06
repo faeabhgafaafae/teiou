@@ -299,7 +299,7 @@ if (!current_user()) {
           try {
             var res = await fetch('update_plan.php', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', 'X-Teiou-Request': '1' },
               body: JSON.stringify({ plan: plan })
             });
             var data = await res.json();
@@ -352,7 +352,7 @@ if (!current_user()) {
         try {
           var res = await fetch('update_password.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Teiou-Request': '1' },
             body: JSON.stringify({ password: password })
           });
           var data = await res.json();

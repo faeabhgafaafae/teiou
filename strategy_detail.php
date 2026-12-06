@@ -3,7 +3,6 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/data_quality.php';   // 締切後に作られた買い目の判定(成績対象外)
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 $venue   = $_GET['venue']   ?? '';
 $date    = $_GET['date']    ?? '';

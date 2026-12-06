@@ -4,7 +4,6 @@ require_once __DIR__ . '/data_quality.php';
 
 // 認証ガードなし: このエンドポイントは集計値のみを返し個人情報を含まないため意図的に公開
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 $start_date = $_GET['start_date'] ?? null;
 $end_date   = $_GET['end_date']   ?? null;

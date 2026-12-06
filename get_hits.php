@@ -20,7 +20,6 @@ require_once __DIR__ . '/data_quality.php';
  */
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 $date   = isset($_GET['date'])   ? trim($_GET['date'])         : null;
 $limit  = isset($_GET['limit'])  ? (int)$_GET['limit']         : 20;

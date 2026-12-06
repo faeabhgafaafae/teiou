@@ -2,7 +2,6 @@
 require_once __DIR__ . '/auth.php';
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 $player_id = $_GET['player_id'] ?? '';
 $lane      = $_GET['lane']      ?? '';

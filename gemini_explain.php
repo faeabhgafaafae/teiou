@@ -10,7 +10,6 @@ require_once __DIR__ . '/model_explain_lib.php';
 const EXPLAIN_PROMPT_VERSION = 4;   // 3: 影響の大小の言い回し・数値の数・推測の禁止 / 4: 用語の対応表(言い換え禁止)(2026-11-07)
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 
 // AI解説は Standard 以上(plan_access.php)。未ログインは 401(画面はログイン誘導)、Free は 403
 $user = current_user();
