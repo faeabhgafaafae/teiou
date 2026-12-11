@@ -47,6 +47,19 @@ if (!$race) {
 
 $race_id = $race['id'];
 
+// 公式のページにある、その場の全レースの締切予定時刻を反映する(2026-12-12〜。schedule_sync_lib.php)。
+// 締切の遅れに追いつくため。締切前かどうかの判定(オッズの記録など)より先に行う。失敗しても取込みは続ける
+$schedule = ['changes' => [], 'revived' => [], 'error' => null];
+if (!empty($data['deadlines'])) {
+    try {
+        require_once __DIR__ . '/schedule_sync_lib.php';
+        $schedule = schedule_sync_apply($pdo, $date, $venue, $data['deadlines'], 'beforeinfo');
+        $schedule['revived'] = schedule_sync_revived($pdo, $schedule['changes']);
+    } catch (Throwable $e) {
+        $schedule['error'] = '締切の反映に失敗';
+    }
+}
+
 $update = $pdo->prepare('
     UPDATE entries
     SET exhibit_time   = COALESCE(?, exhibit_time),
@@ -117,4 +130,5 @@ echo json_encode([
     'race_id' => (int)$race_id,
     'ok'      => $ok,
     'errors'  => $errors,
+    'schedule' => $schedule,
 ], JSON_UNESCAPED_UNICODE);

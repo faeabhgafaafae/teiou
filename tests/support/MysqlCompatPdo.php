@@ -55,6 +55,8 @@ final class MysqlCompatPdo extends PDO
         }
         // MySQL の TIMESTAMP(date, 'HH:MM') → SQLite の datetime(date || ' ' || 'HH:MM')(締切時刻。data_quality.php)
         $sql = preg_replace('/\bTIMESTAMP\(\s*([\w.]+)\s*,\s*([\w.]+)\s*\)/i', "datetime($1 || ' ' || $2)", $sql);
+        // MySQL の INTEGER PRIMARY KEY AUTO_INCREMENT → SQLite の AUTOINCREMENT(schedule_sync_lib.php)
+        $sql = preg_replace('/INTEGER\s+PRIMARY\s+KEY\s+AUTO_INCREMENT/i', 'INTEGER PRIMARY KEY AUTOINCREMENT', $sql);
         return str_ireplace('NOW()', 'CURRENT_TIMESTAMP', $sql);
     }
 }

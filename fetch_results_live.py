@@ -24,9 +24,11 @@ import requests
 from bs4 import BeautifulSoup
 
 import boatrace_http
+import deadline_sync
 from boatrace_http import fetch
 
 API_LIVE = os.environ.get('API_LIVE_RESULTS', 'https://2410049.moo.jp/live_results.php')
+API_SCHEDULE = os.environ.get('API_SCHEDULE') or 'https://2410049.moo.jp/import_schedule.php'
 API_KEY = os.environ.get('API_KEY', '')
 
 BASE_URL = 'https://www.boatrace.jp'
@@ -159,6 +161,23 @@ def api(payload: dict) -> dict:
     return data
 
 
+def sync_deadline(r: dict, html: str) -> None:
+    """結果ページの締切予定時刻が、このレースの DB の締切と違えば、サーバーに送って直す(2026-12-12〜)。
+    締切が遅れていたレースは、変更後の締切の11分後から取りに行き直す(live_results_due が DB の締切を使う)。
+    直前情報・オッズの取得で見逃した遅れ(最終レースなど)も、ここで当日中に直る"""
+    try:
+        deadlines = deadline_sync.parse_deadlines(BeautifulSoup(html, 'html.parser'))
+        mine = deadlines.get(int(r['race_no']))
+        if not mine or mine == str(r.get('scheduled_time') or '')[:5]:
+            return
+        res = requests.post(API_SCHEDULE, json={'api_key': API_KEY, 'mode': 'apply', 'date': r['date'], 'venue': r['venue'],
+                                                'deadlines': deadlines, 'source': 'raceresult'}, timeout=30)
+        for c in (res.json().get('changes') or []):
+            print(f"    [締切の変更] {r['venue']} {c.get('race_no')}R {c.get('old')} → {c.get('new')}")
+    except Exception as e:
+        print(f'    [締切の反映 ERROR] {e}')
+
+
 def one_round(stats: dict, stop_at: float) -> int:
     """対象を聞いて取りに行く。取りに行った件数を返す。stop_at(time.monotonic)を過ぎたら途中でやめる
     (2026-12-06: たまっていたレースを1回で取りに行き、ジョブが15分を超えて次の起動に打ち切られたため)"""
@@ -176,6 +195,7 @@ def one_round(stats: dict, stop_at: float) -> int:
             html = fetch(f"{BASE_URL}/owpc/pc/race/raceresult?rno={int(r['race_no'])}&jcd={jcd}&hd={hd}", timeout=20).text
             stats['requests'] += 1
             parsed = parse_raceresult(html)
+            sync_deadline(r, html)
         except SystemExit:
             raise
         except Exception as e:

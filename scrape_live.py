@@ -15,12 +15,15 @@ from scrape_boatrace import (
     BASE_URL, HEADERS, VENUES,
     fetch, scrape_beforeinfo, send_data,
 )
+import deadline_sync
 
 # ─── 設定 ──────────────────────────────────────────────
 API_PENDING    = os.environ.get('API_PENDING',    'https://2410049.moo.jp/get_pending_races.php')
 API_BEFOREINFO = os.environ.get('API_URL',        'https://2410049.moo.jp/import_beforeinfo.php')
 API_ODDS       = os.environ.get('API_ODDS',       'https://2410049.moo.jp/import_odds.php')
 API_KEY        = os.environ.get('API_KEY',         'teio2025')
+API_SCHEDULE   = os.environ.get('API_SCHEDULE') or 'https://2410049.moo.jp/import_schedule.php'
+API_PREDICT    = os.environ.get('API_PREDICT') or 'https://2410049.moo.jp/api_predict.php'
 SLEEP_SEC      = 3
 
 VENUE_TO_JCD = {v: k for k, v in VENUES.items()}
@@ -44,13 +47,18 @@ def mark_deadlines(races: list) -> list:
 
 
 def before_deadline(race, margin_sec: int = 0) -> bool:
-    """取得する直前に、まだ締切前か(実行中に締切を過ぎたレースは取らない)"""
-    ts = race.get('_deadline_ts')
+    """取得する直前に、まだ締切前か(実行中に締切を過ぎたレースは取らない)。
+    実行中に公式の締切の変更を見つけていれば、変更後の締切で判定する(2026-12-12〜 deadline_sync.py)"""
+    ts = deadline_sync.deadline_ts(race)
     return ts is not None and time.time() + margin_sec < ts
 
 
+RECHECK = []   # 締切の表を読み直すレース(get_pending_races.php の recheck。場ごとに1つ)
+
+
 def get_pending_races() -> list:
-    """締切前(締切まで0〜60分)のレース一覧を取得する(絞り込みはAPI側。2026-12-06〜 締切後のレースは含めない)"""
+    """締切前(締切まで0〜60分)のレース一覧を取得する(絞り込みはAPI側。2026-12-06〜 締切後のレースは含めない)。
+    あわせて、締切の表を読み直すレース(recheck)を RECHECK に入れる(2026-12-12〜)"""
     res = requests.get(API_PENDING, params={
         'api_key': API_KEY,
     }, timeout=15)
@@ -59,6 +67,7 @@ def get_pending_races() -> list:
     if 'error' in data:
         raise RuntimeError(f'get_pending_races error: {data["error"]}')
     races = mark_deadlines(data.get('races', []))
+    RECHECK[:] = data.get('recheck') or []
 
     # API側でもソート済みだが、念のためここでも
     # 「exhibit_time/start_timing未取得(needs_scrape)」→「締切が近い順」で並べ直す。
@@ -71,13 +80,22 @@ def get_pending_races() -> list:
 
 
 def scrape_odds(jcd: str, rno: int, hd: str) -> dict | None:
+    return scrape_odds_page(jcd, rno, hd)[0]
+
+
+def scrape_odds_page(jcd: str, rno: int, hd: str):
+    """3連単オッズと、ページにあるその場の全レースの締切予定時刻({R番号: 'HH:MM'})"""
     url = f'{BASE_URL}/owpc/pc/race/odds3t?rno={rno}&jcd={jcd}&hd={hd}'
     try:
         res = fetch(url, timeout=30)
         soup = BeautifulSoup(res.text, 'html.parser')
     except Exception as e:
         print(f'    [ODDS ERROR] {e}')
-        return None
+        return None, {}
+    return _parse_odds3t(soup), deadline_sync.parse_deadlines(soup)
+
+
+def _parse_odds3t(soup) -> dict | None:
 
     tables = soup.find_all('table')
     if len(tables) < 2:
@@ -390,7 +408,8 @@ def scrape_all_odds(jcd: str, rno: int, hd: str) -> dict:
     return result
 
 
-def send_odds(date_str: str, venue: str, race_no: int, odds: dict, odds_multi: dict | None = None) -> bool:
+def send_odds(date_str: str, venue: str, race_no: int, odds: dict, odds_multi: dict | None = None,
+              deadlines: dict | None = None) -> bool:
     try:
         payload = {
             'date':    date_str,
@@ -400,6 +419,8 @@ def send_odds(date_str: str, venue: str, race_no: int, odds: dict, odds_multi: d
         }
         if odds_multi:
             payload['odds_multi'] = odds_multi
+        if deadlines:
+            payload['deadlines'] = deadlines   # サーバーが races の締切を直す(2026-12-12〜)
 
         res = requests.post(API_ODDS, json={
             'api_key': API_KEY,
@@ -417,6 +438,7 @@ def send_odds(date_str: str, venue: str, race_no: int, odds: dict, odds_multi: d
             print(f' (エラー{len(errors)}件)')
         else:
             print()
+        deadline_sync.note_schedule(date_str, venue, result.get('schedule'))
         return True
     except Exception as e:
         print(f'    [ODDS SEND ERROR] {e}')
@@ -490,13 +512,13 @@ def _scrape_odds_for_race(race) -> bool:
     hd = date_str.replace('-', '')
 
     try:
-        odds = scrape_odds(jcd, race_no, hd)
+        odds, deadlines = scrape_odds_page(jcd, race_no, hd)
         time.sleep(ODDS_SLEEP_SEC)
         odds_multi = scrape_all_odds(jcd, race_no, hd)
         ok = False
         if odds:
             print(f'    オッズ: {len(odds)}通り', end=' ')
-            ok = send_odds(date_str, venue, race_no, odds, odds_multi)
+            ok = send_odds(date_str, venue, race_no, odds, odds_multi, deadlines)
         else:
             print('    オッズ: データなし')
         time.sleep(SLEEP_SEC)
@@ -520,6 +542,59 @@ def _should_skip_odds(race) -> bool:
     return mins_since_update < ODDS_SKIP_RECENT_MIN
 
 
+def _recheck_deadlines(race) -> None:
+    """締切を過ぎたが、その場にほかに締切前のレースが無いレース(最終レースの遅れなど)のページから、
+    締切の表だけを読んでサーバーに送る(直前情報・オッズは取り込まない)。締切前に戻ったら take_revived で拾う"""
+    jcd = VENUE_TO_JCD.get(race['venue'])
+    if not jcd:
+        return
+    hd = race['date'].replace('-', '')
+    try:
+        res = fetch(f'{BASE_URL}/owpc/pc/race/beforeinfo?rno={int(race["race_no"])}&jcd={jcd}&hd={hd}', timeout=30)
+        deadlines = deadline_sync.parse_deadlines(BeautifulSoup(res.text, 'html.parser'))
+        time.sleep(SLEEP_SEC)
+        if not deadlines:
+            return
+        r = requests.post(API_SCHEDULE, json={'api_key': API_KEY, 'mode': 'apply', 'date': race['date'],
+                                               'venue': race['venue'], 'deadlines': deadlines, 'source': 'recheck'}, timeout=30)
+        deadline_sync.note_schedule(race['date'], race['venue'], r.json())
+    except Exception as e:
+        print(f'    [締切の見直し ERROR] {race["venue"]} {race["race_no"]}R {e}')
+
+
+def _predict(race) -> str:
+    """締切前に戻ったレースの予想・買い目を作り直す(api_predict.php。pregenerate_upcoming.py と同じ呼び方)"""
+    try:
+        res = requests.get(API_PREDICT, params={'date': race['date'], 'venue': race['venue'],
+                                                'race_no': int(race['race_no'])}, timeout=30)
+        res.raise_for_status()
+        return 'skip' if 'error' in res.json() else 'ok'
+    except Exception as e:
+        print(f'    [PREDICT ERROR] {e}')
+        return 'error'
+
+
+def handle_revived(seen: set) -> int:
+    """締切の変更で締切前に戻ったレース(古い締切で対象から外れていたもの)を、すぐに
+    直前情報 → オッズ → 予想・買い目の作り直し、の順で処理する。処理したレース数を返す"""
+    n = 0
+    while True:
+        todo = [r for r in deadline_sync.take_revived() if r['race_id'] not in seen]
+        if not todo:
+            return n
+        for race in todo:
+            seen.add(race['race_id'])
+            if before_deadline(race) is False:   # 新しい締切も過ぎた
+                continue
+            print(f'\n  [締切の変更で締切前に戻ったレース] {race["venue"]} {int(race["race_no"])}R')
+            _scrape_beforeinfo_for_race(race)
+            if before_deadline(race):
+                _scrape_odds_for_race(race)
+            if before_deadline(race):
+                print(f'    予想・買い目の作り直し: {_predict(race)}')
+            n += 1
+
+
 def main():
     import scrape_boatrace
     scrape_boatrace.API_URL = API_BEFOREINFO
@@ -532,13 +607,21 @@ def main():
         print(f'[ERROR] 対象レース取得失敗: {e}')
         sys.exit(1)
 
-    print(f'  対象: {len(races)}レース')
-    if not races:
+    print(f'  対象: {len(races)}レース / 締切の表を読み直す: {len(RECHECK)}レース')
+    if not races and not RECHECK:
         print('  対象レースなし')
         return
 
     import boatrace_http
     boatrace_http.abort_after_blocks = 5   # 連続 403 なら打ち切って失敗にする
+
+    # ─── 締切の見直し(2026-12-12〜): その場にほかに締切前のレースが無いレースの締切の表だけを読む ───
+    seen = {r['race_id'] for r in races}
+    revived_n = 0
+    for race in RECHECK:
+        print(f'\n  [締切の見直し] {race["venue"]} {int(race["race_no"])}R(締切{str(race.get("scheduled_time"))[:5]})')
+        _recheck_deadlines(race)
+    revived_n += handle_revived(seen)
 
     # ─── フェーズ1: 直前情報 (needs_scrape優先ソートのまま、予算5分) ───
     print(f'\n[フェーズ1] 直前情報取得 (予算{PHASE1_BUDGET_SEC}秒)')
@@ -554,6 +637,7 @@ def main():
         if _scrape_beforeinfo_for_race(race):
             before_ok += 1
         phase1_processed += 1
+        revived_n += handle_revived(seen)
 
     # ─── フェーズ2: オッズ (締切近接順に再ソート、予算9分) ───
     # needs_scrapeを無視し、締切に近いレースほど優先して再取得する(優先度設計①)
@@ -581,12 +665,15 @@ def main():
         if _scrape_odds_for_race(race):
             odds_ok += 1
         phase2_processed += 1
+        revived_n += handle_revived(seen)
 
     print(
         f'\n完了! 対象{len(races)}レース中、'
         f'直前情報{before_ok}件・オッズ{odds_ok}件 成功 '
         f'(オッズ{odds_skipped}件は直近更新のためスキップ)'
     )
+    if deadline_sync.CHANGES or revived_n:
+        print(f'締切の変更 {len(deadline_sync.CHANGES)}件 / 締切前に戻って処理したレース {revived_n}件')
     # 403 で1件も取れていなければ失敗(2026-11-18〜 全件 403 のまま毎回成功表示だった)
     import boatrace_http
     if boatrace_http.blocked_total > 0 and before_ok == 0 and odds_ok == 0:

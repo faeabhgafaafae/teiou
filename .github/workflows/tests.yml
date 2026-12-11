@@ -37,5 +37,5 @@ jobs:
       # 成績ファイル・夜の CSV の確認(results_file_check.py / check_export_csv.py。2026-12-06〜)
       - name: Python のテスト
         run: |
-          pip install requests
+          pip install requests beautifulsoup4
           python -m unittest discover -s tests/py

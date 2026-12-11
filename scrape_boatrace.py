@@ -18,6 +18,7 @@ import requests
 from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
 from boatrace_http import BROWSER_HEADERS, SESSION, BlockedError, fetch, make_session  # noqa: F401
+import deadline_sync
 
 # ─── 設定 ──────────────────────────────────────────────
 API_URL   = os.environ.get('API_URL', 'https://2410049.moo.jp/import_beforeinfo.php')
@@ -80,6 +81,8 @@ def scrape_beforeinfo(jcd: str, rno: int, hd: str):
         'players':          [],
         'weather':          {},
         'start_exhibition': [],
+        # その場の全レースの締切予定時刻(当日の遅れも反映される。サーバーが races の締切を直す。2026-12-12〜)
+        'deadlines':        deadline_sync.parse_deadlines(soup),
     }
 
     # 選手ごとの展示タイム
@@ -251,6 +254,7 @@ def send_data(data: dict) -> bool:
                 print(f'    [API ERROR] {result["error"]}')
                 return False
             print(f'    → 登録OK')
+            deadline_sync.note_schedule(data.get('date'), data.get('venue'), result.get('schedule'))
             return True
         except Exception as e:
             if attempt < len(SEND_RETRY_WAITS):
