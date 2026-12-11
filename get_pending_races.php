@@ -73,7 +73,15 @@ foreach ($races as &$r) {
 }
 unset($r);
 
-echo json_encode([
-    'count' => count($races),
-    'races' => $races,
-], JSON_UNESCAPED_UNICODE);
+$out = ['count' => count($races), 'races' => $races];
+// 締切を過ぎたが、その場にほかに締切前のレースが無く、締切の表を読む機会が無いレース(場ごとに1つ。最終レースの遅れなど。
+// scrape_live.py がそのページの締切の表だけを読む。2026-12-12〜 schedule_sync_lib.php)
+if (!$all) {
+    try {
+        require_once __DIR__ . '/schedule_sync_lib.php';
+        $out['recheck'] = schedule_sync_recheck_targets($pdo, $date);
+    } catch (Throwable $e) {
+        $out['recheck'] = [];
+    }
+}
+echo json_encode($out, JSON_UNESCAPED_UNICODE);

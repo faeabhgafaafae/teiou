@@ -26,7 +26,7 @@ import time
 
 import requests
 
-from scrape_live import scrape_odds, send_odds, VENUE_TO_JCD, ODDS_SLEEP_SEC, mark_deadlines, before_deadline
+from scrape_live import scrape_odds_page, send_odds, VENUE_TO_JCD, ODDS_SLEEP_SEC, mark_deadlines, before_deadline
 
 API_KEY     = os.environ.get('API_KEY', '')
 API_PENDING = os.environ.get('API_PENDING') or 'https://2410049.moo.jp/get_pending_races.php'
@@ -68,12 +68,13 @@ def refresh_odds(date_str: str, venue: str, race_no: int) -> bool:
     if not jcd:
         return False
     try:
-        odds = scrape_odds(jcd, race_no, date_str.replace('-', ''))
+        # ページの締切予定時刻も送る(締切が変わっていればサーバーが直し、この実行の締切の判定も変更後になる。2026-12-12〜)
+        odds, deadlines = scrape_odds_page(jcd, race_no, date_str.replace('-', ''))
         time.sleep(ODDS_SLEEP_SEC)
         if not odds:
             print(f'  [{venue}] {race_no}R オッズ: データなし')
             return False
-        return send_odds(date_str, venue, race_no, odds)
+        return send_odds(date_str, venue, race_no, odds, deadlines=deadlines)
     except Exception as e:
         print(f'  [{venue}] {race_no}R [ODDS ERROR] {e}')
         return False
