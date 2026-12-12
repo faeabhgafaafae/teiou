@@ -26,6 +26,8 @@ require_once __DIR__ . '/player_master_lib.php';
 
 const LIVE_FIRST_TRY_MIN = 11;    // 締切からこの分数を過ぎたら取りに行く(2026-12-06: 4→11。公式に結果が出るのは締切の12分後以降だった。
                                   // 4分では1レース平均 8.2回取りに行き、ほとんど「まだ結果なし」だった。docs/live_results_20261206.md)
+const LIVE_FIRST_TRY_MIN_LAST = 8; // その場のその日の最終レースだけ早める(2026-12-12〜。12/7〜12/11 は最終レースの大半が
+                                  // 締切の11分後の1回目で取れていた=結果はそれより前に出ていた。ほかのレースは11分のまま)
 const LIVE_GIVE_UP_MIN   = 240;   // 締切からこの分数を過ぎたら日中は諦める(夜の一括取り込みで入る)
 const LIVE_BET_TYPES = ['3連単', '3連複', '2連単', '2連複', '拡連複', '単勝', '複勝'];
 
@@ -63,14 +65,16 @@ function live_retry_interval_min(float $since): int {
 
 /**
  * 今取りに行くべきレース(今日・締切を過ぎた・着順がまだ無い・中止でない・間隔を空けた)。締切の古い順。
- * @return array [['race_id','date','venue','race_no','scheduled_time','minutes_since_deadline','attempts'], ...]
+ * 最初に取りに行くのは締切の LIVE_FIRST_TRY_MIN 分後から。その場のその日の最終レースは LIVE_FIRST_TRY_MIN_LAST 分後から。
+ * @return array [['race_id','date','venue','race_no','scheduled_time','minutes_since_deadline','attempts','is_last'], ...]
  */
 function live_results_due(PDO $pdo, ?string $now = null): array {
     live_results_ensure_table($pdo);
     $now = live_now($now);
     $today = substr($now, 0, 10);
     $st = $pdo->prepare('SELECT r.id AS race_id, r.date, r.venue, r.race_no, r.scheduled_time,
-                                l.status, l.attempts, l.last_try_at
+                                l.status, l.attempts, l.last_try_at,
+                                (r.race_no = (SELECT MAX(y.race_no) FROM races y WHERE y.date = r.date AND y.venue = r.venue)) AS is_last
                          FROM races r LEFT JOIN live_result_log l ON l.race_id = r.id
                          WHERE r.date = ? AND r.scheduled_time IS NOT NULL
                            AND NOT EXISTS (SELECT 1 FROM results x WHERE x.race_id = r.id AND x.actual_rank IS NOT NULL)
@@ -82,11 +86,13 @@ function live_results_due(PDO $pdo, ?string $now = null): array {
         if (in_array($r['status'], ['cancelled', 'imported', 'rejected'], true)) continue;
         $deadline = strtotime(substr((string)$r['date'], 0, 10) . ' ' . $r['scheduled_time']);
         $since = ($t_now - $deadline) / 60;
-        if ($since < LIVE_FIRST_TRY_MIN || $since > LIVE_GIVE_UP_MIN) continue;
+        $first = (int)$r['is_last'] ? LIVE_FIRST_TRY_MIN_LAST : LIVE_FIRST_TRY_MIN;
+        if ($since < $first || $since > LIVE_GIVE_UP_MIN) continue;
         if ($r['last_try_at'] !== null && ($t_now - strtotime($r['last_try_at'])) / 60 < live_retry_interval_min($since) - 0.25) continue;
         $out[] = ['race_id' => (int)$r['race_id'], 'date' => substr((string)$r['date'], 0, 10), 'venue' => $r['venue'],
                   'race_no' => (int)$r['race_no'], 'scheduled_time' => $r['scheduled_time'],
-                  'minutes_since_deadline' => round($since, 1), 'attempts' => (int)($r['attempts'] ?? 0)];
+                  'minutes_since_deadline' => round($since, 1), 'attempts' => (int)($r['attempts'] ?? 0),
+                  'is_last' => (bool)(int)$r['is_last']];
     }
     return $out;
 }
