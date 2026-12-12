@@ -45,12 +45,68 @@ jobs:
           if [ "$run" = false ]; then echo "直近に起動があるので、予備の定期起動は何もしない"; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
+  # [2026-12-13] 公式サイトの 403(docs/scrape_403_20261213.md): 拒否されるのは AWS の場所のランナー(IP)で、最初の
+  # リクエストから全部 403 になる。各ジョブは1回目の 403 ですぐ終え(終了コード 2)、起動から10分以内なら
+  # 別のランナー(*_retry)で1回だけやり直す。やり直しは同じ順番待ちのグループで、起動の13分後までに終える
+  # (次の起動のジョブはまだ順番待ちに入っていないので、押し出したり置き換えたりしない)。記録は scrape_blocks.php。
   scrape_live:
     needs: gate
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.run != 'false') }}
     concurrency:
       group: live-scrape
       cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read   # 403 のとき、その回の起動時刻を見てやり直すかを決める
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      retry: ${{ steps.main.outputs.retry }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: 直前情報・オッズ取得
+        id: main
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          API_URL: ${{ secrets.API_URL_BEFOREINFO }}
+          API_ODDS: ${{ secrets.API_URL_ODDS }}
+          API_PENDING: ${{ secrets.API_URL_PENDING }}
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_JOB: scrape_live
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python scrape_live.py
+          rc=$?
+          if [ "$rc" -eq 2 ]; then
+            python scrape_block_report.py decide scrape_live >> "$GITHUB_OUTPUT"
+          fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+
+      # 上の手順は出力(retry)を確実に残すため成功で終え、ここで元の終了コードでジョブを失敗にする(通知のため)
+      - name: 終了コード
+        if: steps.main.outputs.rc != '0'
+        run: exit ${{ steps.main.outputs.rc || 1 }}
+
+  scrape_live_retry:
+    needs: scrape_live
+    if: ${{ always() && needs.scrape_live.outputs.retry == 'true' }}
+    concurrency:
+      group: live-scrape
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -65,12 +121,26 @@ jobs:
       - name: Install dependencies
         run: pip install requests beautifulsoup4
 
-      - name: 直前情報・オッズ取得
+      - name: やり直しの持ち時間
+        id: budget
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          SCRAPE_BLOCK_REPORT: '1'
+          LIVE_RETRY: '1'
+          GH_TOKEN: ${{ github.token }}
+        run: python scrape_block_report.py budget scrape_live >> "$GITHUB_OUTPUT"
+
+      - name: 直前情報・オッズ取得(別のランナーでやり直し)
+        if: steps.budget.outputs.run == 'true'
         env:
           API_KEY: ${{ secrets.API_KEY }}
           API_URL: ${{ secrets.API_URL_BEFOREINFO }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           API_PENDING: ${{ secrets.API_URL_PENDING }}
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_JOB: scrape_live
+          LIVE_RETRY: '1'
+          LIVE_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
         run: python scrape_live.py
 
   # [2026-11-05] 締切が近いレースの予想・買い目を締切前に生成する(閲覧の有無に関係なく)。
@@ -78,12 +148,64 @@ jobs:
   # 夜バッチ(締切後)で初めて生成されていた。scrape_live と並列に動かし、時間予算を分ける。
   # 締切後は保存済みの予想・買い目を上書きしない(prediction_guard_lib.php)ので、
   # 夜バッチは締切前に作れなかったレースの補完だけになる。
+  # 生成の直前にそのレースの3連単オッズも取得する(scrape_live.py の関数を流用)
   pregenerate_upcoming:
     needs: gate
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.run != 'false') }}
     concurrency:
       group: live-pregen
       cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read   # 403 のとき、その回の起動時刻を見てやり直すかを決める
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      retry: ${{ steps.main.outputs.retry }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: 締切前の予想・買い目生成
+        id: main
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          API_PENDING: ${{ secrets.API_URL_PENDING }}
+          API_ODDS: ${{ secrets.API_URL_ODDS }}
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_JOB: pregenerate_upcoming
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python pregenerate_upcoming.py
+          rc=$?
+          if [ "$rc" -eq 2 ]; then
+            python scrape_block_report.py decide pregenerate_upcoming >> "$GITHUB_OUTPUT"
+          fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+
+      # 上の手順は出力(retry)を確実に残すため成功で終え、ここで元の終了コードでジョブを失敗にする(通知のため)
+      - name: 終了コード
+        if: steps.main.outputs.rc != '0'
+        run: exit ${{ steps.main.outputs.rc || 1 }}
+
+  pregenerate_upcoming_retry:
+    needs: pregenerate_upcoming
+    if: ${{ always() && needs.pregenerate_upcoming.outputs.retry == 'true' }}
+    concurrency:
+      group: live-pregen
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -98,12 +220,25 @@ jobs:
       - name: Install dependencies
         run: pip install requests beautifulsoup4
 
-      # 生成の直前にそのレースの3連単オッズも取得する(scrape_live.py の関数を流用)
-      - name: 締切前の予想・買い目生成
+      - name: やり直しの持ち時間
+        id: budget
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          SCRAPE_BLOCK_REPORT: '1'
+          LIVE_RETRY: '1'
+          GH_TOKEN: ${{ github.token }}
+        run: python scrape_block_report.py budget pregenerate_upcoming >> "$GITHUB_OUTPUT"
+
+      - name: 締切前の予想・買い目生成(別のランナーでやり直し)
+        if: steps.budget.outputs.run == 'true'
         env:
           API_KEY: ${{ secrets.API_KEY }}
           API_PENDING: ${{ secrets.API_URL_PENDING }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_JOB: pregenerate_upcoming
+          LIVE_RETRY: '1'
+          PREGEN_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
         run: python pregenerate_upcoming.py
 
   # [2026-12-06] 日中の結果取り込み。締切を過ぎて結果がまだ入っていないレースだけ、boatrace.jp の結果ページから
@@ -116,6 +251,56 @@ jobs:
     concurrency:
       group: live-results
       cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read   # 403 のとき、その回の起動時刻を見てやり直すかを決める
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      retry: ${{ steps.main.outputs.retry }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: 日中の結果取り込み
+        id: main
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          PYTHONUNBUFFERED: '1'
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_JOB: fetch_results_live
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python fetch_results_live.py
+          rc=$?
+          if [ "$rc" -eq 2 ]; then
+            python scrape_block_report.py decide fetch_results_live >> "$GITHUB_OUTPUT"
+          fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+
+      # 上の手順は出力(retry)を確実に残すため成功で終え、ここで元の終了コードでジョブを失敗にする(通知のため)
+      - name: 終了コード
+        if: steps.main.outputs.rc != '0'
+        run: exit ${{ steps.main.outputs.rc || 1 }}
+
+  fetch_results_live_retry:
+    needs: fetch_results_live
+    if: ${{ always() && needs.fetch_results_live.outputs.retry == 'true' }}
+    concurrency:
+      group: live-results
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -130,8 +315,22 @@ jobs:
       - name: Install dependencies
         run: pip install requests beautifulsoup4
 
-      - name: 日中の結果取り込み
+      - name: やり直しの持ち時間
+        id: budget
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          SCRAPE_BLOCK_REPORT: '1'
+          LIVE_RETRY: '1'
+          GH_TOKEN: ${{ github.token }}
+        run: python scrape_block_report.py budget fetch_results_live >> "$GITHUB_OUTPUT"
+
+      - name: 日中の結果取り込み(別のランナーでやり直し)
+        if: steps.budget.outputs.run == 'true'
         env:
           API_KEY: ${{ secrets.API_KEY }}
           PYTHONUNBUFFERED: '1'
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_JOB: fetch_results_live
+          LIVE_RETRY: '1'
+          LIVE_RESULTS_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
         run: python fetch_results_live.py

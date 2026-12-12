@@ -32,7 +32,7 @@ API_KEY     = os.environ.get('API_KEY', '')
 API_PENDING = os.environ.get('API_PENDING') or 'https://2410049.moo.jp/get_pending_races.php'
 API_PREDICT = os.environ.get('API_PREDICT') or 'https://2410049.moo.jp/api_predict.php'
 WINDOW_MIN  = int(os.environ.get('PREGEN_WINDOW_MIN', '35'))
-BUDGET_SEC  = 360   # このジョブの時間予算(締切の近い順に処理し、超えたら打ち切る。1レース約3〜4秒)
+BUDGET_SEC  = min(360, int(os.environ.get('PREGEN_BUDGET_SEC') or 360))   # このジョブの時間予算(締切の近い順に処理し、超えたら打ち切る。1レース約3〜4秒。やり直しのジョブは短くする)
 SLEEP_SEC   = 0.3   # 自サーバーへの内部リクエストなので短くてよい
 JST         = dt.timezone(dt.timedelta(hours=9))
 
@@ -101,6 +101,10 @@ def main() -> int:
     if not API_KEY:
         print('[ERROR] API_KEY が未設定です')
         return 1
+    # 403 を受けたら、そのランナーではすぐ終える(2026-12-13〜)。12/1〜12/12 の7回は、オッズが全部 403 のまま
+    # DB にあった前のオッズで予想・買い目を作っていた。別のランナーでやり直し、取り直したオッズで作る(live.yml)
+    import boatrace_http
+    boatrace_http.abort_after_blocks = 1
     date_str = dt.datetime.now(JST).strftime('%Y-%m-%d')
     print(f'[pregenerate_upcoming] {date_str} 締切まで0〜{WINDOW_MIN}分のレース')
     races = upcoming_races(date_str)

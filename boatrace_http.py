@@ -68,6 +68,7 @@ def check_blocked(res: requests.Response) -> None:
     msg = f'403 Forbidden(取得先の WAF に拒否されました。ヘッダ・アクセス元を確認): {res.url}'
     if abort_after_blocks and blocked_consecutive >= abort_after_blocks:
         print(f'\n[BLOCKED] 連続 {blocked_consecutive} 回 403 を受けたため中止します: {res.url}', flush=True)
+        _notify_blocked(res.url)
         raise SystemExit(2)
     raise BlockedError(msg, response=res)
 
@@ -80,6 +81,22 @@ request_count = 0
 def _print_request_count() -> None:
     if request_count:
         print(f'[boatrace_http] 公式サイトへのリクエスト {request_count}回', flush=True)
+    # やり直しのランナーで取れたら記録する(scrape_block_report.py。SCRAPE_BLOCK_REPORT=1 のときだけ送る)
+    try:
+        import scrape_block_report
+        if scrape_block_report.enabled():
+            scrape_block_report.on_exit(blocked_total, request_count)
+    except Exception:
+        pass
+
+
+def _notify_blocked(url: str) -> None:
+    """403 で止めるとき、ログに場所を出して記録を送る(2026-12-13〜。送れなくても止めるのは変えない)"""
+    try:
+        import scrape_block_report
+        scrape_block_report.on_blocked(url)
+    except Exception as e:
+        print(f'[boatrace_http] 403 の記録に失敗: {e}', flush=True)
 
 
 atexit.register(_print_request_count)

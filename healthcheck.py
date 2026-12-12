@@ -182,6 +182,15 @@ def main() -> int:
             elif (date, 'schedule') in prev or date == today:
                 record(date, 'schedule', 'ok', '締切時刻に問題なし', False)
 
+    # 公式サイトの 403 で止まった回(2026-12-13〜。scrape_blocks_lib.php)。1日3回以上で警告(alert)。
+    # 前日は確定した回数を残す。取り直しでは直らない(ランナーの割り当て次第)ので再実行はしない
+    for date, st in [(yesterday, st_yday), (today, st_today)]:
+        sb = st.get('scrape_blocks')
+        if not sb:
+            continue
+        if date == today or sb.get('stopped') or sb.get('unrecovered') or (date, 'blocked') in prev:
+            record(date, 'blocked', 'alert' if sb.get('alert') else 'ok', sb.get('detail') or '', False)
+
     # オッズ: 締切60分以内のレースのオッズ
     if '08:30' <= hm <= '20:30':
         bad, total = s['odds_missing_upcoming'], s['upcoming']

@@ -678,7 +678,7 @@ h2.sub { scroll-margin-top: 12px; }
   </ul>
   <?php endif; ?>
   <?php
-    $HC_NAMES  = ['racelist' => '出走表', 'odds' => 'オッズ', 'strategies' => '買い目', 'results' => '成績・買い目', 'schedule' => '締切時刻', 'completeness' => 'データのそろい具合'];
+    $HC_NAMES  = ['racelist' => '出走表', 'odds' => 'オッズ', 'strategies' => '買い目', 'results' => '成績・買い目', 'schedule' => '締切時刻', 'completeness' => 'データのそろい具合', 'blocked' => '公式サイトの403で止まった回'];
     $HC_STATUS = ['ok' => '正常', 'retrying' => '自動再実行中', 'alert' => '要対応', 'pending' => '判定前'];
     $hc_alerts = array_values(array_filter($data['health'], fn($h) => $h['status'] === 'alert'));
   ?>
