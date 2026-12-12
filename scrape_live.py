@@ -454,7 +454,10 @@ PHASE2_BUDGET_SEC = 540   # オッズ: 約9分
 # 全体の上限(2026-12-12〜)。フェーズ1は1件ずつ予算を確かめるため最後の1件の分だけはみ出し、セットアップ(約20〜30秒)と
 # 合わせて 900秒に届くことがあった(12/12 10:45・11:30 の2回、15分で打ち切られた。対象 23〜24レースでフェーズ2が予算いっぱい)。
 # フェーズ2は「残りの全体の予算」と PHASE2_BUDGET_SEC の小さい方で打ち切る。最後の1件(オッズ+締切前に戻ったレース)の余白を残す。
-TOTAL_BUDGET_SEC = 780
+# 別のランナーでのやり直し(2026-12-13〜。live.yml の scrape_live_retry)は、次の起動の前に終わるよう
+# LIVE_BUDGET_SEC で短くする。フェーズ1はその4割まで。
+TOTAL_BUDGET_SEC = min(780, int(os.environ.get('LIVE_BUDGET_SEC') or 780))
+PHASE1_BUDGET_SEC = min(PHASE1_BUDGET_SEC, int(TOTAL_BUDGET_SEC * 0.4))
 RUN_START = time.time()
 
 
@@ -626,7 +629,7 @@ def main():
         return
 
     import boatrace_http
-    boatrace_http.abort_after_blocks = 5   # 連続 403 なら打ち切って失敗にする
+    boatrace_http.abort_after_blocks = 1   # 403 を受けたらそのランナーではすぐ終える(別のランナーでやり直す。2026-12-13〜 docs/scrape_403_20261213.md)
 
     # ─── 締切の見直し(2026-12-12〜): その場にほかに締切前のレースが無いレースの締切の表だけを読む ───
     seen = {r['race_id'] for r in races}

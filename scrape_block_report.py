@@ -1,0 +1,145 @@
+"""
+scrape_block_report.py — 公式サイトの 403 で止まった回の記録と、別のランナーでのやり直しの判断(2026-12-13〜)。
+設計: docs/scrape_403_20261213.md。サーバー側は scrape_blocks_lib.php。
+
+403 は AWS の場所の GitHub ランナー(IP)が最初のリクエストから拒否されるもの(12/1〜12/12 の21件すべて、
+拒否されたランナーで後から取れたことは無い)。live.yml の各ジョブは:
+  1. 1回目の 403 ですぐ終える(boatrace_http.abort_after_blocks = 1。終了コード 2)。
+  2. 別のランナーで1回だけやり直す(live.yml の *_retry ジョブ。同じ順番待ちのグループ)。
+     やり直すのは、その回の起動から RETRY_DECIDE_BY_SEC 秒以内に止まったときだけ。次の起動(15分後)の
+     ジョブがまだ順番待ちに入っていない間なので、やり直しが次の回のジョブを押し出したり置き換えたりしない。
+     やり直しの持ち時間は「起動の13分後」まで(次の起動の前に終える)。
+記録(SCRAPE_BLOCK_REPORT=1 のときだけ送る): blocked(1 = 最初のランナー / 2 = やり直し)/ recovered / skipped。
+
+コマンド:
+  python scrape_block_report.py decide <job>   … 最初のジョブが 403 で止まったあと。retry=true|false を出す(GITHUB_OUTPUT 用)。
+                                                   false なら skipped を記録する
+  python scrape_block_report.py budget <job>   … やり直しのジョブの最初。budget=秒 と run=true|false を出す
+"""
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+
+import requests
+
+INTERVAL_SEC = 900          # cron-job.org からの起動の間隔(15分)
+END_MARGIN_SEC = 120        # 起動の13分後までに終える(最後の1件・1回の聞き直しのはみ出しで、次の起動の前に収まるように)
+RETRY_DECIDE_BY_SEC = 600   # 起動からこの秒数以内に止まったときだけやり直す(次の起動の5分前)
+RETRY_MIN_BUDGET_SEC = 240  # やり直しの持ち時間がこれ未満なら、やり直さない
+JOB_CAP_SEC = {'scrape_live': 780, 'fetch_results_live': 780, 'pregenerate_upcoming': 360}
+
+API_URL = os.environ.get('API_SCRAPE_BLOCKS') or 'https://2410049.moo.jp/scrape_blocks.php'
+
+
+def enabled() -> bool:
+    return os.environ.get('SCRAPE_BLOCK_REPORT') == '1'
+
+
+def attempt() -> int:
+    return 2 if os.environ.get('LIVE_RETRY') == '1' else 1
+
+
+def job_name() -> str:
+    return os.environ.get('SCRAPE_JOB') or os.path.splitext(os.path.basename(sys.argv[0] or 'unknown'))[0]
+
+
+def runner_region() -> str:
+    """ランナーの場所(分かれば)。Azure・AWS の仮想マシンの情報の窓口に短く聞く。分からなければ空"""
+    try:
+        r = requests.get('http://169.254.169.254/metadata/instance/compute/location',
+                         params={'api-version': '2021-02-01', 'format': 'text'}, headers={'Metadata': 'true'}, timeout=1)
+        if r.ok and r.text and len(r.text) < 40:
+            return r.text.strip()
+    except Exception:
+        pass
+    try:
+        tok = requests.put('http://169.254.169.254/latest/api/token',
+                           headers={'X-aws-ec2-metadata-token-ttl-seconds': '60'}, timeout=1)
+        if tok.ok:
+            r = requests.get('http://169.254.169.254/latest/meta-data/placement/region',
+                             headers={'X-aws-ec2-metadata-token': tok.text}, timeout=1)
+            if r.ok and len(r.text) < 40:
+                return r.text.strip()
+    except Exception:
+        pass
+    return ''
+
+
+def send(kind: str, job: str | None = None, att: int | None = None) -> None:
+    """記録を1行送る。送れなくても止めない"""
+    if not enabled():
+        return
+    try:
+        requests.post(API_URL, json={'api_key': os.environ.get('API_KEY', ''), 'mode': 'add', 'kind': kind,
+                                     'job': job or job_name(), 'attempt': att or attempt(),
+                                     'run_id': os.environ.get('GITHUB_RUN_ID'), 'region': runner_region()}, timeout=15)
+    except Exception as e:
+        print(f'[scrape_block_report] 記録を送れませんでした: {e}', flush=True)
+
+
+def on_blocked(url: str) -> None:
+    """boatrace_http が 403 で止めるときに呼ぶ(live.yml のジョブだけ。boatrace.yml などは今までどおり)"""
+    if not enabled():
+        return
+    region = runner_region()
+    nxt = '別のランナーでやり直す' if attempt() == 1 else 'やり直しのランナーも拒否された(この回はここまで)'
+    print(f'[403] このランナーは公式サイトに拒否されている(場所 {region or "不明"})。すぐ終えて{nxt}: {url}', flush=True)
+    send('blocked')
+
+
+def on_exit(blocked_total: int, request_count: int) -> None:
+    """やり直しのランナーで取れたら recovered を残す(boatrace_http の終了時)"""
+    if attempt() == 2 and blocked_total == 0 and request_count > 0:
+        send('recovered')
+
+
+def run_created_at() -> dt.datetime:
+    """その回(workflow run)の起動時刻。分からなければ今(= やり直さない側に倒れる)"""
+    try:
+        out = subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+                              '--jq', '.created_at'], capture_output=True, text=True, timeout=30)
+        return dt.datetime.fromisoformat(out.stdout.strip().replace('Z', '+00:00'))
+    except Exception:
+        return dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=INTERVAL_SEC)
+
+
+def decide(created: dt.datetime, now: dt.datetime) -> bool:
+    """最初のジョブが止まった時点で、やり直すか(次の起動のジョブが順番待ちに入る前で、持ち時間が残っている)"""
+    return (now - created).total_seconds() <= RETRY_DECIDE_BY_SEC
+
+
+def budget(created: dt.datetime, now: dt.datetime, job: str) -> int:
+    """やり直しの持ち時間(秒)。起動の13分後まで、ジョブごとの上限まで"""
+    left = (created + dt.timedelta(seconds=INTERVAL_SEC - END_MARGIN_SEC) - now).total_seconds()
+    return int(max(0, min(left, JOB_CAP_SEC.get(job, 780))))
+
+
+def main(argv: list) -> int:
+    if len(argv) < 3 or argv[1] not in ('decide', 'budget'):
+        print(__doc__)
+        return 2
+    job = argv[2]
+    now = dt.datetime.now(dt.timezone.utc)
+    created = run_created_at()
+    if argv[1] == 'decide':
+        ok = decide(created, now)
+        print(f'retry={"true" if ok else "false"}')
+        print(f'[decide] 起動から{(now - created).total_seconds():.0f}秒で止まった → '
+              f'{"別のランナーでやり直す" if ok else "次の起動が近いのでやり直さない"}', file=sys.stderr)
+        if not ok:
+            send('skipped', job, 1)
+        return 0
+    b = budget(created, now, job)
+    ok = b >= RETRY_MIN_BUDGET_SEC
+    print(f'budget={b}')
+    print(f'run={"true" if ok else "false"}')
+    print(f'[budget] やり直しの持ち時間 {b}秒' + ('' if ok else '(足りないのでやり直さない)'), file=sys.stderr)
+    if not ok:
+        send('skipped', job, 2)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

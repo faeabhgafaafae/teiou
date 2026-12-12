@@ -64,6 +64,14 @@ $out = ['date' => $date, 'now' => $now, 'summary' => $summary, 'reason_labels' =
         'schedule_warnings' => $schedule_warnings,
         // 公式のレース一覧(成績ファイル)と、成績・3連単の払戻のそろい具合。当日は pending
         'completeness' => dc_days($pdo, $date, $date, substr($now, 0, 10))[0] ?? null];
+// 公式サイトの 403 で止まった回(scrape_blocks_lib.php。2026-12-13〜)。healthcheck.py が 'blocked' として記録する
+try {
+    require_once __DIR__ . '/scrape_blocks_lib.php';
+    $sb = scrape_blocks_summary($pdo, $date);
+    $out['scrape_blocks'] = $sb + ['detail' => scrape_blocks_detail($sb)];
+} catch (Throwable $e) {
+    $out['scrape_blocks'] = null;
+}
 if (($_GET['detail'] ?? '') === '1') {
     $late = [];
     foreach ($rows as $rid => $r) {

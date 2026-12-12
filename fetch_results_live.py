@@ -227,7 +227,7 @@ def main():
     if not API_KEY:
         print('[ERROR] API_KEY が未設定です')
         sys.exit(1)
-    boatrace_http.abort_after_blocks = 5
+    boatrace_http.abort_after_blocks = 1   # 403 を受けたらそのランナーではすぐ終える(別のランナーでやり直す。2026-12-13〜)
     stats = {'requests': 0, 'imported': 0, 'not_yet': 0, 'cancelled': 0, 'error': 0}
     start = time.monotonic()
     stop_at = start + LOOP_BUDGET_SEC
