@@ -451,6 +451,17 @@ def send_odds(date_str: str, venue: str, race_no: int, odds: dict, odds_multi: d
 # GitHub Actionsのcheckout/pip install等のセットアップ余白を1分確保する。
 PHASE1_BUDGET_SEC = 300   # 直前情報: 約5分
 PHASE2_BUDGET_SEC = 540   # オッズ: 約9分
+# 全体の上限(2026-12-12〜)。フェーズ1は1件ずつ予算を確かめるため最後の1件の分だけはみ出し、セットアップ(約20〜30秒)と
+# 合わせて 900秒に届くことがあった(12/12 10:45・11:30 の2回、15分で打ち切られた。対象 23〜24レースでフェーズ2が予算いっぱい)。
+# フェーズ2は「残りの全体の予算」と PHASE2_BUDGET_SEC の小さい方で打ち切る。最後の1件(オッズ+締切前に戻ったレース)の余白を残す。
+TOTAL_BUDGET_SEC = 780
+RUN_START = time.time()
+
+
+def phase2_budget(now=None) -> float:
+    """フェーズ2の予算(秒)。全体の上限 TOTAL_BUDGET_SEC から、ここまでに使った時間を引いた残りと PHASE2_BUDGET_SEC の小さい方"""
+    now = time.time() if now is None else now
+    return max(0.0, min(PHASE2_BUDGET_SEC, TOTAL_BUDGET_SEC - (now - RUN_START)))
 
 # 優先度設計③: オッズがこの分数以内に更新済みなら、締切間際でない限り再取得をスキップする
 ODDS_SKIP_RECENT_MIN = 5
@@ -596,6 +607,8 @@ def handle_revived(seen: set) -> int:
 
 
 def main():
+    global RUN_START
+    RUN_START = time.time()
     import scrape_boatrace
     scrape_boatrace.API_URL = API_BEFOREINFO
     scrape_boatrace.API_KEY = API_KEY
@@ -646,13 +659,14 @@ def main():
         key=lambda r: r.get('minutes_until_deadline') if r.get('minutes_until_deadline') is not None else 9999,
     )
 
-    print(f'\n[フェーズ2] オッズ取得 (予算{PHASE2_BUDGET_SEC}秒)')
     phase2_start = time.time()
+    p2_budget = phase2_budget(phase2_start)
+    print(f'\n[フェーズ2] オッズ取得 (予算{int(p2_budget)}秒)')
     odds_ok = 0
     odds_skipped = 0
     phase2_processed = 0
     for race in odds_races:
-        if time.time() - phase2_start >= PHASE2_BUDGET_SEC:
+        if time.time() - phase2_start >= p2_budget:
             print(f'  [予算超過] フェーズ2を打ち切り ({phase2_processed}/{len(odds_races)}件処理, {odds_skipped}件スキップ)')
             break
 
