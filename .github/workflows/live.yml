@@ -106,6 +106,37 @@ jobs:
           API_ODDS: ${{ secrets.API_URL_ODDS }}
         run: python pregenerate_upcoming.py
 
+  # [影運用の判定 12/20 のあとに入れる] 締切直前の直前情報の取り直し(docs/prefinal_refetch_20261212.md)。
+  # 展示が欠けているレースだけ、締切の10分前から約1分ごとに直前情報を取り直し、そろったら(遅くとも締切の2分前に)
+  # オッズ → 予想・買い目を作り直して固める。1回の起動で約13分回る。展示が初めて見えた時刻を記録する(計測)。
+  prefinal_refetch:
+    needs: gate
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.run != 'false') }}
+    concurrency:
+      group: live-prefinal
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: 締切直前の直前情報の取り直し
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          API_URL: ${{ secrets.API_URL_BEFOREINFO }}
+          API_ODDS: ${{ secrets.API_URL_ODDS }}
+          PYTHONUNBUFFERED: '1'
+        run: python prefinal_refetch.py
+
   # [2026-12-06] 日中の結果取り込み。締切を過ぎて結果がまだ入っていないレースだけ、boatrace.jp の結果ページから
   # 着順・公式の払戻金・艇の印を取り込み、清算する(的中一覧・トップの的中の帯に早く出すため。live_results_lib.php)。
   # オッズは取らない。結果がまだ出ていなければ次の回にまわす。夜の一括取り込み(boatrace.yml fetch_results)はそのまま。

@@ -31,6 +31,7 @@ from scrape_live import scrape_odds_page, send_odds, VENUE_TO_JCD, ODDS_SLEEP_SE
 API_KEY     = os.environ.get('API_KEY', '')
 API_PENDING = os.environ.get('API_PENDING') or 'https://2410049.moo.jp/get_pending_races.php'
 API_PREDICT = os.environ.get('API_PREDICT') or 'https://2410049.moo.jp/api_predict.php'
+API_PREFINAL = os.environ.get('API_PREFINAL') or 'https://2410049.moo.jp/prefinal.php'
 WINDOW_MIN  = int(os.environ.get('PREGEN_WINDOW_MIN', '35'))
 BUDGET_SEC  = 360   # このジョブの時間予算(締切の近い順に処理し、超えたら打ち切る。1レース約3〜4秒)
 SLEEP_SEC   = 0.3   # 自サーバーへの内部リクエストなので短くてよい
@@ -60,6 +61,17 @@ def upcoming_races(date_str: str) -> list:
         if 0 <= m <= WINDOW_MIN:
             races.append({**r, 'minutes_until_deadline': m})
     return sorted(races, key=lambda r: r['minutes_until_deadline'])
+
+
+def finalized_ids(date_str: str) -> set:
+    """締切直前の取り直しで固めたレース(作り直さない。prefinal_refetch.py)。取れなければ空(今までどおり作る)"""
+    try:
+        res = requests.post(API_PREFINAL, json={'api_key': API_KEY, 'mode': 'finalized_ids', 'date': date_str}, timeout=30)
+        res.raise_for_status()
+        return {int(x) for x in res.json().get('race_ids') or []}
+    except Exception as e:
+        print(f'  [固めたレースの一覧 ERROR] {e}(今までどおり全レースを作る)')
+        return set()
 
 
 def refresh_odds(date_str: str, venue: str, race_no: int) -> bool:
@@ -106,6 +118,7 @@ def main() -> int:
     races = upcoming_races(date_str)
     print(f'  対象 {len(races)}レース')
 
+    fixed = finalized_ids(date_str)
     start = time.time()
     counts = {'ok': 0, 'skip': 0, 'error': 0}
     odds_ok = 0
@@ -115,6 +128,9 @@ def main() -> int:
             break
         if not before_deadline(r):
             print(f'  [{r["venue"]}] {r["race_no"]}R 締切を過ぎたため取得・生成しない')
+            continue
+        if int(r['race_id']) in fixed:
+            print(f'  [{r["venue"]}] {r["race_no"]}R 締切直前の取り直しで固めたため作り直さない')
             continue
         if refresh_odds(date_str, r['venue'], int(r['race_no'])):
             odds_ok += 1

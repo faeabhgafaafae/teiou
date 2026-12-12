@@ -126,9 +126,19 @@ if (!empty($wx)) {
 
 $pdo->prepare('UPDATE races SET before_updated_at = NOW() WHERE id = ?')->execute([$race_id]);
 
+// 展示が見えた時刻・そろったかを記録する(締切直前の取り直しと、その計測。prefinal_lib.php)。失敗しても取込みは続ける
+$exhibit = null;
+try {
+    require_once __DIR__ . '/prefinal_lib.php';
+    $exhibit = prefinal_note_fetch($pdo, (int)$race_id);
+} catch (Throwable $e) {
+    $exhibit = null;
+}
+
 echo json_encode([
     'race_id' => (int)$race_id,
     'ok'      => $ok,
     'errors'  => $errors,
     'schedule' => $schedule,
+    'exhibit' => $exhibit,
 ], JSON_UNESCAPED_UNICODE);
