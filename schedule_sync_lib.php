@@ -14,7 +14,13 @@
  *   - 自動で直すのは当日のレースだけ。過去の日の締切は fix_schedule_time.php(手で確かめて直す)のまま
  *     (公開の成績・影運用の比較に入る買い目の範囲を、後から自動では変えない)。
  *   - 受け取った表は全体を確かめる(HH:MM で、R番号の順に締切が進む)。おかしければ何も変えない。
+ *   - 歯止め(2026-12-12〜): 1レースずつ、次の変更は取り込まずに schedule_rejects に残す。
+ *       - 今の締切から SCHEDULE_SYNC_MAX_SHIFT_MIN 分以上離れた変更(読み違いの疑い。本当に大きく遅れたなら手で直す)
+ *       - 取り込むと、同じ場の前後のレース(表に無いレースは DB の締切)と順番が逆になる、または同じになる値
+ *     表そのものがおかしいとき(上の確かめで落ちたとき)も、理由を schedule_rejects に残す。
  */
+
+const SCHEDULE_SYNC_MAX_SHIFT_MIN = 60;
 
 const SCHEDULE_SYNC_SOURCES = ['beforeinfo', 'odds', 'raceresult', 'recheck'];
 
@@ -33,7 +39,33 @@ function schedule_sync_ensure_table(PDO $pdo): void {
         source      VARCHAR(16) NOT NULL,
         detected_at DATETIME NOT NULL
     )');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS schedule_rejects (
+        id          INTEGER PRIMARY KEY AUTO_INCREMENT,
+        date        DATE NOT NULL,
+        venue       VARCHAR(20) NOT NULL,
+        race_no     INT NULL,
+        old_time    VARCHAR(8) NULL,
+        new_time    VARCHAR(8) NULL,
+        source      VARCHAR(16) NOT NULL,
+        reason      VARCHAR(64) NOT NULL,
+        detected_at DATETIME NOT NULL
+    )');
     $done[$key] = true;
+}
+
+/** 取り込まなかった締切を残す(同じ日・場・R・値・理由は1回だけ。取得のたびに同じ値が来るため) */
+function schedule_sync_reject(PDO $pdo, string $date, string $venue, ?int $race_no, ?string $old, ?string $new,
+                              string $source, string $reason, string $now): array {
+    schedule_sync_ensure_table($pdo);
+    $st = $pdo->prepare('SELECT COUNT(*) FROM schedule_rejects WHERE date = ? AND venue = ? AND reason = ?'
+                        . ($race_no === null ? ' AND race_no IS NULL' : ' AND race_no = ?')
+                        . ($new === null ? ' AND new_time IS NULL' : ' AND new_time = ?'));
+    $st->execute(array_merge([$date, $venue, $reason], $race_no === null ? [] : [$race_no], $new === null ? [] : [$new]));
+    if (!(int)$st->fetchColumn()) {
+        $pdo->prepare('INSERT INTO schedule_rejects (date, venue, race_no, old_time, new_time, source, reason, detected_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute([$date, $venue, $race_no, $old, $new, $source, $reason, $now]);
+    }
+    return ['race_no' => $race_no, 'old' => $old, 'new' => $new, 'reason' => $reason];
 }
 
 /**
@@ -61,39 +93,81 @@ function schedule_sync_normalize($deadlines): array|string {
 
 /**
  * 公式の締切の表を当日のレースに反映する。
- * @return array ['changes' => [['race_id','race_no','old','new','seconds_until_deadline'], ...], 'error' => ?string]
+ * @return array ['changes' => [['race_id','race_no','old','new','seconds_until_deadline'], ...],
+ *                'rejected' => [['race_no','old','new','reason'], ...](歯止めで取り込まなかったもの), 'error' => ?string]
  *   seconds_until_deadline は更新後の締切までの秒数(取得側が、実行中に持っている締切を直すのに使う)
  */
 function schedule_sync_apply(PDO $pdo, string $date, string $venue, $deadlines, string $source, ?string $now = null): array {
     $now = $now ?? (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s');
-    if (!in_array($source, SCHEDULE_SYNC_SOURCES, true)) return ['changes' => [], 'error' => 'source が不正'];
-    if ($date !== substr($now, 0, 10)) return ['changes' => [], 'error' => null];   // 当日だけ
+    if (!in_array($source, SCHEDULE_SYNC_SOURCES, true)) return ['changes' => [], 'rejected' => [], 'error' => 'source が不正'];
+    if ($date !== substr($now, 0, 10)) return ['changes' => [], 'rejected' => [], 'error' => null];   // 当日だけ
     $dl = schedule_sync_normalize($deadlines);
-    if (is_string($dl)) return ['changes' => [], 'error' => $dl];
+    if (is_string($dl)) {
+        $rej = schedule_sync_reject($pdo, $date, $venue, null, null, substr(json_encode($deadlines, JSON_UNESCAPED_UNICODE), 0, 8),
+                                    $source, $dl, $now);
+        return ['changes' => [], 'rejected' => [$rej], 'error' => $dl];
+    }
 
     $st = $pdo->prepare('SELECT id, race_no, scheduled_time FROM races WHERE date = ? AND venue = ?');
     $st->execute([$date, $venue]);
-    $changes = [];
-    $t_now = strtotime($now);
     $rows = $st->fetchAll(PDO::FETCH_ASSOC);
-    if (!$rows) return ['changes' => [], 'error' => null];
+    if (!$rows) return ['changes' => [], 'rejected' => [], 'error' => null];
+    $t_now = strtotime($now);
+    $toMin = fn(string $hm) => (int)substr($hm, 0, 2) * 60 + (int)substr($hm, 3, 2);
+
+    // 今の締切(DB)と、変わる候補
+    $cur = []; $ids = []; $cand = []; $rejected = [];
+    foreach ($rows as $r) {
+        $no = (int)$r['race_no'];
+        $ids[$no] = (int)$r['id'];
+        $cur[$no] = $r['scheduled_time'] !== null ? substr((string)$r['scheduled_time'], 0, 5) : null;
+        if (isset($dl[$no]) && $dl[$no] !== $cur[$no]) $cand[$no] = $dl[$no];
+    }
+    // 歯止め1: 今の締切から離れすぎた変更
+    foreach ($cand as $no => $new) {
+        if ($cur[$no] !== null && abs($toMin($new) - $toMin($cur[$no])) >= SCHEDULE_SYNC_MAX_SHIFT_MIN) {
+            $rejected[] = schedule_sync_reject($pdo, $date, $venue, $no, $cur[$no], $new, $source,
+                                               '今の締切から' . SCHEDULE_SYNC_MAX_SHIFT_MIN . '分以上離れている', $now);
+            unset($cand[$no]);
+        }
+    }
+    // 歯止め2: 取り込んだあとの並び(表に無いレースは DB の締切)で、前後のレースと順番が逆・同じになる変更
+    do {
+        $eff = $cand + $cur;
+        ksort($eff);
+        $bad = null;
+        foreach ($cand as $no => $new) {
+            $prev = null; $next = null;
+            foreach ($eff as $n => $t) {
+                if ($t === null || $n === $no) continue;
+                if ($n < $no) $prev = $t;
+                elseif ($next === null) $next = $t;
+            }
+            if (($prev !== null && $new <= $prev) || ($next !== null && $new >= $next)) { $bad = $no; break; }
+        }
+        if ($bad !== null) {
+            $rejected[] = schedule_sync_reject($pdo, $date, $venue, $bad, $cur[$bad], $cand[$bad], $source,
+                                               '前後のレースと順番が逆になる', $now);
+            unset($cand[$bad]);
+        }
+    } while ($bad !== null);
+
+    if (!$cand) return ['changes' => [], 'rejected' => $rejected, 'error' => null];
     schedule_sync_ensure_table($pdo);
     $upd = $pdo->prepare('UPDATE races SET scheduled_time = ? WHERE id = ?');
     $log = $pdo->prepare('INSERT INTO schedule_changes (race_id, date, venue, race_no, old_time, new_time, source, detected_at)
                           VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    foreach ($rows as $r) {
-        $no = (int)$r['race_no'];
-        if (!isset($dl[$no])) continue;
-        $old = $r['scheduled_time'] !== null ? substr((string)$r['scheduled_time'], 0, 5) : null;
-        $new = $dl[$no];
-        if ($old === $new) continue;
-        $upd->execute([$new . ':00', (int)$r['id']]);
-        $log->execute([(int)$r['id'], $date, $venue, $no, $old, $new, $source, $now]);
-        $changes[] = ['race_id' => (int)$r['id'], 'race_no' => $no, 'old' => $old, 'new' => $new,
+    $changes = [];
+    ksort($cand);
+    foreach ($cand as $no => $new) {
+        $old = $cur[$no];
+        $upd->execute([$new . ':00', $ids[$no]]);
+        $log->execute([$ids[$no], $date, $venue, $no, $old, $new, $source, $now]);
+        $changes[] = ['race_id' => $ids[$no], 'race_no' => $no, 'old' => $old, 'new' => $new,
                       'seconds_until_deadline' => strtotime("$date $new:00") - $t_now,
                       'old_seconds_until_deadline' => $old !== null ? strtotime("$date $old:00") - $t_now : null];
     }
-    return ['changes' => $changes, 'error' => null];
+    return ['changes' => $changes, 'rejected' => $rejected, 'error' => null];
 }
 
 /**
@@ -145,6 +219,15 @@ function schedule_sync_recheck_targets(PDO $pdo, string $date, ?string $now = nu
                   'race_no' => (int)$r['race_no'], 'scheduled_time' => $r['scheduled_time']];
     }
     return $out;
+}
+
+/** 歯止めで取り込まなかった締切の記録(読み取りのみ) */
+function schedule_sync_rejects(PDO $pdo, string $from, string $to): array {
+    schedule_sync_ensure_table($pdo);
+    $st = $pdo->prepare('SELECT date, venue, race_no, old_time, new_time, source, reason, detected_at
+                         FROM schedule_rejects WHERE date BETWEEN ? AND ? ORDER BY detected_at, id');
+    $st->execute([$from, $to]);
+    return $st->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /** 締切の変更の記録(読み取りのみ。集計・確かめ用) */

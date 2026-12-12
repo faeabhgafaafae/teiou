@@ -172,8 +172,12 @@ def sync_deadline(r: dict, html: str) -> None:
             return
         res = requests.post(API_SCHEDULE, json={'api_key': API_KEY, 'mode': 'apply', 'date': r['date'], 'venue': r['venue'],
                                                 'deadlines': deadlines, 'source': 'raceresult'}, timeout=30)
-        for c in (res.json().get('changes') or []):
+        body = res.json()
+        for c in (body.get('changes') or []):
             print(f"    [締切の変更] {r['venue']} {c.get('race_no')}R {c.get('old')} → {c.get('new')}")
+        for x in (body.get('rejected') or []):
+            no = f"{x.get('race_no')}R " if x.get('race_no') else ''
+            print(f"    [締切の取り込みを見送り] {r['venue']} {no}{x.get('old') or ''} → {x.get('new') or ''}({x.get('reason')})")
     except Exception as e:
         print(f'    [締切の反映 ERROR] {e}')
 

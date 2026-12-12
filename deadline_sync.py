@@ -15,6 +15,7 @@ _TIME = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 OVERRIDES = {}   # (date, venue, race_no) -> 締切の時刻(このマシンの時計。time.time() と同じ基準)
 _REVIVED = []
 CHANGES = []     # この実行で見つけた変更(ログ・まとめ用)
+REJECTED = []    # サーバーの歯止めで取り込まなかった値(今の締切から60分以上離れている・前後のレースと順番が逆)
 
 
 def parse_deadlines(soup) -> dict:
@@ -43,6 +44,12 @@ def note_schedule(date: str, venue: str, schedule) -> list:
             continue
         CHANGES.append((date, venue, int(c['race_no']), c.get('old'), c.get('new')))
         print(f'    [締切の変更] {venue} {c["race_no"]}R {c.get("old")} → {c.get("new")}')
+    for x in schedule.get('rejected') or []:
+        if not isinstance(x, dict):
+            continue
+        REJECTED.append((date, venue, x.get('race_no'), x.get('old'), x.get('new'), x.get('reason')))
+        no = f"{x['race_no']}R " if x.get('race_no') else ''
+        print(f'    [締切の取り込みを見送り] {venue} {no}{x.get("old") or ""} → {x.get("new") or ""}({x.get("reason")})')
     revived = []
     for r in schedule.get('revived') or []:
         if not isinstance(r, dict) or r.get('seconds_until_deadline') is None:
@@ -72,3 +79,4 @@ def reset():
     OVERRIDES.clear()
     _REVIVED.clear()
     CHANGES.clear()
+    REJECTED.clear()

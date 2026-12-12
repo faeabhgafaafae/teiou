@@ -91,6 +91,62 @@ final class ScheduleSyncTest extends TestCase
         $this->assertSame('error', is_string(schedule_sync_apply($this->pdo, self::DAY, '福岡', $this->official(), 'x', self::DAY . ' 14:40:00')['error']) ? 'error' : '');
     }
 
+    public function testShiftOfSixtyMinutesOrMoreIsRejectedAndLogged(): void
+    {
+        $t = $this->official();
+        $t[12] = '17:30';   // 16:30 → 17:30(60分。読み違いの疑い)
+        $res = schedule_sync_apply($this->pdo, self::DAY, '福岡', $t, 'odds', self::DAY . ' 14:40:00');
+        $this->assertSame([9, 10], array_column($res['changes'], 'race_no'), 'ほかの変更は取り込む');
+        $this->assertSame('16:30', $this->time(112));
+        $this->assertCount(1, $res['rejected']);
+        $this->assertSame([12, '16:30', '17:30'], [$res['rejected'][0]['race_no'], $res['rejected'][0]['old'], $res['rejected'][0]['new']]);
+        $this->assertStringContainsString('60分以上', $res['rejected'][0]['reason']);
+        // 59分なら取り込む
+        $t[12] = '17:29';
+        $res = schedule_sync_apply($this->pdo, self::DAY, '福岡', $t, 'odds', self::DAY . ' 14:41:00');
+        $this->assertSame([12], array_column($res['changes'], 'race_no'));
+        $this->assertSame('17:29', $this->time(112));
+        // 前に60分以上動く値も見送る
+        $t[11] = '14:53';   // 15:53 → 14:53 だが、10R(15:28)より前になるので順番でも落ちる。ここでは60分の方で落ちる
+        $res = schedule_sync_apply($this->pdo, self::DAY, '福岡', [11 => '14:53'], 'odds', self::DAY . ' 14:42:00');
+        $this->assertSame([], $res['changes']);
+        $this->assertStringContainsString('60分以上', $res['rejected'][0]['reason']);
+    }
+
+    public function testValueOutOfOrderWithNeighbouringRacesIsRejected(): void
+    {
+        // 表に 9R が無い(空欄)ページで、10R の値が DB の 9R(14:44)より前
+        $t = $this->official();
+        unset($t[9]);
+        $t[10] = '14:40';
+        $res = schedule_sync_apply($this->pdo, self::DAY, '福岡', $t, 'beforeinfo', self::DAY . ' 14:00:00');
+        $this->assertSame([], $res['changes']);
+        $this->assertSame('15:18', $this->time(110));
+        $this->assertSame([[10, '15:18', '14:40', '前後のレースと順番が逆になる']],
+            array_map(fn($x) => [$x['race_no'], $x['old'], $x['new'], $x['reason']], $res['rejected']));
+        // 同じ値が何度来ても、記録は1件
+        schedule_sync_apply($this->pdo, self::DAY, '福岡', $t, 'odds', self::DAY . ' 14:01:00');
+        $rows = schedule_sync_rejects($this->pdo, self::DAY, self::DAY);
+        $this->assertCount(1, $rows);
+        $this->assertSame(['beforeinfo', '14:00'], [$rows[0]['source'], substr($rows[0]['detected_at'], 11, 5)]);
+        $this->assertSame([], schedule_sync_changes($this->pdo, self::DAY, self::DAY), '変更の記録には入らない');
+        // 9R も遅れて表に出れば、順番どおりなので両方取り込む
+        $res = schedule_sync_apply($this->pdo, self::DAY, '福岡', $this->official(), 'odds', self::DAY . ' 14:02:00');
+        $this->assertSame([9, 10], array_column($res['changes'], 'race_no'));
+    }
+
+    public function testBrokenTableIsLoggedAsRejected(): void
+    {
+        $bad = $this->official();
+        $bad[10] = '14:00';
+        $res = schedule_sync_apply($this->pdo, self::DAY, '福岡', $bad, 'beforeinfo', self::DAY . ' 14:40:00');
+        $this->assertSame('締切が R番号の順に進んでいない', $res['error']);
+        $rows = schedule_sync_rejects($this->pdo, self::DAY, self::DAY);
+        $this->assertCount(1, $rows);
+        $this->assertNull($rows[0]['race_no']);
+        $this->assertSame('締切が R番号の順に進んでいない', $rows[0]['reason']);
+    }
+
     public function testRaceIsRevivedWhenTheOldDeadlineHadPassed(): void
     {
         // 14:50 に 10R のページで 9R の遅れを知った(古い締切 14:44 は過ぎていた)

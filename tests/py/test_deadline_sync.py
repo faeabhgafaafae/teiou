@@ -82,6 +82,17 @@ class OverrideTest(unittest.TestCase):
         self.assertEqual(deadline_sync.note_schedule('2026-12-07', '福岡', {'changes': [{'race_no': 9}]}), [])
         self.assertEqual(deadline_sync.OVERRIDES, {})
 
+    def test_rejected_values_are_logged_and_not_used(self):
+        race = {'race_id': 112, 'date': '2026-12-07', 'venue': '福岡', 'race_no': 12, '_deadline_ts': time.time() + 600}
+        with mock.patch('builtins.print') as p:
+            deadline_sync.note_schedule('2026-12-07', '福岡', {'changes': [], 'rejected': [
+                {'race_no': 12, 'old': '16:30', 'new': '17:30', 'reason': '今の締切から60分以上離れている'}]})
+        out = ' '.join(str(c.args[0]) for c in p.call_args_list)
+        self.assertIn('[締切の取り込みを見送り] 福岡 12R 16:30 → 17:30(今の締切から60分以上離れている)', out)
+        self.assertEqual(deadline_sync.REJECTED, [('2026-12-07', '福岡', 12, '16:30', '17:30', '今の締切から60分以上離れている')])
+        self.assertEqual(deadline_sync.OVERRIDES, {}, '見送った値で締切を上書きしない')
+        self.assertEqual(deadline_sync.deadline_ts(race), race['_deadline_ts'])
+
     def test_revived_race_is_fetched_and_predicted_right_away(self):
         rev = {'race_id': 109, 'date': '2026-12-07', 'venue': '福岡', 'race_no': 9, 'scheduled_time': '14:59:00',
                'seconds_until_deadline': 540}

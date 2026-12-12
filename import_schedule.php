@@ -7,7 +7,7 @@
  *
  * POST JSON {"api_key", "mode": "apply", "date", "venue", "deadlines": {"1": "10:47", ...}, "source": "raceresult|recheck"}
  *   → {"changes": [...], "revived": [...](締切前に戻ったレース。get_pending_races.php と同じ形), "error"}
- * POST JSON {"api_key", "mode": "report", "from", "to"} → {"changes": [...]}(変更の記録。読み取りのみ)
+ * POST JSON {"api_key", "mode": "report", "from", "to"} → {"changes": [...], "rejected": [...]}(変更と、歯止めで取り込まなかった値の記録。読み取りのみ)
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/schedule_sync_lib.php';
@@ -36,7 +36,8 @@ if ($mode === 'report') {
         echo json_encode(['error' => 'from / to が不正']);
         exit;
     }
-    echo json_encode(['changes' => schedule_sync_changes($pdo, $from, $to)], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['changes' => schedule_sync_changes($pdo, $from, $to),
+                      'rejected' => schedule_sync_rejects($pdo, $from, $to)], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

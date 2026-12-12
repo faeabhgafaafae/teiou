@@ -101,6 +101,22 @@ final class LiveResultsTest extends TestCase
         $this->assertSame(15, live_retry_interval_min(120));
     }
 
+    public function test_last_race_of_the_venue_is_tried_from_eight_minutes(): void
+    {
+        // 戸田: 11R 14:48・12R(最終)14:52。15:00 は 11R の締切12分後、12R の締切8分後
+        $this->pdo->exec("INSERT INTO races VALUES (11, '2026-12-06', '戸田', 11, '14:48:00')");
+        $this->pdo->exec("INSERT INTO races VALUES (12, '2026-12-06', '戸田', 12, '14:52:00')");
+        // 別の場の 6R(その場の最終ではない)は締切8分後でもまだ
+        $this->pdo->exec("INSERT INTO races VALUES (21, '2026-12-06', '桐生', 6, '14:52:00')");
+        $this->pdo->exec("INSERT INTO races VALUES (22, '2026-12-06', '桐生', 7, '15:30:00')");
+        $this->assertSame(8, LIVE_FIRST_TRY_MIN_LAST);
+        $this->assertSame([], $this->due('2026-12-06 14:58:59'), '11R は締切11分後から・12R は8分後から');
+        $this->assertSame([11, 12], $this->due('2026-12-06 15:00:00'));
+        $rows = live_results_due($this->pdo, '2026-12-06 15:00:00');
+        $this->assertSame([false, true], array_column($rows, 'is_last'));
+        $this->assertSame([11, 12, 21], $this->due('2026-12-06 15:03:00'), '最終でないレースは11分のまま');
+    }
+
     public function test_import_writes_results_payouts_and_settles_before_nightly(): void
     {
         $this->race(1, '14:50:00');
