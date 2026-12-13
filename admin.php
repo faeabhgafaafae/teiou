@@ -44,7 +44,7 @@ $data = [
     'exhibit_total' => 0, 'exhibit_filled' => 0,
     'odds_races' => 0, 'before_last' => null, 'odds_last' => null,
     'top1_daily' => [], 'strat_7d' => [], 'strat_all' => [], 'strat_points' => [], 'strat_timing' => [],
-    'health' => [], 'completeness' => [], 'shadow' => null, 'shadow_judge' => [], 'shadow_eq' => null, 'shadow_judge_eq' => [],
+    'health' => [], 'hc_stale' => null, 'completeness' => [], 'shadow' => null, 'shadow_judge' => [], 'shadow_eq' => null, 'shadow_judge_eq' => [],
 ];
 
 try {
@@ -80,6 +80,7 @@ try {
 
     // ── 5a. 毎時ヘルスチェックの記録(直近3日。health_lib.php) ────────
     $data['health'] = hc_list($pdo, date('Y-m-d', strtotime('-3 days')));
+    $data['hc_stale'] = hc_stale(hc_last_recorded($pdo), (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s'));   // 一番上に出す(2026-12-14〜)
     // ── 5a'. 日ごとのデータのそろい具合(成績データの開始日〜本日。day_completeness_lib.php) ────────
     $data['completeness'] = dc_days($pdo, ADMIN_DATA_FROM, $today, $today);
 
@@ -355,6 +356,15 @@ h2.sub { scroll-margin-top: 12px; }
     <a class="back-btn" href="index.php">&larr;</a>
     <h2 class="section-title">管理画面</h2>
   </div>
+
+  <?php if (!empty($data['hc_stale'])): $hs = $data['hc_stale']; ?>
+  <div class="error-box" id="hc-stale">
+    <b>毎時のヘルスチェックが止まっている可能性があります</b>:
+    <?php if ($hs['last'] === null): ?>記録がありません。
+    <?php else: ?>最後の記録は <?= htmlspecialchars(substr($hs['last'], 5, 11)) ?>(<?= floor($hs['minutes'] / 60) ?>時間<?= $hs['minutes'] % 60 ?>分前)。<?php endif; ?>
+    いつもは毎時 :20 ごろに記録されます。cron-job.org の起動と、Actions の「ヘルスチェック(毎時)」の実行・ログの [RECORD ERROR] を確かめてください(<?= HC_STALE_MIN / 60 ?>時間以上空いたら表示。夜間 <?= HC_STALE_DAY_FROM ?> までは判定しない)。
+  </div>
+  <?php endif; ?>
 
   <nav class="toc" aria-label="目次">
     <a href="#sec-today">本日のデータ取得</a><a href="#sec-jobs">ジョブ実行状況</a><a href="#sec-model">モデル運用</a>
