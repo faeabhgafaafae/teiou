@@ -27,9 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $check  = (string)($in['check'] ?? '');
     $status = (string)($in['status'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
-        || !in_array($check, ['racelist', 'odds', 'strategies', 'results', 'schedule', 'completeness'], true)
+        || (!in_array($check, ['racelist', 'odds', 'strategies', 'results', 'schedule', 'completeness'], true) && $check !== 'blocked')
         || !in_array($status, ['ok', 'retrying', 'alert', 'pending'], true)) {
-        json_response(['error' => 'date / check(racelist|odds|strategies|results|schedule|completeness) / status(ok|retrying|alert|pending) が不正'], 400);
+        json_response(['error' => 'date / check(racelist|odds|strategies|results|schedule|completeness|blocked) / status(ok|retrying|alert|pending) が不正'], 400);
     }
     hc_record($pdo, $date, $check, $status, mb_substr((string)($in['detail'] ?? ''), 0, 1000), !empty($in['action']), $now);
     json_response(['ok' => true]);
