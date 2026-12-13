@@ -49,7 +49,7 @@ final class HitsRailTest extends TestCase
         $this->assertStringNotContainsString('settled_at', $api, '結果の確定時刻では並べない');
         $this->assertStringContainsString('r.scheduled_time,', $api);
         $this->assertStringContainsString('hits_sort_by_deadline(hits_group_by_race(', $api);
-        $this->assertStringContainsString('件(締切の新しい順)', $this->src('hits.php'));
+        $this->assertStringContainsString("var order = state.sort === 'payout' ? '払戻の高い順' : '締切の新しい順';", $this->src('hits.php'));
     }
 
     public function test_index_places_rail_below_venue_grid_and_above_featured(): void
@@ -73,7 +73,7 @@ final class HitsRailTest extends TestCase
     {
         $js = $this->src('home-races.js');
         $this->assertStringContainsString('var HITS_RAIL_MAX = 10;', $js);
-        $this->assertStringContainsString('hits.slice(0, HITS_RAIL_MAX)', $js);
+        $this->assertStringContainsString('.slice(0, HITS_RAIL_MAX)', $js);
         $this->assertStringContainsString("'hits.php?date=' + encodeURIComponent(date)", $js, '最後のカードは的中一覧へ');
         $this->assertStringContainsString("'すべて見る'", $js);
         $this->assertStringNotContainsString('もっと見る', $js);
@@ -94,9 +94,9 @@ final class HitsRailTest extends TestCase
         $this->assertStringContainsString("document.createElement('a')", $c);
         $this->assertStringContainsString("'ai-predict.php?venue=' + encodeURIComponent(hit.venue) + '&date=' + encodeURIComponent(hit.date) +", $c);
         $this->assertStringContainsString("'&race_no=' + encodeURIComponent(hit.race_no)", $c);
-        $this->assertStringContainsString('var MANSHU_ODDS = 100;', $c);
-        $this->assertStringContainsString('Number(hit.odds) >= MANSHU_ODDS', $c);
-        $this->assertStringContainsString("manshu ? '万舟' : '的中'", $c);
+        $this->assertStringContainsString('var MANSHU_YEN = 10000;', $c);
+        $this->assertStringContainsString('var HIGH_YEN = 3000;', $c);
+        $this->assertStringContainsString("tier === 'manshu' ? '万舟' : (tier === 'high' ? '高配当' : '的中')", $c);
 
         $css = $this->src('style.css');
         $this->assertStringContainsString('.hit-card-ribbon.is-hit { background: var(--navy); }', $css);

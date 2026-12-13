@@ -114,6 +114,7 @@
 
   // ─── 的中速報(横スクロールのカード列。2026-12-06〜) ─────────────────
   // カードの部品は hit-card.js(的中一覧 hits.php と共通)。並びは get_hits.php が締切の新しい順で返す。
+  // 2026-12-13〜 先頭に、その日の払戻が一番大きい的中を1枚固定で出す(HitCard.bestHit)。
   var HITS_RAIL_MAX = 10;   // トップに並べる件数。続きは「すべて見る」から hits.php へ
 
   // 'YYYY-MM-DD' → 'MM/DD'
@@ -215,7 +216,14 @@
       }
 
       container.innerHTML = '';
-      hits.slice(0, HITS_RAIL_MAX).forEach(function(hit) { container.appendChild(HitCard.render(hit)); });
+      // 先頭に「今日の最高払戻」を1枚固定(2026-12-13〜)。あとは今までどおり締切の新しい順(最高払戻の1枚は重ねて出さない)
+      var best = HitCard.bestHit(hits);
+      if (best) {
+        var bestLabel = (isToday && !isFallback ? '今日' : formatMD(shownDate) + ' ') + 'の最高払戻';
+        container.appendChild(HitCard.render(best, { bestLabel: bestLabel }));
+      }
+      hits.filter(function(hit) { return hit !== best; }).slice(0, HITS_RAIL_MAX)
+        .forEach(function(hit) { container.appendChild(HitCard.render(hit)); });
       container.appendChild(renderAllHitsCard(shownDate, data.total || hits.length));
       container.scrollLeft = 0;
       setupHitsNav(container);

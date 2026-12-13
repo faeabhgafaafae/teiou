@@ -72,6 +72,8 @@ final class HitsLibTest extends TestCase
         $this->assertSame([5.2, 2], [$h[1]['odds'], $h[1]['popularity']], 'オッズは確定払戻÷100、人気は odds_3t の順位');
         $this->assertSame([22.0, 3], [$h[2]['odds'], $h[2]['popularity']]);
         $this->assertSame([null, null], [$h[3]['odds'], $h[3]['popularity']]);
+        // 100円あたりの公式の払戻金(2026-12-13〜 カードの額と万舟/高配当の判定)。odds_3t の代替だけのときは null
+        $this->assertSame([1550, 520, null, null], array_column($h, 'payout'));
     }
 
     public function test_home_hit_card_static(): void

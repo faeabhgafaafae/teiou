@@ -301,6 +301,8 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 }
 .hit-card-ribbon.is-hit { background: var(--navy); }
 .hit-card-ribbon.is-manshu { background: var(--gold); }
+/* 高配当(3,000円以上〜1万円未満): 万舟より控えめに、うすい金色の地に金色の字 */
+.hit-card-ribbon.is-high { background: var(--gold-weak); color: var(--gold); border-left: 1px solid var(--gold); border-bottom: 1px solid var(--gold); }
 .hit-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 44px 10px 0; min-width: 0; }
 .hit-card-venue { font-size: 13px; font-weight: 700; white-space: nowrap; }
 .hit-card-strats { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -315,7 +317,18 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   width: 26px; height: 26px; border-radius: 4px; font-size: 14px; font-weight: 700;
   border: 1px solid rgba(0, 0, 0, 0.15);
 }
-.hit-card-odds { font-size: 15px; font-weight: 700; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hit-card-payout { font-size: 20px; font-weight: 600; line-height: 1.2; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hit-card-payout.is-unknown { font-size: 13px; color: var(--sub); }
+.hit-card-odds { font-size: 12px; font-weight: 400; color: var(--sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 払戻の大きい的中を目立たせる(2026-12-13〜。hit-card.js の payoutTier。光る・動く演出は付けない)
+   万舟(1万円以上): 金色の枠・うすい金色の背景・額を金色の太字 / 高配当(3,000円以上): 額を太字 */
+.hit-card.is-manshu { border: 2px solid var(--gold); background: var(--gold-weak); padding: 11px; }
+.hit-card.is-manshu:hover { border-color: var(--gold); }
+.hit-card.is-manshu .hit-card-payout { color: var(--gold); font-weight: 800; }
+.hit-card.is-high .hit-card-payout { color: var(--navy); font-weight: 800; }
+/* トップの先頭に固定する「今日の最高払戻」 */
+.hit-card-best { font-size: 12px; font-weight: 800; color: var(--navy); margin: -2px 52px 6px 0; white-space: nowrap; }
+.hit-card.is-manshu .hit-card-best { color: var(--gold); }
 .hit-card-all {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   background: var(--bg); border-style: dashed; color: var(--navy); text-align: center;
