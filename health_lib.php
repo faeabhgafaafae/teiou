@@ -194,3 +194,28 @@ function hc_list(PDO $pdo, string $from): array {
     $st->execute([$from]);
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
+
+// ── 毎時ヘルスチェックが止まっていないか(管理画面の一番上に表示。2026-12-14〜。通知はしない) ──
+// healthcheck.py は毎時 :20 ごろに動き、毎回どれかの項目(当日の blocked など)を記録する。
+// 最後の記録が HC_STALE_MIN 分より前なら、ヘルスチェック自体が止まっている(起動されていない・記録に失敗している)とみなす。
+// 夜間(HC_STALE_DAY_FROM より前)はレースが無く、止まっていても実害が小さいので判定しない(朝 8:30 から判定)。
+const HC_STALE_MIN      = 120;
+const HC_STALE_DAY_FROM = '08:30';
+
+/** 最後に記録された時刻(JST 'Y-m-d H:i:s')。記録が無ければ null */
+function hc_last_recorded(PDO $pdo): ?string {
+    hc_ensure_table($pdo);
+    $v = $pdo->query('SELECT MAX(updated_at) FROM health_checks')->fetchColumn();
+    return $v ? (string)$v : null;
+}
+
+/**
+ * ヘルスチェックが止まっているか。止まっていれば ['last' => 最後の記録 or null, 'minutes' => 経過分 or null]、
+ * 止まっていない・夜間で判定しないときは null。$now は JST 'Y-m-d H:i:s'
+ */
+function hc_stale(?string $last, string $now): ?array {
+    if (substr($now, 11, 5) < HC_STALE_DAY_FROM) return null;
+    if ($last === null) return ['last' => null, 'minutes' => null];
+    $min = (int)floor((strtotime($now) - strtotime($last)) / 60);
+    return $min >= HC_STALE_MIN ? ['last' => $last, 'minutes' => $min] : null;
+}
