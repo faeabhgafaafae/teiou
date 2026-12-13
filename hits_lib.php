@@ -60,7 +60,7 @@ function hits_popularity_from_odds(array $odds_map, string $combo): ?int {
 }
 
 /**
- * まとめたレースに odds(確定払戻÷100)と popularity を付ける。
+ * まとめたレースに odds(確定払戻÷100)・popularity・payout(公式の払戻金、100円あたり)を付ける。
  * $payouts:  race_id => ['amount' => int, 'popularity' => ?int](3連単・的中組の行)
  * $odds_3t:  race_id => [combo => オッズ](人気・オッズの代替用。payouts に無い値だけ使う)
  */
@@ -83,6 +83,9 @@ function hits_attach_odds(array $groups, array $payouts, array $odds_3t): array 
         }
         $g['odds']       = $odds;
         $g['popularity'] = $pop;
+        // 3連単の100円あたりの払戻(公式の払戻金。2026-12-13〜 カードの額・万舟/高配当の判定・払戻順に使う)。
+        // 公式の払戻が無い(odds_3t の代替だけの)ときは null
+        $g['payout']     = ($p !== null && (int)$p['amount'] > 0) ? (int)$p['amount'] : null;
     }
     unset($g);
     return $groups;

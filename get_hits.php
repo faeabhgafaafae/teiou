@@ -16,6 +16,7 @@ require_once __DIR__ . '/data_quality.php';
  * レスポンス: { total: N(まとめた後のレース数), hits: [
  *   { venue, date, race_no, combination: '3-1-4', strategies: ['的中特化', ...],
  *     odds: 15.5(3連単確定払戻÷100), popularity: 5(人気順。不明なら null),
+ *     payout: 1550(3連単の100円あたりの公式の払戻金。無ければ null。2026-12-13〜),
  *     scheduled_time: 締切時刻 }, ...](締切の新しい順) }
  */
 

@@ -39,3 +39,7 @@ jobs:
         run: |
           pip install requests beautifulsoup4
           python -m unittest discover -s tests/py
+
+      # 画面の部品のテスト(hit-card.js の払戻の判定など。node はランナーに入っている。2026-12-13〜)
+      - name: JS のテスト
+        run: for f in tests/js/*.test.js; do node "$f" || exit 1; done

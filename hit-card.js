@@ -8,8 +8,12 @@
   // 枠番の色(1白・2黒・3赤・4青・5黄・6緑)
   var LANE_BG = ['', 'var(--lane1)', 'var(--lane2)', 'var(--lane3)', 'var(--lane4)', 'var(--lane5)', 'var(--lane6)'];
   var LANE_FG = ['', 'var(--ink)', 'var(--surface)', 'var(--surface)', 'var(--surface)', 'var(--lane2)', 'var(--surface)'];
-  // 払戻がこの倍率以上なら「万舟」の帯(3連単 100倍 = 1万円以上)
-  var MANSHU_ODDS = 100;
+  // 3連単の100円あたりの払戻(公式の払戻金。get_hits.php の payout)で目立たせる(2026-12-13〜)
+  //   万舟   10,000円以上        : 金色の「万舟」の帯 + カード全体を金色の枠・うすい金色の背景、額を金色の太字
+  //   高配当  3,000円以上〜1万円未満: 「高配当」の帯、額を太字(万舟より控えめ)
+  //   それ以外                     : 「的中」の帯
+  var MANSHU_YEN = 10000;
+  var HIGH_YEN = 3000;
 
   // 戦略アイコン(インラインSVG、24x24、currentColor で描画)
   //   的中特化=的 / バランス=天秤 / 一撃重視=稲妻 / 絞り込み=漏斗
@@ -46,22 +50,76 @@
       '&race_no=' + encodeURIComponent(hit.race_no);
   }
 
+  // 100円あたりの払戻(公式の払戻金)。無ければ null
+  function payoutYen(hit) {
+    var v = hit && hit.payout;
+    if (v === null || v === undefined || v === '') return null;
+    v = Number(v);
+    return isFinite(v) && v > 0 ? v : null;
+  }
+
+  // 'manshu' / 'high' / 'normal'
+  function payoutTier(hit) {
+    var y = payoutYen(hit);
+    if (y === null) return 'normal';
+    if (y >= MANSHU_YEN) return 'manshu';
+    if (y >= HIGH_YEN) return 'high';
+    return 'normal';
+  }
+
   function isManshu(hit) {
-    return hit.odds !== null && hit.odds !== undefined && Number(hit.odds) >= MANSHU_ODDS;
+    return payoutTier(hit) === 'manshu';
+  }
+
+  // 1550 → '1,550円'
+  function formatYen(y) {
+    return String(Math.round(y)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '円';
+  }
+
+  // 払戻の高い順(払戻の無いものは最後)。同じ額なら元の並び(締切の新しい順)のまま
+  function sortByPayout(hits) {
+    return hits.map(function(h, i) { return { h: h, i: i, y: payoutYen(h) }; })
+      .sort(function(a, b) {
+        if (a.y === null && b.y === null) return a.i - b.i;
+        if (a.y === null) return 1;
+        if (b.y === null) return -1;
+        return (b.y - a.y) || (a.i - b.i);
+      })
+      .map(function(x) { return x.h; });
+  }
+
+  // その日の的中で払戻が一番大きいもの(同じ額なら締切の新しい方 = 先に並んでいる方)。無ければ null
+  function bestHit(hits) {
+    var best = null, by = null;
+    (hits || []).forEach(function(h) {
+      var y = payoutYen(h);
+      if (y !== null && (by === null || y > by)) { best = h; by = y; }
+    });
+    return best;
   }
 
   // 1枚 = 1レース(同じレースで複数戦略が的中した場合は get_hits.php がまとめて strategies に並べる)。
   // カード全体がそのレースの予想ページへのリンク。
-  function renderHitCard(hit) {
+  // opts.bestLabel: カードの上に出す見出し(トップの「今日の最高払戻」)
+  function renderHitCard(hit, opts) {
+    opts = opts || {};
+    var tier = payoutTier(hit);
     var card = document.createElement('a');
-    card.className = 'hit-card';
+    card.className = 'hit-card' + (tier === 'manshu' ? ' is-manshu' : (tier === 'high' ? ' is-high' : '')) +
+      (opts.bestLabel ? ' is-best' : '');
     card.href = predictUrl(hit);
 
-    // 右上の帯: 払戻 100倍以上は「万舟」(--gold)、それ以外は「的中」(--navy)
-    var manshu = isManshu(hit);
+    if (opts.bestLabel) {
+      var best = document.createElement('div');
+      best.className = 'hit-card-best';
+      best.textContent = opts.bestLabel;
+      card.appendChild(best);
+    }
+
+    // 右上の帯: 万舟(--gold)/ 高配当(うすい金色)/ 的中(--navy)
     var ribbon = document.createElement('span');
-    ribbon.className = 'hit-card-ribbon ' + (manshu ? 'is-manshu' : 'is-hit');
-    ribbon.textContent = manshu ? '万舟' : '的中';
+    ribbon.className = 'hit-card-ribbon ' + (tier === 'manshu' ? 'is-manshu' : (tier === 'high' ? 'is-high' : 'is-hit'));
+    ribbon.textContent = tier === 'manshu' ? '万舟' : (tier === 'high' ? '高配当' : '的中');
     card.appendChild(ribbon);
 
     // 1行目: 会場名+レース番号 / 的中した戦略の印
@@ -102,7 +160,15 @@
       card.appendChild(comboRow);
     }
 
-    // 3行目: オッズ(3連単の確定払戻÷100)と人気
+    // 3行目: 払戻額(100円あたり。大きめ)
+    var yen = payoutYen(hit);
+    var payEl = document.createElement('div');
+    payEl.className = 'hit-card-payout' + (yen === null ? ' is-unknown' : '');
+    payEl.textContent = yen === null ? '払戻 確定前' : formatYen(yen);
+    if (yen !== null) payEl.setAttribute('aria-label', '100円あたりの払戻 ' + formatYen(yen));
+    card.appendChild(payEl);
+
+    // 4行目: オッズ(3連単の確定払戻÷100)と人気(小さく添える)
     var oddsEl = document.createElement('div');
     oddsEl.className = 'hit-card-odds';
     var oddsText = (hit.odds !== null && hit.odds !== undefined)
@@ -125,6 +191,12 @@
     render: renderHitCard,
     fetch: fetchHits,
     isManshu: isManshu,
-    MANSHU_ODDS: MANSHU_ODDS
+    payoutYen: payoutYen,
+    payoutTier: payoutTier,
+    formatYen: formatYen,
+    sortByPayout: sortByPayout,
+    bestHit: bestHit,
+    MANSHU_YEN: MANSHU_YEN,
+    HIGH_YEN: HIGH_YEN
   };
 })();
