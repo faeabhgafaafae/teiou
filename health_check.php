@@ -18,6 +18,9 @@ require_once __DIR__ . '/day_completeness_lib.php';   // 日ごとのデータ�
 header('Content-Type: application/json; charset=utf-8');
 require_admin_or_api_key($_GET['api_key'] ?? '');
 
+// 記録を受け付ける項目(healthcheck.py が record() で送る名前はすべてここに入れる。tests/HealthCheckRecordNamesTest.php)
+const HC_CHECK_NAMES = ['racelist', 'odds', 'strategies', 'results', 'schedule', 'completeness', 'blocked'];
+
 $pdo = get_db();
 $now = (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s');
 
@@ -27,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $check  = (string)($in['check'] ?? '');
     $status = (string)($in['status'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
-        || (!in_array($check, ['racelist', 'odds', 'strategies', 'results', 'schedule', 'completeness'], true) && $check !== 'blocked')
+        || !in_array($check, HC_CHECK_NAMES, true)
         || !in_array($status, ['ok', 'retrying', 'alert', 'pending'], true)) {
         json_response(['error' => 'date / check(racelist|odds|strategies|results|schedule|completeness|blocked) / status(ok|retrying|alert|pending) が不正'], 400);
     }

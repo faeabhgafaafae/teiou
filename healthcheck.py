@@ -92,6 +92,9 @@ DISPATCHED: set = set()
 # (2026-11-18〜 alert は管理画面にしか出ず、取得が10日以上止まったまま気づかなかった。design_scrape_block_20261130.md)
 ALERTS: list[str] = []
 
+# この実行で health_check.php への記録に失敗した項目(2026-12-13〜 失敗しても残りのチェックは続ける)
+RECORD_ERRORS: list[str] = []
+
 
 def record(date: str, check: str, status: str, detail: str, action: bool) -> None:
     print(f'  [{date} {check}] {status}{" (再実行)" if action else ""}: {detail}')
@@ -99,9 +102,19 @@ def record(date: str, check: str, status: str, detail: str, action: bool) -> Non
         ALERTS.append(f'{date} {check}: {detail}')
     if DRY_RUN:
         return
-    requests.post(HEALTH_URL, params={'api_key': API_KEY}, timeout=60, json={
-        'date': date, 'check': check, 'status': status, 'detail': detail, 'action': action,
-    }).raise_for_status()
+    # [2026-12-13] 記録に失敗しても止めない(blocked が受け付けの一覧に無く 400 になり、それより後のチェックと
+    # 自動の取り直しが動かなかった)。失敗はログに残し、最後にジョブを失敗で終える
+    try:
+        requests.post(HEALTH_URL, params={'api_key': API_KEY}, timeout=60, json={
+            'date': date, 'check': check, 'status': status, 'detail': detail, 'action': action,
+        }).raise_for_status()
+    except Exception as e:
+        body = ''
+        res = getattr(e, 'response', None)
+        if res is not None:
+            body = ' ' + (res.text or '')[:200]
+        print(f'  [RECORD ERROR] {date} {check} {status} の記録に失敗: {e}{body}')
+        RECORD_ERRORS.append(f'{date} {check} {status}: {e}')
 
 
 def dispatch(job: str, target_date: str | None = None) -> bool:
@@ -182,7 +195,8 @@ def main() -> int:
             elif (date, 'schedule') in prev or date == today:
                 record(date, 'schedule', 'ok', '締切時刻に問題なし', False)
 
-    # 公式サイトの 403 で止まった回(2026-12-13〜。scrape_blocks_lib.php)。1日3回以上で警告(alert)。
+    # 公式サイトの 403 で止まった回(2026-12-13〜。scrape_blocks_lib.php)。警告(alert)は、やり直しでも取れなかった回
+    # (やり直しも 403・やり直す時間なし)が1回でもあるときだけ。やり直しで取れた回は回数だけ残して ok。
     # 前日は確定した回数を残す。取り直しでは直らない(ランナーの割り当て次第)ので再実行はしない
     for date, st in [(yesterday, st_yday), (today, st_today)]:
         sb = st.get('scrape_blocks')
@@ -236,16 +250,22 @@ def main() -> int:
                 problem += '(' + '、'.join(f'{x}' for xs in dc['missing'].values() for x in xs[:3]) + ' など)'
             handle(date, 'completeness', problem, 'results', date, prev.get((date, 'completeness')), now)
 
+    summary = os.environ.get('GITHUB_STEP_SUMMARY')
+    if RECORD_ERRORS:
+        print('\n[RECORD ERROR] health_check.php への記録に失敗した項目があります(管理画面に出ません):')
+        for a in RECORD_ERRORS:
+            print(f'  - {a}')
+        if summary:
+            with open(summary, 'a', encoding='utf-8') as f:
+                f.write('## ⚠️ ヘルスチェックの記録に失敗\n\n' + ''.join(f'- {a}\n' for a in RECORD_ERRORS))
     if ALERTS:
-        print('\n[ALERT] 自動再実行で解消しない問題があります(ジョブを失敗にして通知します):')
+        print('\n[ALERT] 自動再実行で解消しない問題があります(ジョブを失敗にします):')
         for a in ALERTS:
             print(f'  - {a}')
-        summary = os.environ.get('GITHUB_STEP_SUMMARY')
         if summary:
             with open(summary, 'a', encoding='utf-8') as f:
                 f.write('## ⚠️ ヘルスチェック警告\n\n' + ''.join(f'- {a}\n' for a in ALERTS))
-        return 1
-    return 0
+    return 1 if (ALERTS or RECORD_ERRORS) else 0
 
 
 if __name__ == '__main__':
