@@ -14,7 +14,7 @@
  */
 
 const SCRAPE_BLOCK_KINDS = ['blocked', 'recovered', 'skipped'];
-const SCRAPE_BLOCK_ALERT_PER_DAY = 3;   // 1日にこの回数以上止まったら、ヘルスチェックで警告
+const SCRAPE_BLOCK_ALERT_PER_DAY = 3;   // (2026-12-13〜 警告には使わない。警告はやり直しでも取れなかった回があるときだけ)
 
 function scrape_blocks_ensure_table(PDO $pdo): void {
     static $done = [];
@@ -67,7 +67,7 @@ function scrape_blocks_summary(PDO $pdo, string $date): array {
     }
     return ['date' => $date, 'stopped' => $stopped, 'recovered' => $recovered,
             'unrecovered' => $retry_blocked + $skipped, 'retry_blocked' => $retry_blocked, 'skipped' => $skipped,
-            'by_job' => $by_job, 'alert' => $stopped >= SCRAPE_BLOCK_ALERT_PER_DAY,
+            'by_job' => $by_job, 'alert' => ($retry_blocked + $skipped) > 0,
             'events' => array_map(fn($r) => substr($r['at'], 11, 5) . ' ' . $r['job'] . ' ' . $r['kind']
                                      . ($r['kind'] === 'blocked' ? '(' . ((int)$r['attempt'] === 1 ? '最初' : 'やり直し') . ')' : '')
                                      . ($r['region'] ? ' ' . $r['region'] : ''), $rows)];
@@ -78,5 +78,5 @@ function scrape_blocks_detail(array $s): string {
     if (!$s['stopped'] && !$s['unrecovered']) return '403 で止まった回なし';
     return sprintf('403 で止まった %d回 / やり直しで取れた %d回 / 取れなかった %d回(やり直しも403 %d・やり直す時間なし %d)',
         $s['stopped'], $s['recovered'], $s['unrecovered'], $s['retry_blocked'], $s['skipped'])
-        . ($s['alert'] ? '。1日' . SCRAPE_BLOCK_ALERT_PER_DAY . '回以上' : '');
+        . ($s['alert'] ? '。やり直しでも取れなかった回あり' : '');
 }
