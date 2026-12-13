@@ -37,20 +37,34 @@ final class ScrapeBlocksTest extends TestCase
         $this->assertNull($this->add('skipped', 'pregenerate_upcoming', 1, '16:39:05'));
         $s = scrape_blocks_summary($this->pdo, '2026-12-13');
         $this->assertSame([3, 1, 2, 1, 1], [$s['stopped'], $s['recovered'], $s['unrecovered'], $s['retry_blocked'], $s['skipped']]);
-        $this->assertTrue($s['alert'], '1日3回以上で警告');
+        $this->assertTrue($s['alert'], 'やり直しでも取れなかった回があるので警告');
         $this->assertSame(['stopped' => 1, 'recovered' => 1, 'unrecovered' => 0], $s['by_job']['scrape_live']);
         $this->assertSame('09:45 scrape_live blocked(最初) us-east-1', $s['events'][0]);
         $this->assertStringContainsString('403 で止まった 3回 / やり直しで取れた 1回 / 取れなかった 2回', scrape_blocks_detail($s));
         $this->assertSame([], scrape_blocks_summary($this->pdo, '2026-12-12')['by_job']);
     }
 
-    public function testTwoStopsAreNotAnAlert(): void
+    /** 2026-12-13〜 警告は、やり直しでも取れなかった回(やり直しも403・やり直す時間なし)があるときだけ。止まった回数では警告しない */
+    public function testAlertOnlyWhenARetryDidNotRecover(): void
     {
-        $this->add('blocked', 'scrape_live', 1, '09:45:30');
-        $this->add('blocked', 'scrape_live', 1, '19:30:30');
+        foreach (['09:45:30', '11:00:30', '13:15:30', '19:30:30'] as $t) {
+            $this->add('blocked', 'scrape_live', 1, $t);
+            $this->add('recovered', 'scrape_live', 2, substr($t, 0, 3) . '55:00', 'eastus2');
+        }
         $s = scrape_blocks_summary($this->pdo, '2026-12-13');
-        $this->assertFalse($s['alert']);
-        $this->assertSame('403 で止まった回なし', scrape_blocks_detail(scrape_blocks_summary($this->pdo, '2026-12-14')));
+        $this->assertSame([4, 4, 0], [$s['stopped'], $s['recovered'], $s['unrecovered']]);
+        $this->assertFalse($s['alert'], '4回止まっても、全部やり直しで取れていれば警告しない');
+        $this->assertStringNotContainsString('取れなかった回あり', scrape_blocks_detail($s));
+
+        $this->add('blocked', 'pregenerate_upcoming', 1, '16:39:00');
+        $this->add('skipped', 'pregenerate_upcoming', 1, '16:39:05');
+        $s = scrape_blocks_summary($this->pdo, '2026-12-13');
+        $this->assertTrue($s['alert'], 'やり直す時間がなかった回が1回でもあれば警告');
+        $this->assertStringEndsWith('。やり直しでも取れなかった回あり', scrape_blocks_detail($s));
+
+        scrape_blocks_add($this->pdo, ['kind' => 'blocked', 'job' => 'fetch_results_live', 'attempt' => 2], '2026-12-14 12:01:40');
+        $this->assertTrue(scrape_blocks_summary($this->pdo, '2026-12-14')['alert'], 'やり直しも 403 なら1回で警告');
+        $this->assertSame('403 で止まった回なし', scrape_blocks_detail(scrape_blocks_summary($this->pdo, '2026-12-15')));
     }
 
     public function testRejectsBadInput(): void
