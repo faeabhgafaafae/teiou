@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/hits_lib.php';
 require_once __DIR__ . '/data_quality.php';
 
@@ -46,7 +47,7 @@ if ($date !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
 }
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
         DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

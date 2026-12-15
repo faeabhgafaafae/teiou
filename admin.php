@@ -17,6 +17,7 @@
  * WAF 制約: CSS はページ内 <style> のみ、JS はテンプレートリテラル(バッククォート)を使わない。
  */
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/model_switch.php';
 require_once __DIR__ . '/model_status_lib.php';
 require_once __DIR__ . '/data_quality.php';
@@ -48,7 +49,7 @@ $data = [
 ];
 
 try {
-    $pdo = new PDO("mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=utf8mb4", DB_USER, DB_PASS,
+    $pdo = teiou_pdo("mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=utf8mb4", DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 
     // ── 1. 本日のデータ取得状況(すべてrace単位の軽量集計) ──────────────

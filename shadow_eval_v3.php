@@ -13,6 +13,7 @@
  */
 
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/admin_views.php';
 // 既定はHTML表示、?format=json で従来どおりのJSON(admin_views.php、2026-10-08)
 $AV_PAGE = ['title' => 'v3wシャドウ評価(旧)', 'purpose' => 'v3w シャドウテスト期間(2026-09-13〜09-29)の1着的中率と戦略シミュレーションを確認する画面。昇格判定は完了しており参照用。from/to で期間を指定。'];
@@ -33,7 +34,7 @@ set_time_limit(120);
 const BALANCE_MAX_ODDS  = 100.0;
 const ICHIGEKI_MIN_ODDS = 15.0;
 
-$pdo = new PDO("mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=utf8mb4", DB_USER, DB_PASS,
+$pdo = teiou_pdo("mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=utf8mb4", DB_USER, DB_PASS,
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 
 // ── 対象レース(結果1-3着が確定しているもの) ─────────────────────────

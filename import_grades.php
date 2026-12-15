@@ -7,6 +7,7 @@
  * grade / series_title 列が無ければ追加する(他の取込みAPIと同じ方式。1060=既存は正常)。
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/venue_grades_lib.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -25,7 +26,7 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !is_array($grades)) {
     exit;
 }
 
-$pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
+$pdo = teiou_pdo('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 foreach (["ALTER TABLE races ADD COLUMN grade VARCHAR(4) DEFAULT NULL COMMENT '開催グレード SG/G1/G2/G3/一般'",
           "ALTER TABLE races ADD COLUMN series_title VARCHAR(100) DEFAULT NULL COMMENT '開催名'"] as $ddl) {

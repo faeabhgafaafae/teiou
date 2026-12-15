@@ -1,6 +1,7 @@
 <?php
 // 一撃重視戦略の詳細分析スクリプト（一時利用）
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/admin_views.php';
 // 既定はHTML表示、?format=json で従来どおりのJSON(admin_views.php、2026-10-08)
 $AV_PAGE = ['title' => '一撃重視 詳細分析(一時分析)', 'purpose' => '一撃重視の清算実績を週・会場・日・オッズ帯・期間で分けて見る画面。2026-08〜09 の不振調査用で、現在は参照用。'];
@@ -9,7 +10,7 @@ header('Content-Type: application/json; charset=utf-8');
 require_admin_json();
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
         DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

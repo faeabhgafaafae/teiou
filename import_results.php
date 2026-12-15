@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/official_settlement_lib.php';   // 清算は公式の払戻金で(2026-12-06〜)
 require_once __DIR__ . '/player_master_lib.php';
 require_once __DIR__ . '/live_results_lib.php';   // 日中の結果取り込みで入れた着順の整理(2026-12-06〜)
@@ -30,7 +31,7 @@ if (empty($records)) {
 }
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
         DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

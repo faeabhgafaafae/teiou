@@ -12,6 +12,7 @@
  */
 
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/admin_views.php';
 // 既定はHTML表示、?format=json で従来どおりのJSON(admin_views.php、2026-10-08)
 $AV_PAGE = ['title' => 'バランス戦略シミュレーター', 'purpose' => 'バランス戦略のオッズ上限・下限・期待値フィルタを変えた場合の成績を、過去の結果で比較する画面(読み取り専用)。days で対象日数を指定。'];
@@ -25,7 +26,7 @@ $days = max(1, min(90, (int)($_GET['days'] ?? 30)));
 $V2_CUTOVER = '2026-08-28'; // v2昇格後の初日
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
         DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]

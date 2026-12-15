@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/generate_strategies.php';
 require_once __DIR__ . '/prediction_guard_lib.php';
 require_once __DIR__ . '/predict_v3_lib.php';
@@ -20,7 +21,7 @@ if (!$venue || !$race_no) {
 }
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
         DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]

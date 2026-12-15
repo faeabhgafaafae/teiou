@@ -15,9 +15,10 @@ function venue_grades(string $date): array {
     if (!defined('DB_HOST')) {
         if (!is_file(__DIR__ . '/config.php')) return [];   // テスト環境(config.php なし)
         require_once __DIR__ . '/config.php';
+        require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
     }
     try {
-        $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
+        $pdo = teiou_pdo('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
         return venue_grades_from($pdo, $date);
     } catch (Exception $e) {

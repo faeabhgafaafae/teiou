@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/player_master_lib.php';
 
 /**
@@ -17,7 +18,7 @@ if (($input['api_key'] ?? '') !== API_KEY) {
 }
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
         DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]

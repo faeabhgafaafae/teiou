@@ -4,6 +4,7 @@
  * GET /backfill_list_run.php
  */
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/admin_views.php';
 // 既定はHTML表示、?format=json で従来どおりのJSON(admin_views.php、2026-10-08)
 $AV_PAGE = ['title' => '直前情報バックフィル対象一覧', 'purpose' => '発走時刻を過ぎても展示タイム・展示STが入っていないレースを確認する画面。ここに出るレースが直前情報のバックフィル対象。'];
@@ -13,7 +14,7 @@ require_admin_json();
 set_time_limit(120);
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
         DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
