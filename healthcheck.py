@@ -44,6 +44,9 @@ WAIT_MIN     = 75     # 再実行してからこの分数は結果待ち(boatrac
 MIN_BAD      = 3      # 中止レース等の誤検知を避けるため、これ未満の欠けは問題にしない
 JST          = dt.timezone(dt.timedelta(hours=9))
 CANCEL_CHECK_BUDGET = 90   # 中止確認(boatrace.jp を1件ずつ)に使う時間の上限(秒)。ジョブの制限時間は 5分
+# 記録・状態の取得の送り直し(api_retry.py)は、起動から RETRY_BUDGET_SEC 秒までに収める(ステップの制限 4分)
+RETRY_BUDGET_SEC = 180
+RETRY_UNTIL = time.monotonic() + RETRY_BUDGET_SEC
 
 
 JCD_OF = {name: jcd for jcd, name in VENUES.items()}
@@ -104,7 +107,7 @@ def results_stalled(unsettled: int, past_deadline: int) -> bool:
 
 
 def get_status(date: str) -> dict:
-    res = api_retry.request('GET', HEALTH_URL, label=f'状態の取得 {date}', params={'api_key': API_KEY, 'date': date}, timeout=60)
+    res = api_retry.request('GET', HEALTH_URL, label=f'状態の取得 {date}', until=RETRY_UNTIL, params={'api_key': API_KEY, 'date': date}, timeout=60)
     res.raise_for_status()
     return res.json()
 
@@ -164,9 +167,11 @@ def record(date: str, check: str, status: str, detail: str, action: bool) -> Non
     # [2026-12-13] 記録に失敗しても止めない(blocked が受け付けの一覧に無く 400 になり、それより後のチェックと
     # 自動の取り直しが動かなかった)。失敗はログに残し、最後にジョブを失敗で終える
     try:
-        # [2026-12-15] 5xx・接続の失敗なら少し待って1回だけ送り直す(api_retry.py)
-        api_retry.request('POST', HEALTH_URL, label=f'記録 {date} {check}', params={'api_key': API_KEY}, timeout=60, json={
+        # [2026-12-15] 5xx・接続の失敗なら待ち時間を伸ばしながら送り直す(api_retry.py)。send_id は送り直しでも同じ値で、
+        # サーバーは2回目を無視する(再実行の回数 attempts を2回数えない)
+        api_retry.request('POST', HEALTH_URL, label=f'記録 {date} {check}', until=RETRY_UNTIL, params={'api_key': API_KEY}, timeout=60, json={
             'date': date, 'check': check, 'status': status, 'detail': detail, 'action': action,
+            'send_id': api_retry.new_send_id(),
         }).raise_for_status()
     except Exception as e:
         body = ''

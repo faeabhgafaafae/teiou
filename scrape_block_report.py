@@ -36,6 +36,8 @@ RETRY_MIN_BUDGET_SEC = 240  # やり直しの持ち時間がこれ未満なら�
 JOB_CAP_SEC = {'scrape_live': 780, 'fetch_results_live': 780, 'pregenerate_upcoming': 360}
 
 API_URL = os.environ.get('API_SCRAPE_BLOCKS') or 'https://2410049.moo.jp/scrape_blocks.php'
+# 送り直しの待ち秒数。ジョブの終わりぎわにも呼ぶので短め(最長 15秒×3回 + 20秒 ≒ 65秒。2026-12-15〜)
+SEND_RETRY_WAITS_SEC = (5, 15)
 
 
 def enabled() -> bool:
@@ -95,12 +97,14 @@ def send(kind: str, job: str | None = None, att: int | None = None, force: bool 
     """記録を1行送る。送れなくても止めない。force=True は SCRAPE_BLOCK_REPORT が無くても送る(ヘルスチェック用)"""
     if not (force or enabled()):
         return
-    # [2026-12-15] 応答を確かめ、5xx なら少し待って1回だけ送り直す(api_retry.py)。それでも失敗したらログに残す
+    # [2026-12-15] 応答を確かめ、5xx・接続の失敗なら待ち時間を伸ばしながら送り直す(api_retry.py)。それでも失敗したらログに残す。
+    # send_id は送り直しでも同じ値にし、サーバーは2回目を残さない(1回目が保存済みで応答だけ返らなかったときに2行にしない)
     try:
-        res = api_retry.request('POST', API_URL, label='scrape_blocks.php', timeout=15, json={
+        res = api_retry.request('POST', API_URL, label='scrape_blocks.php', timeout=15, waits=SEND_RETRY_WAITS_SEC, json={
             'api_key': os.environ.get('API_KEY', ''), 'mode': 'add', 'kind': kind,
             'job': job or job_name(), 'attempt': att or attempt(),
-            'run_id': os.environ.get('GITHUB_RUN_ID'), 'region': runner_region(), 'run_at': run_at_jst()})
+            'run_id': os.environ.get('GITHUB_RUN_ID'), 'region': runner_region(), 'run_at': run_at_jst(),
+            'send_id': api_retry.new_send_id()})
         if not res.ok:
             print(f'[scrape_block_report] 記録を送れませんでした({kind} {job or job_name()}): '
                   f'{res.status_code} {(res.text or "")[:200]}', flush=True)

@@ -20,6 +20,7 @@ import os
 import sys
 
 import requests
+import api_retry
 
 API_KEY = os.environ.get('API_KEY', '')
 BASE = os.environ.get('API_BASE', 'https://2410049.moo.jp')
@@ -94,7 +95,7 @@ def main():
             if len(parts) == 2:
                 statuses[parts[0]] = parts[1]   # 接続できなかったときは curl が 000 を書く
     try:
-        res = requests.get(f'{BASE}/data_completeness.php', params={'api_key': API_KEY, 'date': date, 'ids': '1'}, timeout=60)
+        res = api_retry.request('GET', f'{BASE}/data_completeness.php', label='data_completeness.php', params={'api_key': API_KEY, 'date': date, 'ids': '1'}, timeout=60)
         res.raise_for_status()
         expected = res.json()
         problems = check(date, files, statuses, expected)

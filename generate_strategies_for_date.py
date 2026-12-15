@@ -22,6 +22,7 @@ import sys
 import time
 
 import requests
+import api_retry
 
 API_VENUES  = os.environ.get('API_VENUES',  'https://2410049.moo.jp/venues.php')
 API_PREDICT = os.environ.get('API_PREDICT', 'https://2410049.moo.jp/api_predict.php')
@@ -37,7 +38,7 @@ def write_summary(text: str) -> None:
 
 
 def get_venues(date_str: str) -> list:
-    res = requests.get(API_VENUES, params={'date': date_str}, timeout=15)
+    res = api_retry.request('GET', API_VENUES, label='venues.php', params={'date': date_str}, timeout=15)
     res.raise_for_status()
     data = res.json()
     if 'error' in data:
@@ -47,7 +48,7 @@ def get_venues(date_str: str) -> list:
 
 def generate_for_race(date_str: str, venue: str, race_no: int) -> bool:
     try:
-        res = requests.get(API_PREDICT, params={
+        res = api_retry.request('GET', API_PREDICT, label=f'api_predict.php {venue} {race_no}R', params={
             'date':    date_str,
             'venue':   venue,
             'race_no': race_no,

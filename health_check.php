@@ -6,7 +6,7 @@
  *      その日の出走表・オッズ・買い目(締切前に生成されたか)・成績の状態と、記録済みのチェック結果を返す。
  *      detail=1 で、締切前に買い目を作れなかったレースの一覧(理由つき)も返す。
  * POST ?api_key=xxx  body: {"date":"YYYY-MM-DD","check":"racelist","status":"ok|retrying|alert|pending",
- *                           "detail":"...","action":true|false}
+ *                           "detail":"...","action":true|false,"send_id":"..."}
  *      healthcheck.py(毎時の自動チェック)が判定結果と再実行の有無を記録する。admin.php が alert を警告表示する。
  * 集計は health_lib.php。
  */
@@ -34,7 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         || !in_array($status, ['ok', 'retrying', 'alert', 'pending'], true)) {
         json_response(['error' => 'date / check(racelist|odds|strategies|results|schedule|completeness|blocked) / status(ok|retrying|alert|pending) が不正'], 400);
     }
-    hc_record($pdo, $date, $check, $status, mb_substr((string)($in['detail'] ?? ''), 0, 1000), !empty($in['action']), $now);
+    hc_record($pdo, $date, $check, $status, mb_substr((string)($in['detail'] ?? ''), 0, 1000), !empty($in['action']), $now,
+              isset($in['send_id']) ? (string)$in['send_id'] : null);   // 送り直しの2回目を無視する印(2026-12-15〜)
     json_response(['ok' => true]);
 }
 

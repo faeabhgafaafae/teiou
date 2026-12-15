@@ -15,6 +15,7 @@ from scrape_boatrace import (
     BASE_URL, HEADERS, VENUES,
     fetch, scrape_beforeinfo, send_data,
 )
+import api_retry
 import deadline_sync
 
 # ─── 設定 ──────────────────────────────────────────────
@@ -27,6 +28,9 @@ API_PREDICT    = os.environ.get('API_PREDICT') or 'https://2410049.moo.jp/api_pr
 SLEEP_SEC      = 3
 
 VENUE_TO_JCD = {v: k for k, v in VENUES.items()}
+# こちらのサーバーへの送り直し(api_retry.py。500・接続の失敗は 5秒・15秒・30秒待って送り直す)の期限(time.monotonic())。
+# main()(pregenerate_upcoming.py から使うときはその main())が、その起動の予算の終わりに合わせる。None なら期限なし
+RETRY_UNTIL = None
 ODDS_SLEEP_SEC = 1
 
 
@@ -59,7 +63,7 @@ RECHECK = []   # 締切の表を読み直すレース(get_pending_races.php の 
 def get_pending_races() -> list:
     """締切前(締切まで0〜60分)のレース一覧を取得する(絞り込みはAPI側。2026-12-06〜 締切後のレースは含めない)。
     あわせて、締切の表を読み直すレース(recheck)を RECHECK に入れる(2026-12-12〜)"""
-    res = requests.get(API_PENDING, params={
+    res = api_retry.request('GET', API_PENDING, label='get_pending_races.php', until=RETRY_UNTIL, params={
         'api_key': API_KEY,
     }, timeout=15)
     res.raise_for_status()
@@ -422,7 +426,9 @@ def send_odds(date_str: str, venue: str, race_no: int, odds: dict, odds_multi: d
         if deadlines:
             payload['deadlines'] = deadlines   # サーバーが races の締切を直す(2026-12-12〜)
 
-        res = requests.post(API_ODDS, json={
+        # オッズは上書き(ON DUPLICATE KEY UPDATE)なので、送り直しで2回届いても重複しない
+        res = api_retry.request('POST', API_ODDS, label=f'import_odds.php {venue} {race_no}R', until=RETRY_UNTIL,
+                                need_json=True, json={
             'api_key': API_KEY,
             'data': payload,
         }, timeout=30)
@@ -569,8 +575,9 @@ def _recheck_deadlines(race) -> None:
         time.sleep(SLEEP_SEC)
         if not deadlines:
             return
-        r = requests.post(API_SCHEDULE, json={'api_key': API_KEY, 'mode': 'apply', 'date': race['date'],
-                                               'venue': race['venue'], 'deadlines': deadlines, 'source': 'recheck'}, timeout=30)
+        r = api_retry.request('POST', API_SCHEDULE, label='import_schedule.php', until=RETRY_UNTIL, need_json=True,
+                              json={'api_key': API_KEY, 'mode': 'apply', 'date': race['date'],
+                                    'venue': race['venue'], 'deadlines': deadlines, 'source': 'recheck'}, timeout=30)
         deadline_sync.note_schedule(race['date'], race['venue'], r.json())
     except Exception as e:
         print(f'    [締切の見直し ERROR] {race["venue"]} {race["race_no"]}R {e}')
@@ -579,8 +586,11 @@ def _recheck_deadlines(race) -> None:
 def _predict(race) -> str:
     """締切前に戻ったレースの予想・買い目を作り直す(api_predict.php。pregenerate_upcoming.py と同じ呼び方)"""
     try:
-        res = requests.get(API_PREDICT, params={'date': race['date'], 'venue': race['venue'],
-                                                'race_no': int(race['race_no'])}, timeout=30)
+        # 送り直しは締切前のあいだだけ(締切後に作り直さない)
+        res = api_retry.request('GET', API_PREDICT, label=f"api_predict.php {race['venue']} {int(race['race_no'])}R",
+                                until=RETRY_UNTIL, keep_going=lambda: before_deadline(race),
+                                params={'date': race['date'], 'venue': race['venue'],
+                                        'race_no': int(race['race_no'])}, timeout=30)
         res.raise_for_status()
         return 'skip' if 'error' in res.json() else 'ok'
     except Exception as e:
@@ -610,11 +620,13 @@ def handle_revived(seen: set) -> int:
 
 
 def main():
-    global RUN_START
+    global RUN_START, RETRY_UNTIL
     RUN_START = time.time()
     import scrape_boatrace
     scrape_boatrace.API_URL = API_BEFOREINFO
     scrape_boatrace.API_KEY = API_KEY
+    # 送り直しは予算の終わりから30秒まで(ジョブの制限 15分の内側。2026-12-15〜)
+    RETRY_UNTIL = scrape_boatrace.RETRY_UNTIL = time.monotonic() + TOTAL_BUDGET_SEC + 30
 
     print('[scrape_live] 対象レース取得中...')
     try:

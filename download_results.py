@@ -23,6 +23,7 @@ import glob
 import shutil
 import platform
 import requests
+import api_retry
 import argparse
 import tempfile
 import subprocess
@@ -389,7 +390,7 @@ def send_records(records, target_date):
     if not records:
         return True
     try:
-        res = requests.post(API_URL, json={
+        res = api_retry.request('POST', API_URL, label='import_results.php', need_json=True, json={
             'api_key': API_KEY,
             'date':    target_date.isoformat(),
             'records': records,
@@ -413,7 +414,7 @@ def send_payouts(payouts, target_date):
     if not payouts:
         return True
     try:
-        res = requests.post(API_URL_PAYOUTS, json={
+        res = api_retry.request('POST', API_URL_PAYOUTS, label='save_payouts.php', need_json=True, json={
             'api_key': API_KEY,
             'date':    target_date.isoformat(),
             'payouts': payouts,
@@ -440,7 +441,7 @@ def send_payouts(payouts, target_date):
 def send_lane_status(statuses, target_date):
     """艇の印(欠場・フライング・出遅れ・失格など)を保存する。0件の日も「取り込み済み」として記録する(返還なしと区別するため)"""
     try:
-        res = requests.post(API_URL_LANE_STATUS, json={
+        res = api_retry.request('POST', API_URL_LANE_STATUS, label='save_lane_status.php', need_json=True, json={
             'api_key':  API_KEY,
             'date':     target_date.isoformat(),
             'statuses': statuses,
@@ -461,7 +462,7 @@ def send_official_status(official, target_date):
     日ごとのそろい具合の確認(ヘルスチェックの警告・管理画面)に使う(2026-12-06〜)"""
     pending = official['pending']
     try:
-        res = requests.post(API_URL_OFFICIAL, json={
+        res = api_retry.request('POST', API_URL_OFFICIAL, label='save_official_status.php', need_json=True, json={
             'api_key': API_KEY,
             'date':    target_date.isoformat(),
             'races':   official['races'],

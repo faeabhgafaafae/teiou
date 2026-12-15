@@ -38,15 +38,18 @@ function scrape_blocks_ensure_table(PDO $pdo): void {
         kind     VARCHAR(16) NOT NULL,
         run_id   VARCHAR(24) NULL,
         region   VARCHAR(32) NULL,
-        run_at   DATETIME NULL
+        run_at   DATETIME NULL,
+        send_id  VARCHAR(32) NULL
     )');
-    // 2026-12-15 run_at(その回の起動時刻)を追加。既にあるテーブルには列を足す
-    try {
-        $has = $pdo->query('SELECT run_at FROM scrape_blocks LIMIT 0') !== false;
-    } catch (PDOException $e) {
-        $has = false;
+    // 2026-12-15 run_at(その回の起動時刻)・send_id(送り直しの2回目を無視する印)を追加。既にあるテーブルには列を足す
+    foreach (['run_at' => 'DATETIME NULL', 'send_id' => 'VARCHAR(32) NULL'] as $col => $type) {
+        try {
+            $has = $pdo->query("SELECT $col FROM scrape_blocks LIMIT 0") !== false;
+        } catch (PDOException $e) {
+            $has = false;
+        }
+        if (!$has) $pdo->exec("ALTER TABLE scrape_blocks ADD COLUMN $col $type");
     }
-    if (!$has) $pdo->exec('ALTER TABLE scrape_blocks ADD COLUMN run_at DATETIME NULL');
 }
 
 /** 1行残す。不正なら理由の文字列、残したら null */
@@ -62,9 +65,16 @@ function scrape_blocks_add(PDO $pdo, array $in, ?string $now = null): ?string {
     $region = isset($in['region']) ? mb_substr(preg_replace('/[^\w.-]/', '', (string)$in['region']), 0, 32) : null;
     $run_at = isset($in['run_at']) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)$in['run_at']) ? (string)$in['run_at'] : null;
     if ($kind === 'cleared' && $job !== SCRAPE_BLOCK_HC_JOB) return 'cleared はヘルスチェックだけ';
+    $send_id = isset($in['send_id']) && preg_match('/^[0-9a-f]{32}$/', (string)$in['send_id']) ? (string)$in['send_id'] : null;
     scrape_blocks_ensure_table($pdo);
-    $pdo->prepare('INSERT INTO scrape_blocks (date, at, job, attempt, kind, run_id, region, run_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([substr($now, 0, 10), $now, $job, $attempt, $kind, $run, $region ?: null, $run_at]);
+    // 2026-12-15 送り直し(api_retry.py)で同じ記録が2回届いたら、2回目は残さない(1回目は保存できたが応答が返らなかったとき)
+    if ($send_id !== null) {
+        $st = $pdo->prepare('SELECT 1 FROM scrape_blocks WHERE send_id = ?');
+        $st->execute([$send_id]);
+        if ($st->fetchColumn()) return null;
+    }
+    $pdo->prepare('INSERT INTO scrape_blocks (date, at, job, attempt, kind, run_id, region, run_at, send_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([substr($now, 0, 10), $now, $job, $attempt, $kind, $run, $region ?: null, $run_at, $send_id]);
     return null;
 }
 
