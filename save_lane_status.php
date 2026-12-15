@@ -9,6 +9,7 @@
  * 0件の日も lane_status_days に「取り込み済み」と記録する(印が無い = 返還なし、と区別するため)。
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/lane_status_lib.php';
 require_once __DIR__ . '/official_settlement_lib.php';   // 印の取込み後に、その日の払戻金のあるレースを清算する(2026-12-06〜)
 require_once __DIR__ . '/live_results_lib.php';          // 日中の結果取り込みで入れた印の整理(2026-12-06〜)
@@ -29,7 +30,7 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !is_array($statuses)) {
 }
 
 try {
-    $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
+    $pdo = teiou_pdo('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 } catch (PDOException $e) {
     http_response_code(500);

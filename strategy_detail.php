@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/data_quality.php';   // 締切後に作られた買い目の判定(成績対象外)
 
 header('Content-Type: application/json; charset=utf-8');
@@ -21,7 +22,7 @@ if (!$user || $plan === 'free') {
 }
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
         DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

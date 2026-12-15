@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 
 // セッションの Cookie(2026-12-06〜): 他のサイトからの POST には付けない(SameSite=Lax)・HTTPS のときだけ送る(Secure)・
 // JavaScript から読めない(HttpOnly)。本番は HTTPS のみ。
@@ -18,7 +19,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 function get_db(): PDO {
     $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
-    $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+    $pdo = teiou_pdo($dsn, DB_USER, DB_PASS, [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);

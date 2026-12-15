@@ -9,9 +9,10 @@ function race_days_pdo(): ?PDO {
         if (!defined('DB_HOST')) {
             if (!is_file(__DIR__ . '/config.php')) return null;
             require_once __DIR__ . '/config.php';
+            require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
         }
         try {
-            $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
+            $pdo = teiou_pdo('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         } catch (Exception $e) {
             return null;

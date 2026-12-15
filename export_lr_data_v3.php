@@ -25,6 +25,7 @@
  */
 
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/admin_views.php';
 require_once __DIR__ . '/data_quality.php';   // 場の取り違えの期間・場を外す(training_exclusion_sql。2026-12-06〜)
 // 既定はHTML表示、?format=json で従来どおりのJSON(admin_views.php、2026-10-08)
@@ -44,7 +45,7 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d
 set_time_limit(180);
 $all_entries = ($_GET['all_entries'] ?? '') === '1';
 
-$pdo = new PDO("mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=utf8mb4", DB_USER, DB_PASS,
+$pdo = teiou_pdo("mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=utf8mb4", DB_USER, DB_PASS,
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 
 // ── 検品モード: 日別×会場別レース数(JOIN成立/全体)を返す ─────────────────

@@ -10,6 +10,7 @@
  *   report  : {"date"} その日の取り込みの記録(確かめ用。読み取りのみ)
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 require_once __DIR__ . '/live_results_lib.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -21,7 +22,7 @@ if (!$in || ($in['api_key'] ?? '') !== API_KEY) {
 }
 
 try {
-    $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
+    $pdo = teiou_pdo('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 } catch (PDOException $e) {
     http_response_code(500);

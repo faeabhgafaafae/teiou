@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/auth.php';   // セッションの Cookie の設定もここ
+require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
 header('Content-Type: application/json; charset=utf-8');
 require_same_site_post();
 
@@ -19,7 +20,7 @@ if (strlen($new_password) < 8) {
 }
 
 try {
-    $pdo = new PDO(
+    $pdo = teiou_pdo(
         'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
         DB_USER, DB_PASS,
         [

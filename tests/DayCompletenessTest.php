@@ -140,7 +140,7 @@ final class DayCompletenessTest extends TestCase
         $this->assertSame('gap', data_quality_issue_on('2026-08-08')['type'] ?? null, '8/8 は既知の欠損日(全日の検査で判明)');
 
         $so = $src('save_official_status.php');
-        $this->assertLessThan(strpos($so, 'new PDO('), strpos($so, "(\$in['api_key'] ?? '') !== API_KEY"), 'キーが先');
+        $this->assertLessThan(strpos($so, 'teiou_pdo('), strpos($so, "(\$in['api_key'] ?? '') !== API_KEY"), 'キーが先');
 
         $this->assertStringContainsString("'completeness' => dc_days(\$pdo, \$date, \$date, substr(\$now, 0, 10))[0] ?? null", $src('health_check.php'));
         $hc = $src('healthcheck.py');

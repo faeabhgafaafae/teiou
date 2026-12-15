@@ -52,7 +52,7 @@ final class SecurityFixesTest extends TestCase
         foreach (self::WRITE_APIS as $api => $page) {
             $s = $this->src($api);
             $this->assertStringContainsString('require_same_site_post();', $s, $api);
-            foreach (['get_db()', 'new PDO(', 'file_get_contents(\'php://input\')'] as $later) {
+            foreach (['get_db()', 'new PDO(', 'teiou_pdo(', 'file_get_contents(\'php://input\')'] as $later) {
                 if (($p = strpos($s, $later)) !== false) {
                     $this->assertLessThan($p, strpos($s, 'require_same_site_post();'), "$api: $later より前に確かめる");
                 }
