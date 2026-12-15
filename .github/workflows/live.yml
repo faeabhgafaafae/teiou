@@ -141,6 +141,7 @@ jobs:
           SCRAPE_JOB: scrape_live
           LIVE_RETRY: '1'
           LIVE_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
+          LIVE_RUN_AT: ${{ steps.budget.outputs.run_at }}
         run: python scrape_live.py
 
   # [2026-11-05] 締切が近いレースの予想・買い目を締切前に生成する(閲覧の有無に関係なく)。
@@ -239,6 +240,7 @@ jobs:
           SCRAPE_JOB: pregenerate_upcoming
           LIVE_RETRY: '1'
           PREGEN_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
+          LIVE_RUN_AT: ${{ steps.budget.outputs.run_at }}
         run: python pregenerate_upcoming.py
 
   # [2026-12-06] 日中の結果取り込み。締切を過ぎて結果がまだ入っていないレースだけ、boatrace.jp の結果ページから
@@ -333,4 +335,5 @@ jobs:
           SCRAPE_JOB: fetch_results_live
           LIVE_RETRY: '1'
           LIVE_RESULTS_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
+          LIVE_RUN_AT: ${{ steps.budget.outputs.run_at }}
         run: python fetch_results_live.py

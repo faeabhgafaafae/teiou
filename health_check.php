@@ -72,8 +72,11 @@ try {
     require_once __DIR__ . '/scrape_blocks_lib.php';
     $sb = scrape_blocks_summary($pdo, $date);
     $out['scrape_blocks'] = $sb + ['detail' => scrape_blocks_detail($sb)];
+    // ヘルスチェック自身が続けて 403 で確認できていない回数(2026-12-15〜。healthcheck.py が2回続けば警告にする)
+    $out['healthcheck_403_streak'] = scrape_blocks_streak($pdo);
 } catch (Throwable $e) {
     $out['scrape_blocks'] = null;
+    $out['healthcheck_403_streak'] = 0;
 }
 if (($_GET['detail'] ?? '') === '1') {
     $late = [];

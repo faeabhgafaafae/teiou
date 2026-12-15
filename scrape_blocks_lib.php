@@ -10,16 +10,25 @@
  *   blocked    403 で止まった(attempt 1 = 最初のランナー / 2 = やり直しのランナー)
  *   recovered  やり直しのランナーで取れた
  *   skipped    403 で止まったが、次の起動までの時間が足りず、やり直さなかった
- * 1日のまとめ: stopped(最初のランナーで止まった回数)/ recovered / unrecovered(やり直しも止まった + やり直さなかった)
+ *   cleared    (job=healthcheck のみ)403 で確認できなかったあと、次の回で公式サイトから取れた
+ * 1日のまとめ: stopped(最初のランナーで止まった回数。ヘルスチェックの 403 も含む)/ recovered /
+ *             unrecovered(やり直しも止まった + やり直さなかった)
+ *
+ * 警告(2026-12-15〜): 同じジョブで、続く2回の起動がどちらも取れなかった(unrecovered)ときだけ。
+ *   1回取れなくても次の回で取れていれば、回数を記録・表示するだけ(取れなかった分は次の回が取り直す)。
+ *   続く2回かどうかは、その回の起動時刻(run_at。15分ごと)で判定する。run_at の無い古い行は記録した時刻で代用する。
+ *   ヘルスチェック自身の 403(job=healthcheck)はここでは警告にしない(healthcheck.py が 2回続けて確認できなければ警告)。
  */
 
-const SCRAPE_BLOCK_KINDS = ['blocked', 'recovered', 'skipped'];
-const SCRAPE_BLOCK_ALERT_PER_DAY = 3;   // (2026-12-13〜 警告には使わない。警告はやり直しでも取れなかった回があるときだけ)
+const SCRAPE_BLOCK_KINDS = ['blocked', 'recovered', 'skipped', 'cleared'];
+const SCRAPE_BLOCK_HC_JOB = 'healthcheck';
+// 続く2回の起動とみなす間隔(分)。起動は15分ごと(cron-job.org の起動の揺れを見込んで 10〜20分)
+const SCRAPE_BLOCK_NEXT_RUN_MIN = [10, 20];
+// run_at が無い行(記録した時刻で代用)の間隔。1回の起動の中で 0〜13分ずれるので広めにとる
+const SCRAPE_BLOCK_NEXT_RUN_MIN_FALLBACK = [5, 25];
 
 function scrape_blocks_ensure_table(PDO $pdo): void {
-    static $done = [];
-    $key = spl_object_id($pdo);
-    if (isset($done[$key])) return;
+    // 毎回確かめる(1回の要求で数回だけ。接続の番号で覚えると、テストで閉じた接続の番号が使い回されて取り違えた)
     $pdo->exec('CREATE TABLE IF NOT EXISTS scrape_blocks (
         id       INTEGER PRIMARY KEY AUTO_INCREMENT,
         date     DATE NOT NULL,
@@ -28,9 +37,16 @@ function scrape_blocks_ensure_table(PDO $pdo): void {
         attempt  INT NOT NULL,
         kind     VARCHAR(16) NOT NULL,
         run_id   VARCHAR(24) NULL,
-        region   VARCHAR(32) NULL
+        region   VARCHAR(32) NULL,
+        run_at   DATETIME NULL
     )');
-    $done[$key] = true;
+    // 2026-12-15 run_at(その回の起動時刻)を追加。既にあるテーブルには列を足す
+    try {
+        $has = $pdo->query('SELECT run_at FROM scrape_blocks LIMIT 0') !== false;
+    } catch (PDOException $e) {
+        $has = false;
+    }
+    if (!$has) $pdo->exec('ALTER TABLE scrape_blocks ADD COLUMN run_at DATETIME NULL');
 }
 
 /** 1行残す。不正なら理由の文字列、残したら null */
@@ -44,39 +60,85 @@ function scrape_blocks_add(PDO $pdo, array $in, ?string $now = null): ?string {
     if ($attempt !== 1 && $attempt !== 2) return 'attempt が不正';
     $run = isset($in['run_id']) && preg_match('/^\d{1,24}$/', (string)$in['run_id']) ? (string)$in['run_id'] : null;
     $region = isset($in['region']) ? mb_substr(preg_replace('/[^\w.-]/', '', (string)$in['region']), 0, 32) : null;
+    $run_at = isset($in['run_at']) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)$in['run_at']) ? (string)$in['run_at'] : null;
+    if ($kind === 'cleared' && $job !== SCRAPE_BLOCK_HC_JOB) return 'cleared はヘルスチェックだけ';
     scrape_blocks_ensure_table($pdo);
-    $pdo->prepare('INSERT INTO scrape_blocks (date, at, job, attempt, kind, run_id, region) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([substr($now, 0, 10), $now, $job, $attempt, $kind, $run, $region ?: null]);
+    $pdo->prepare('INSERT INTO scrape_blocks (date, at, job, attempt, kind, run_id, region, run_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([substr($now, 0, 10), $now, $job, $attempt, $kind, $run, $region ?: null, $run_at]);
     return null;
 }
 
 /** 1日のまとめ */
 function scrape_blocks_summary(PDO $pdo, string $date): array {
     scrape_blocks_ensure_table($pdo);
-    $st = $pdo->prepare('SELECT job, attempt, kind, at, region FROM scrape_blocks WHERE date = ? ORDER BY at, id');
+    $st = $pdo->prepare('SELECT job, attempt, kind, at, region, run_at FROM scrape_blocks WHERE date = ? ORDER BY at, id');
     $st->execute([$date]);
     $rows = $st->fetchAll(PDO::FETCH_ASSOC);
-    $stopped = 0; $recovered = 0; $retry_blocked = 0; $skipped = 0; $by_job = [];
+    $stopped = 0; $recovered = 0; $retry_blocked = 0; $skipped = 0; $hc = 0; $by_job = []; $unrec = [];
     foreach ($rows as $r) {
         $j = $r['job'];
+        if ($r['kind'] === 'cleared') continue;
         $by_job[$j] = $by_job[$j] ?? ['stopped' => 0, 'recovered' => 0, 'unrecovered' => 0];
-        if ($r['kind'] === 'blocked' && (int)$r['attempt'] === 1) { $stopped++; $by_job[$j]['stopped']++; }
+        if ($r['kind'] === 'blocked' && (int)$r['attempt'] === 1) {
+            $stopped++; $by_job[$j]['stopped']++;
+            if ($j === SCRAPE_BLOCK_HC_JOB) $hc++;
+        }
         if ($r['kind'] === 'recovered') { $recovered++; $by_job[$j]['recovered']++; }
-        if ($r['kind'] === 'blocked' && (int)$r['attempt'] === 2) { $retry_blocked++; $by_job[$j]['unrecovered']++; }
-        if ($r['kind'] === 'skipped') { $skipped++; $by_job[$j]['unrecovered']++; }
+        if ($r['kind'] === 'blocked' && (int)$r['attempt'] === 2) { $retry_blocked++; $by_job[$j]['unrecovered']++; $unrec[$j][] = $r; }
+        if ($r['kind'] === 'skipped') { $skipped++; $by_job[$j]['unrecovered']++; $unrec[$j][] = $r; }
     }
+    $repeated = scrape_blocks_repeated($unrec);
     return ['date' => $date, 'stopped' => $stopped, 'recovered' => $recovered,
             'unrecovered' => $retry_blocked + $skipped, 'retry_blocked' => $retry_blocked, 'skipped' => $skipped,
-            'by_job' => $by_job, 'alert' => ($retry_blocked + $skipped) > 0,
+            'healthcheck' => $hc, 'repeated' => $repeated,
+            'by_job' => $by_job, 'alert' => (bool)$repeated,
             'events' => array_map(fn($r) => substr($r['at'], 11, 5) . ' ' . $r['job'] . ' ' . $r['kind']
                                      . ($r['kind'] === 'blocked' ? '(' . ((int)$r['attempt'] === 1 ? '最初' : 'やり直し') . ')' : '')
                                      . ($r['region'] ? ' ' . $r['region'] : ''), $rows)];
 }
 
+/**
+ * 同じジョブで、続く2回の起動がどちらも取れなかったところ。[['job', 'first' => 'HH:MM', 'second' => 'HH:MM'], ...]
+ * $unrec: job => 取れなかった行(at の順)
+ */
+function scrape_blocks_repeated(array $unrec): array {
+    $out = [];
+    foreach ($unrec as $job => $rows) {
+        for ($i = 1; $i < count($rows); $i++) {
+            $a = $rows[$i - 1]; $b = $rows[$i];
+            $exact = !empty($a['run_at']) && !empty($b['run_at']);
+            $ta = strtotime($exact ? $a['run_at'] : $a['at']);
+            $tb = strtotime($exact ? $b['run_at'] : $b['at']);
+            [$lo, $hi] = $exact ? SCRAPE_BLOCK_NEXT_RUN_MIN : SCRAPE_BLOCK_NEXT_RUN_MIN_FALLBACK;
+            $gap = ($tb - $ta) / 60;
+            if ($gap >= $lo && $gap <= $hi) {
+                $out[] = ['job' => $job, 'first' => substr($exact ? $a['run_at'] : $a['at'], 11, 5),
+                          'second' => substr($exact ? $b['run_at'] : $b['at'], 11, 5)];
+            }
+        }
+    }
+    return $out;
+}
+
+/** ヘルスチェックが今、続けて 403 で確認できていない回数(最後に確認できた cleared より後の blocked の数。日をまたいで数える) */
+function scrape_blocks_streak(PDO $pdo, string $job = SCRAPE_BLOCK_HC_JOB): int {
+    scrape_blocks_ensure_table($pdo);
+    $st = $pdo->prepare('SELECT kind FROM scrape_blocks WHERE job = ? ORDER BY at DESC, id DESC LIMIT 50');
+    $st->execute([$job]);
+    $n = 0;
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $k) {
+        if ($k === 'cleared') break;
+        if ($k === 'blocked') $n++;
+    }
+    return $n;
+}
+
 /** ヘルスチェックの記録の文(healthcheck.py が 'blocked' として残す) */
 function scrape_blocks_detail(array $s): string {
     if (!$s['stopped'] && !$s['unrecovered']) return '403 で止まった回なし';
-    return sprintf('403 で止まった %d回 / やり直しで取れた %d回 / 取れなかった %d回(やり直しも403 %d・やり直す時間なし %d)',
-        $s['stopped'], $s['recovered'], $s['unrecovered'], $s['retry_blocked'], $s['skipped'])
-        . ($s['alert'] ? '。やり直しでも取れなかった回あり' : '');
+    $hc = (int)($s['healthcheck'] ?? 0);
+    return sprintf('403 で止まった %d回%s / やり直しで取れた %d回 / 取れなかった %d回(やり直しも403 %d・やり直す時間なし %d)',
+        $s['stopped'], $hc ? "(うちヘルスチェック {$hc}回)" : '', $s['recovered'], $s['unrecovered'], $s['retry_blocked'], $s['skipped'])
+        . ($s['alert'] ? '。同じジョブで2回続けて取れなかった: '
+            . implode('、', array_map(fn($r) => $r['first'] . '・' . $r['second'] . ' の回 ' . $r['job'], $s['repeated'] ?? [])) : '');
 }

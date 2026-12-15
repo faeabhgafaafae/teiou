@@ -29,6 +29,9 @@ import time
 
 import requests
 
+import boatrace_http
+import scrape_block_report
+from boatrace_http import BlockedError
 from scrape_racelist import get_today_venues, VENUES, fetch
 
 API_KEY      = os.environ.get('API_KEY', '')
@@ -65,8 +68,12 @@ def cancelled_races(date: str, races: list, budget_sec: float = CANCEL_CHECK_BUD
         try:
             html = fetch(f'https://www.boatrace.jp/owpc/pc/race/raceresult?rno={r["race_no"]}&jcd={jcd}&hd={hd}',
                          timeout=max(1.0, min(15.0, left))).text
+            OFFICIAL['ok'] = True
             if 'レース中止' in html:
                 out.add(r['race_id'])
+        except BlockedError as e:
+            # 公式サイトに拒否された(2026-12-15〜): 中止かどうか確かめられない。残りも同じなので打ち切る
+            raise OfficialBlocked(str(e)) from e
         except Exception as e:
             print(f'  [{r["venue"]}] {r["race_no"]}R 中止確認に失敗: {e}')
         time.sleep(1)
@@ -91,6 +98,41 @@ DISPATCHED: set = set()
 # この実行で alert になった項目。1件でもあればジョブを失敗(exit 1)にして GitHub の通知メールで気づけるようにする
 # (2026-11-18〜 alert は管理画面にしか出ず、取得が10日以上止まったまま気づかなかった。design_scrape_block_20261130.md)
 ALERTS: list[str] = []
+
+# ── ヘルスチェック自身が公式サイトの 403 を受けたとき(2026-12-15〜) ─────────────────
+# 公式サイトに取りに行って 403 を受けたチェックは「要対応」にしない。「確認できず(403)」として前の記録を
+# 上書きせず、次の回でもう一度確かめる。2回続けて確認できなければ警告(alert)にする。
+# 403 は scrape_blocks に job=healthcheck で数える(blocked)。403 のあと公式サイトから取れたら cleared を送り、
+# 続けて確認できなかった回数(health_check.php の healthcheck_403_streak)を 0 に戻す。
+HC_JOB = 'healthcheck'
+
+
+class OfficialBlocked(Exception):
+    """公式サイトに 403 で拒否され、チェックに要るものを取れなかった"""
+
+
+# この実行で 403 を受けたチェック / 公式サイトから取れたか
+OFFICIAL: dict = {'blocked': [], 'ok': False}
+
+
+def official_unavailable(date: str, check: str, what: str, streak_before: int) -> None:
+    """403 で確認できなかったチェック。前の回も確認できていなければ alert、そうでなければ記録を残さない"""
+    OFFICIAL['blocked'].append(f'{date} {check}')
+    if streak_before >= 1:
+        record(date, check, 'alert', f'{what}を確認できず(公式サイトの403)。2回続けて確認できていない', False)
+    else:
+        print(f'  [{date} {check}] 確認できず(403): {what}を取れなかった。前の記録を残し、次の回でもう一度確かめる')
+
+
+def report_official(streak_before: int) -> None:
+    """この実行の 403 を scrape_blocks に送る。403 のあと取れたら cleared"""
+    if DRY_RUN:
+        return
+    if OFFICIAL['blocked']:
+        scrape_block_report.send('blocked', HC_JOB, 1, force=True)
+    elif OFFICIAL['ok'] and streak_before >= 1:
+        scrape_block_report.send('cleared', HC_JOB, 1, force=True)
+
 
 # この実行で health_check.php への記録に失敗した項目(2026-12-13〜 失敗しても残りのチェックは続ける)
 RECORD_ERRORS: list[str] = []
@@ -165,8 +207,11 @@ def main() -> int:
     hm = now.strftime('%H:%M')
     print(f'[healthcheck] {now:%Y-%m-%d %H:%M} JST')
 
+    # 公式サイトの 403 は自分で扱う(1回で打ち切り。boatrace_http の「5回で終了」は使わない)
+    boatrace_http.abort_after_blocks = 0
     st_today = get_status(today)
     st_yday = get_status(yesterday)
+    streak = int(st_today.get('healthcheck_403_streak') or 0)
     prev = {(c['check_date'], c['check_name']): c for c in st_today['checks'] + st_yday['checks']}
     s = st_today['summary']
 
@@ -174,6 +219,11 @@ def main() -> int:
     if '08:00' <= hm <= '20:00':
         try:
             expected = [VENUES.get(j, j) for j in get_today_venues(now.strftime('%Y%m%d'))]
+            OFFICIAL['ok'] = True
+        except BlockedError:
+            # このランナーが公式サイトに拒否されている(取得ジョブが止まっているとは限らない)。2026-12-15〜
+            official_unavailable(today, 'racelist', 'boatrace.jp の開催場', streak)
+            expected = None
         except Exception as e:
             # boatrace.jp に拒否・接続できない = 全取得ジョブが止まっている。再実行しても直らないので即 alert
             record(today, 'racelist', 'alert', f'boatrace.jp の開催場を取得できません({e})。取得ジョブ全体が止まっている可能性', False)
@@ -229,17 +279,25 @@ def main() -> int:
         parts = []
         unsettled = sm['unsettled_past_deadline']
         n_cancel = 0
+        cancel_blocked = False
         if results_stalled(unsettled, sm['past_deadline']):
             print(f'  [{date} results] 締切済み {sm["past_deadline"]}R中 {unsettled}R が未清算。取込みが動いていないとみなし中止確認を省略')
         elif unsettled >= MIN_BAD:
-            n_cancel = len(cancelled_races(date, st.get('unsettled_races', [])))
-            unsettled -= n_cancel
+            try:
+                n_cancel = len(cancelled_races(date, st.get('unsettled_races', [])))
+                unsettled -= n_cancel
+            except OfficialBlocked:
+                cancel_blocked = True
         if unsettled >= MIN_BAD:
             parts.append(f'未清算 {unsettled}R' + (f'(ほか中止 {n_cancel}R)' if n_cancel else ''))
         if sm['missing_strategy'] >= MIN_BAD:
             parts.append(f'買い目なし {sm["missing_strategy"]}R')
         problem = ' / '.join(parts) + f'(締切済み {sm["past_deadline"]}R)' if parts else None
-        handle(date, 'results', problem, 'results', date, prev.get((date, 'results')), now)
+        if cancel_blocked and problem:
+            # 未清算が中止レースかどうか確かめられない(公式サイトの 403)。再実行も警告もせず、次の回で確かめる
+            official_unavailable(date, 'results', '未清算のレースが中止かどうか', streak)
+        else:
+            handle(date, 'results', problem, 'results', date, prev.get((date, 'results')), now)
 
         # データのそろい具合(2026-12-06〜): 成績ファイルの公式のレース一覧と比べて、レース・成績・3連単の払戻が欠けていないか。
         # 成績の取り直し(job=results)で直るので再実行し、直らなければ alert
@@ -250,6 +308,7 @@ def main() -> int:
                 problem += '(' + '、'.join(f'{x}' for xs in dc['missing'].values() for x in xs[:3]) + ' など)'
             handle(date, 'completeness', problem, 'results', date, prev.get((date, 'completeness')), now)
 
+    report_official(streak)
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if RECORD_ERRORS:
         print('\n[RECORD ERROR] health_check.php への記録に失敗した項目があります(管理画面に出ません):')

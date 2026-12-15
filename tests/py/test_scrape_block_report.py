@@ -42,7 +42,7 @@ class DecideTest(unittest.TestCase):
             m.now.return_value = at(600)
             sbr.main(['x', 'budget', 'scrape_live'])
         out = [c.args[0] for c in p.call_args_list if not c.kwargs.get('file')]
-        self.assertEqual(out, ['budget=180', 'run=false'])
+        self.assertEqual(out, ['budget=180', 'run=false', 'run_at=2026-12-13 09:45:00'], '起動時刻(JST)をやり直しへ渡す')
         send.assert_called_once_with('skipped', 'scrape_live', 2)
 
     def test_decide_prints_outputs_and_records_skip(self):
@@ -77,7 +77,7 @@ class BlockHookTest(unittest.TestCase):
     def test_first_403_stops_the_runner_and_reports(self):
         boatrace_http.abort_after_blocks = 1
         with mock.patch.dict(os.environ, {'SCRAPE_BLOCK_REPORT': '1', 'SCRAPE_JOB': 'scrape_live', 'API_KEY': 'k',
-                                          'GITHUB_RUN_ID': '123'}, clear=False), \
+                                          'GITHUB_RUN_ID': '123', 'LIVE_RUN_AT': '2026-12-13 09:45:00'}, clear=False), \
              mock.patch.object(sbr, 'runner_region', return_value='us-east-1'), \
              mock.patch.object(sbr.requests, 'post') as post, \
              mock.patch('builtins.print') as p:
@@ -85,8 +85,9 @@ class BlockHookTest(unittest.TestCase):
                 boatrace_http.check_blocked(self._res(403))
         self.assertEqual(cm.exception.code, 2)
         body = post.call_args.kwargs['json']
-        self.assertEqual({k: body[k] for k in ('mode', 'kind', 'job', 'attempt', 'run_id', 'region')},
-                         {'mode': 'add', 'kind': 'blocked', 'job': 'scrape_live', 'attempt': 1, 'run_id': '123', 'region': 'us-east-1'})
+        self.assertEqual({k: body[k] for k in ('mode', 'kind', 'job', 'attempt', 'run_id', 'region', 'run_at')},
+                         {'mode': 'add', 'kind': 'blocked', 'job': 'scrape_live', 'attempt': 1, 'run_id': '123', 'region': 'us-east-1',
+                          'run_at': '2026-12-13 09:45:00'})
         self.assertTrue(any('このランナーは公式サイトに拒否されている(場所 us-east-1)' in str(c.args[0]) for c in p.call_args_list))
 
     def test_other_workflows_do_not_report(self):
@@ -112,6 +113,36 @@ class BlockHookTest(unittest.TestCase):
              mock.patch.object(sbr, 'send') as send:
             sbr.on_exit(0, 30)
         send.assert_not_called()
+
+
+class RunAtTest(unittest.TestCase):
+    def setUp(self):
+        self._env = dict(os.environ)
+
+    def tearDown(self):
+        os.environ.clear()
+        os.environ.update(self._env)
+
+    def test_run_at_from_env_or_github(self):
+        with mock.patch.dict(os.environ, {'LIVE_RUN_AT': '2026-12-14 16:30:26'}):
+            self.assertEqual(sbr.run_at_jst(), '2026-12-14 16:30:26')
+        env = {k: v for k, v in os.environ.items() if k not in ('LIVE_RUN_AT', 'GH_TOKEN')}
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertIsNone(sbr.run_at_jst(), 'GitHub に聞けなければ None(記録した時刻で代用される)')
+        out = mock.Mock(stdout='2026-12-14T07:30:26Z\n')
+        with mock.patch.dict(os.environ, {'LIVE_RUN_AT': '', 'GH_TOKEN': 't', 'GITHUB_RUN_ID': '1', 'GITHUB_REPOSITORY': 'a/b'}), \
+             mock.patch.object(sbr.subprocess, 'run', return_value=out):
+            self.assertEqual(sbr.run_at_jst(), '2026-12-14 16:30:26')
+
+    def test_force_sends_without_the_live_flag(self):
+        env = {k: v for k, v in os.environ.items() if k != 'SCRAPE_BLOCK_REPORT'}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(sbr.requests, 'post') as post, \
+             mock.patch.object(sbr, 'runner_region', return_value='us-west-2'), \
+             mock.patch.object(sbr, 'run_at_jst', return_value=None):
+            sbr.send('blocked', 'healthcheck', 1)
+            post.assert_not_called()
+            sbr.send('blocked', 'healthcheck', 1, force=True)
+        self.assertEqual(post.call_args.kwargs['json']['job'], 'healthcheck')
 
 
 class BudgetEnvTest(unittest.TestCase):
