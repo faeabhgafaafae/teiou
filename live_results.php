@@ -25,6 +25,7 @@ try {
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 } catch (PDOException $e) {
     http_response_code(500);
+    if (function_exists('teiou_note_error')) teiou_note_error($e);
     echo json_encode(['error' => 'DB接続失敗']);
     exit;
 }
@@ -52,5 +53,6 @@ try {
     echo json_encode(['error' => '引数が不正: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
     http_response_code(500);
+    if (function_exists('teiou_note_error')) teiou_note_error($e);
     echo json_encode(['error' => '処理に失敗: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
 }

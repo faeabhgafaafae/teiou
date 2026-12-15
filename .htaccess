@@ -14,3 +14,6 @@ RewriteRule \.bak$ - [F,L]
 
 # 設計メモ・討論の記録(docs/)と研究用スクリプト(research/)は本番で公開しない(2026-12-05〜)。deploy.yml でもアップロード対象から外している。
 RewriteRule ^(docs|research)(/|$) - [F,L]
+
+# サーバーの 5xx・PHP エラーの記録(error_capture.php が書く。server_diag.php が API キー付きで読む)は公開しない(2026-12-15〜)
+RewriteRule ^logs(/|$) - [F,L]

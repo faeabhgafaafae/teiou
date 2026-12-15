@@ -21,6 +21,7 @@ try {
     );
 } catch (PDOException $e) {
     http_response_code(500);
+    if (function_exists('teiou_note_error')) teiou_note_error($e);
     echo json_encode(['error' => 'DB接続失敗']);
     exit;
 }
@@ -68,5 +69,6 @@ try {
     ], JSON_UNESCAPED_UNICODE, 'backfill_list_run', $AV_PAGE);
 } catch (PDOException $e) {
     http_response_code(500);
+    if (function_exists('teiou_note_error')) teiou_note_error($e);
     echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
 }

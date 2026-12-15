@@ -43,10 +43,11 @@ class RecordTest(unittest.TestCase):
         self.assertTrue(any('[RECORD ERROR] 2026-12-13 blocked ok の記録に失敗' in s and 'check が不正' in s for s in logs))
 
     def test_connection_error_is_logged_and_does_not_raise(self):
-        with mock.patch.object(hc.requests, 'post', side_effect=requests.ConnectionError('down')), \
+        with mock.patch.object(hc.requests, 'post', side_effect=requests.ConnectionError('down')) as post,              mock.patch.object(hc.api_retry.time, 'sleep'), \
              mock.patch('builtins.print'):
             hc.record('2026-12-13', 'racelist', 'alert', 'x', False)
         self.assertEqual(hc.RECORD_ERRORS, ['2026-12-13 racelist alert: down'])
+        self.assertEqual(post.call_count, 2, '接続の失敗は1回だけ送り直す')
         self.assertEqual(hc.ALERTS, ['2026-12-13 racelist: x'], '警告は記録の成否と関係なく数える')
 
     def test_success_records_nothing(self):

@@ -24,7 +24,7 @@ def _status(streak=0, unsettled=0, races=None):
             'unsettled_races': races or [], 'scrape_blocks': None, 'known_gap': False, 'completeness': None}
 
 
-class OfficialBlockedTest(unittest.TestCase):
+class _Base(unittest.TestCase):
     def setUp(self):
         hc.OFFICIAL['blocked'].clear()
         hc.OFFICIAL['ok'] = False
@@ -62,6 +62,7 @@ class OfficialBlockedTest(unittest.TestCase):
             rc = hc.main()
         return rc, posted, sent
 
+class OfficialBlockedTest(_Base):
     def test_first_403_keeps_the_previous_record_and_counts_the_block(self):
         blocked = BlockedError('403 Forbidden(取得先の WAF に拒否されました): index')
         rc, posted, sent = self._run(_status(0), _status(0), (14, 45), blocked)
@@ -107,6 +108,41 @@ class OfficialBlockedTest(unittest.TestCase):
         with mock.patch.object(hc, 'fetch', side_effect=BlockedError('403 Forbidden: raceresult')):
             rc, posted, sent = self._run(_status(1), yday, (8, 20), lambda hd: [])
         self.assertEqual([p[2] for p in posted if p[1] == 'results'], ['alert'])
+
+
+class RacelistNoDataTest(_Base):
+    """公式の出走表(1R)が「データなし」の場は、出走表のチェックで数えない(2026-12-15〜。12/14 の大村)"""
+
+    def _page(self, has):
+        r = mock.Mock()
+        r.text = '<a href="/owpc/pc/data/racersearch/profile?toban=4444">' if has else '<p>データはありません</p>'
+        return r
+
+    def test_venue_without_official_racelist_is_not_counted(self):
+        with mock.patch.object(hc, 'fetch', return_value=self._page(False)) as f:
+            rc, posted, sent = self._run(_status(0), _status(0), (18, 20), lambda hd: ['15', '24'])
+        self.assertIn('jcd=24', f.call_args.args[0])
+        self.assertIn('rno=1', f.call_args.args[0])
+        self.assertIn(('2026-12-14', 'racelist', 'ok', '問題なし'), posted, '大村は数えない')
+        self.assertEqual(rc, 0)
+
+    def test_venue_with_official_racelist_is_still_missing(self):
+        with mock.patch.object(hc, 'fetch', return_value=self._page(True)),              mock.patch.object(hc, 'dispatch', return_value=True) as d:
+            rc, posted, sent = self._run(_status(0), _status(0), (10, 20), lambda hd: ['15', '24'])
+        rl = [p for p in posted if p[1] == 'racelist']
+        self.assertEqual(rl[0][2], 'retrying')
+        self.assertIn('出走表なし 1場(大村)/ 開催2場', rl[0][3])
+
+    def test_403_on_the_racelist_page_is_unconfirmed(self):
+        with mock.patch.object(hc, 'fetch', side_effect=BlockedError('403 Forbidden: racelist')):
+            rc, posted, sent = self._run(_status(0), _status(0), (18, 20), lambda hd: ['15', '24'])
+        self.assertNotIn('racelist', [p[1] for p in posted], '確かめられないので記録を残す')
+        self.assertEqual(sent[0][0], ('blocked', 'healthcheck', 1))
+
+    def test_other_errors_keep_counting_the_venue(self):
+        with mock.patch.object(hc, 'fetch', side_effect=requests.ConnectionError('timeout')):
+            rc, posted, sent = self._run(_status(0), _status(0), (10, 20), lambda hd: ['15', '24'])
+        self.assertEqual([p[2] for p in posted if p[1] == 'racelist'], ['retrying'], '確かめられなければ今までどおり')
 
 
 if __name__ == '__main__':
