@@ -75,6 +75,7 @@ final class ServerDiagTest extends TestCase
         $diag = self::src('server_diag.php');
         $this->assertStringContainsString("(\$in['api_key'] ?? '') !== API_KEY", $diag);
         $this->assertStringContainsString("file_get_contents('php://input')", $diag, 'API キーは本文で受け取る');
+        $this->assertStringContainsString("'db_retry' => diag_tail(__DIR__ . '/logs/db_retry.log', \$n)", $diag, '繋ぎ直しの記録も読める');
         $this->assertDoesNotMatchRegularExpression('/\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE|REPLACE)\b/', self::src('server_diag_lib.php'), '読み取りだけ');
     }
 

@@ -4,7 +4,7 @@
  * api_key は POST の本文で受け取る(アクセスログに残さないため)。何も書き換えない。
  *
  * POST JSON {"api_key", "mode": "env"}    → PHP の上限・MySQL の接続数と上限・DB の使用量・ディスク
- * POST JSON {"api_key", "mode": "logs", "lines": 200} → logs/http_5xx.log・php_errors.log の最後の行
+ * POST JSON {"api_key", "mode": "logs", "lines": 200} → logs/http_5xx.log・php_errors.log・db_retry.log の最後の行
  * POST JSON {"api_key", "mode": "races", "date": "YYYY-MM-DD"} → その日の各レースの締切と、買い目・予想・影運用の予想を
  *           最初に保存した時刻(締切前に作れたかを数えるため)
  */
@@ -39,6 +39,7 @@ if ($mode === 'env') {
     echo json_encode(['http_5xx' => diag_tail(__DIR__ . '/logs/http_5xx.log', $n),
                       'http_5xx_prev' => diag_tail(__DIR__ . '/logs/http_5xx.log.1', $n),
                       'php_errors' => diag_tail(__DIR__ . '/logs/php_errors.log', $n),
+                      'db_retry' => diag_tail(__DIR__ . '/logs/db_retry.log', $n),
                       'php_error_log_ini' => ini_get('error_log') ? basename((string)ini_get('error_log')) : null],
                      JSON_UNESCAPED_UNICODE);
 } elseif ($mode === 'races') {
