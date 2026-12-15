@@ -29,6 +29,7 @@ import time
 
 import requests
 
+import api_retry
 import boatrace_http
 import scrape_block_report
 from boatrace_http import BlockedError
@@ -80,6 +81,22 @@ def cancelled_races(date: str, races: list, budget_sec: float = CANCEL_CHECK_BUD
     return out
 
 
+def official_racelist_has_data(jcd: str, hd: str) -> bool:
+    """公式の出走表(1R)に選手が載っているか。403 は BlockedError のまま投げる。ほかの失敗は「載っている」とみなす
+    (確かめられないときは、今までどおり出走表なしとして数える)"""
+    if not jcd:
+        return True
+    try:
+        html = fetch(f'https://www.boatrace.jp/owpc/pc/race/racelist?rno=1&jcd={jcd}&hd={hd}', timeout=15).text
+    except BlockedError:
+        raise
+    except Exception as e:
+        print(f'  [racelist] 公式の出走表(jcd={jcd} 1R)を確かめられない: {e}')
+        return True
+    OFFICIAL['ok'] = True
+    return 'toban=' in html
+
+
 def results_stalled(unsettled: int, past_deadline: int) -> bool:
     """締切済みレースの半数以上が未清算 = 中止ではなく成績の取込み自体が動いていない。
     この場合は1件ずつの中止確認をせず、すぐ再実行する(2026-12-05 #746・#747)"""
@@ -87,7 +104,7 @@ def results_stalled(unsettled: int, past_deadline: int) -> bool:
 
 
 def get_status(date: str) -> dict:
-    res = requests.get(HEALTH_URL, params={'api_key': API_KEY, 'date': date}, timeout=60)
+    res = api_retry.request('GET', HEALTH_URL, label=f'状態の取得 {date}', params={'api_key': API_KEY, 'date': date}, timeout=60)
     res.raise_for_status()
     return res.json()
 
@@ -147,7 +164,8 @@ def record(date: str, check: str, status: str, detail: str, action: bool) -> Non
     # [2026-12-13] 記録に失敗しても止めない(blocked が受け付けの一覧に無く 400 になり、それより後のチェックと
     # 自動の取り直しが動かなかった)。失敗はログに残し、最後にジョブを失敗で終える
     try:
-        requests.post(HEALTH_URL, params={'api_key': API_KEY}, timeout=60, json={
+        # [2026-12-15] 5xx・接続の失敗なら少し待って1回だけ送り直す(api_retry.py)
+        api_retry.request('POST', HEALTH_URL, label=f'記録 {date} {check}', params={'api_key': API_KEY}, timeout=60, json={
             'date': date, 'check': check, 'status': status, 'detail': detail, 'action': action,
         }).raise_for_status()
     except Exception as e:
@@ -231,8 +249,24 @@ def main() -> int:
         if expected is not None:
             have = set(s['venues_with_entries'])
             missing = [v for v in expected if v not in have]
-            problem = f'出走表なし {len(missing)}場({"・".join(missing)})/ 開催{len(expected)}場' if missing else None
-            handle(today, 'racelist', problem, 'racelist', None, prev.get((today, 'racelist')), now)
+            # [2026-12-15] 公式の出走表(1R)が「データなし」の場は数えない。公式の開催場の一覧には、夕方から
+            # 翌日開催の場が出ることがある(12/14 の大村。その日のレースは無く、出走表のページは全R データなし)
+            nodata = []
+            try:
+                for v in missing:
+                    if not official_racelist_has_data(JCD_OF.get(v, ''), now.strftime('%Y%m%d')):
+                        nodata.append(v)
+            except BlockedError:
+                official_unavailable(today, 'racelist', '公式の出走表', streak)
+                missing = None
+            if missing is not None:
+                if nodata:
+                    print(f'  [{today} racelist] 公式の出走表(1R)がデータなしの場は数えない: {"・".join(nodata)}')
+                missing = [v for v in missing if v not in nodata]
+                n_open = len(expected) - len(nodata)
+                problem = (f'出走表なし {len(missing)}場({"・".join(missing)})/ 開催{n_open}場'
+                           + (f'(公式の出走表なし {"・".join(nodata)} を除く)' if nodata else '')) if missing else None
+                handle(today, 'racelist', problem, 'racelist', None, prev.get((today, 'racelist')), now)
 
     # 締切時刻: 8:00 より前 / 21:30 より後(ミッドナイト開催を除く)/ R番号と締切の順が逆(schedule_check_lib.php。2026-12-06〜)。
     # 取り直しでは直らない(公式の値と比べて手で直す)ので、見つかったら即 alert

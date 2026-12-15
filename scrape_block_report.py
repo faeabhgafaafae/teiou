@@ -27,6 +27,8 @@ import sys
 
 import requests
 
+import api_retry
+
 INTERVAL_SEC = 900          # cron-job.org からの起動の間隔(15分)
 END_MARGIN_SEC = 120        # 起動の13分後までに終える(最後の1件・1回の聞き直しのはみ出しで、次の起動の前に収まるように)
 RETRY_DECIDE_BY_SEC = 600   # 起動からこの秒数以内に止まったときだけやり直す(次の起動の5分前)
@@ -93,13 +95,17 @@ def send(kind: str, job: str | None = None, att: int | None = None, force: bool 
     """記録を1行送る。送れなくても止めない。force=True は SCRAPE_BLOCK_REPORT が無くても送る(ヘルスチェック用)"""
     if not (force or enabled()):
         return
+    # [2026-12-15] 応答を確かめ、5xx なら少し待って1回だけ送り直す(api_retry.py)。それでも失敗したらログに残す
     try:
-        requests.post(API_URL, json={'api_key': os.environ.get('API_KEY', ''), 'mode': 'add', 'kind': kind,
-                                     'job': job or job_name(), 'attempt': att or attempt(),
-                                     'run_id': os.environ.get('GITHUB_RUN_ID'), 'region': runner_region(),
-                                     'run_at': run_at_jst()}, timeout=15)
+        res = api_retry.request('POST', API_URL, label='scrape_blocks.php', timeout=15, json={
+            'api_key': os.environ.get('API_KEY', ''), 'mode': 'add', 'kind': kind,
+            'job': job or job_name(), 'attempt': att or attempt(),
+            'run_id': os.environ.get('GITHUB_RUN_ID'), 'region': runner_region(), 'run_at': run_at_jst()})
+        if not res.ok:
+            print(f'[scrape_block_report] 記録を送れませんでした({kind} {job or job_name()}): '
+                  f'{res.status_code} {(res.text or "")[:200]}', flush=True)
     except Exception as e:
-        print(f'[scrape_block_report] 記録を送れませんでした: {e}', flush=True)
+        print(f'[scrape_block_report] 記録を送れませんでした({kind} {job or job_name()}): {e}', flush=True)
 
 
 def on_blocked(url: str) -> None:

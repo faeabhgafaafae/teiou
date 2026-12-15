@@ -40,5 +40,6 @@ try {
 
 } catch (PDOException $e) {
     http_response_code(500);
+    if (function_exists('teiou_note_error')) teiou_note_error($e);
     echo json_encode(['error' => 'データベースエラーが発生しました。']);
 }

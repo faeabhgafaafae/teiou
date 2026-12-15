@@ -29,3 +29,4 @@ composer.lock
 /payouts_*.csv
 /lr_data_v3_full.csv
 /v3_training_output.txt
+logs/

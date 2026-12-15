@@ -66,7 +66,18 @@ jobs:
       - name: config.php生成
         env:
           CONFIG_PHP_CONTENT: ${{ secrets.CONFIG_PHP_CONTENT }}
-        run: printf '%s\n' "$CONFIG_PHP_CONTENT" > config.php
+        run: |
+          printf '%s\n' "$CONFIG_PHP_CONTENT" > config.php
+          # 5xx・PHP の致命的なエラーを logs/ に残す error_capture.php を読み込む1行を足す(2026-12-15〜。
+          # config.php は Secret なので、ここで足す)。?> で終わっていれば PHP に戻してから足す(余分な出力を出さない)
+          if tail -c 64 config.php | tr -d '[:space:]' | grep -q '?>$'; then
+            printf '%s\n' "<?php require_once __DIR__ . '/error_capture.php';" >> config.php
+          else
+            printf '\n%s\n' "require_once __DIR__ . '/error_capture.php';" >> config.php
+          fi
+          # 壊れた config.php は上げない(構文・読み込んだときに何も出力しないこと)
+          php -l config.php
+          php -r 'ob_start(); include "config.php"; $o = ob_get_clean(); if ($o !== "" || !defined("TEIOU_ERROR_CAPTURE")) { fwrite(STDERR, "config.php の読み込みに問題\n"); exit(1); }'
 
       - name: FTPデプロイ
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
