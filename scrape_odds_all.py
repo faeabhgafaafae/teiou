@@ -11,6 +11,7 @@ import sys
 import time
 import signal
 import requests
+import api_retry
 
 from scrape_boatrace import VENUES
 from scrape_live import (
@@ -35,7 +36,7 @@ def _alarm_handler(signum, frame):
 
 
 def get_all_races() -> list:
-    res = requests.get(API_PENDING, params={
+    res = api_retry.request('GET', API_PENDING, label='get_pending_races.php', params={
         'api_key': API_KEY,
         'all':     '1',
     }, timeout=15)

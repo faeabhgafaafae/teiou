@@ -119,6 +119,33 @@ final class HealthCheckTest extends TestCase
         $this->assertSame('ok', hc_list($pdo, '2026-11-05')[0]['status']);
     }
 
+    /** 2026-12-15 送り直し(api_retry.py)で同じ記録が2回届いても、再実行の回数を2回数えない */
+    public function test_record_ignores_a_resent_record(): void
+    {
+        $pdo = $this->db();
+        $id = str_repeat('a1', 16);
+        hc_record($pdo, '2026-12-15', 'odds', 'retrying', '再実行', true, '2026-12-15 14:00:00', $id);
+        hc_record($pdo, '2026-12-15', 'odds', 'retrying', '再実行', true, '2026-12-15 14:00:50', $id);   // 送り直しの2回目
+        $row = hc_list($pdo, '2026-12-15')[0];
+        $this->assertSame(1, (int)$row['attempts']);
+        $this->assertSame('2026-12-15 14:00:00', $row['updated_at']);
+        hc_record($pdo, '2026-12-15', 'odds', 'retrying', '2回目', true, '2026-12-15 15:00:00', str_repeat('b2', 16));
+        $this->assertSame(2, (int)hc_list($pdo, '2026-12-15')[0]['attempts'], '別の記録は数える');
+        hc_record($pdo, '2026-12-15', 'odds', 'retrying', '印なし', true, '2026-12-15 16:00:00');
+        hc_record($pdo, '2026-12-15', 'odds', 'retrying', '印なし', true, '2026-12-15 16:00:01', 'bad id');
+        $this->assertSame(4, (int)hc_list($pdo, '2026-12-15')[0]['attempts'], '印が無い・不正なら今までどおり毎回数える');
+    }
+
+    public function test_old_health_table_gets_the_send_id_column(): void
+    {
+        $pdo = $this->db();
+        $pdo->exec("CREATE TABLE health_checks (check_date DATE NOT NULL, check_name VARCHAR(20) NOT NULL, status VARCHAR(10) NOT NULL,
+                    attempts INT NOT NULL DEFAULT 0, detail TEXT, last_action_at DATETIME NULL, updated_at DATETIME NOT NULL,
+                    PRIMARY KEY (check_date, check_name))");
+        hc_record($pdo, '2026-12-15', 'odds', 'ok', '', false, '2026-12-15 14:00:00', str_repeat('c3', 16));
+        $this->assertSame(str_repeat('c3', 16), hc_list($pdo, '2026-12-15')[0]['last_send_id']);
+    }
+
     public function test_batch_dispatch_and_double_run_safety(): void
     {
         $yml = $this->src('.github/workflows/boatrace.yml');
@@ -139,7 +166,7 @@ final class HealthCheckTest extends TestCase
         $this->assertStringContainsString("'unsettled_races'", $this->src('health_check.php'));
 
         foreach (['scrape_racelist.py', 'scrape_boatrace.py'] as $f) {
-            $this->assertStringContainsString('SEND_RETRY_WAITS', $this->src($f), "$f: 送信の再試行");
+            $this->assertStringContainsString("api_retry.request('POST', API_URL", $this->src($f), "$f: 送信の再試行(api_retry.py)");
         }
         $this->assertStringContainsString('refresh_odds(', $this->src('pregenerate_upcoming.py'), '生成前にオッズを取得');
         $this->assertStringContainsString('hc_list(', $this->src('admin.php'), '管理画面にヘルスチェックの警告');

@@ -173,4 +173,27 @@ final class ScrapeBlocksTest extends TestCase
             $this->assertStringContainsString('boatrace_http.abort_after_blocks = 1', file_get_contents(dirname(__DIR__) . '/' . $f), $f);
         }
     }
+
+    /** 2026-12-15 送り直し(api_retry.py)で同じ記録が2回届いたら、2回目は残さない */
+    public function testResentRecordIsStoredOnce(): void
+    {
+        $in = ['kind' => 'blocked', 'job' => 'scrape_live', 'attempt' => 1, 'run_id' => '1', 'send_id' => str_repeat('d4', 16)];
+        $this->assertNull(scrape_blocks_add($this->pdo, $in, '2026-12-15 10:00:00'));
+        $this->assertNull(scrape_blocks_add($this->pdo, $in, '2026-12-15 10:00:20'));
+        $this->assertNull(scrape_blocks_add($this->pdo, ['send_id' => str_repeat('e5', 16)] + $in, '2026-12-15 10:00:30'));
+        $this->assertNull(scrape_blocks_add($this->pdo, ['send_id' => null] + $in, '2026-12-15 10:00:40'));
+        $n = (int)$this->pdo->query('SELECT COUNT(*) FROM scrape_blocks')->fetchColumn();
+        $this->assertSame(3, $n, '同じ send_id の2回目だけ残さない(別の印・印なしは残す)');
+    }
+
+    public function testOldTableGetsTheSendIdColumn(): void
+    {
+        $this->pdo->exec('CREATE TABLE scrape_blocks (id INTEGER PRIMARY KEY AUTOINCREMENT, date DATE NOT NULL, at DATETIME NOT NULL,
+                          job VARCHAR(32) NOT NULL, attempt INT NOT NULL, kind VARCHAR(16) NOT NULL, run_id VARCHAR(24) NULL,
+                          region VARCHAR(32) NULL)');
+        $in = ['kind' => 'blocked', 'job' => 'scrape_live', 'attempt' => 1, 'send_id' => str_repeat('f6', 16)];
+        $this->assertNull(scrape_blocks_add($this->pdo, $in, '2026-12-15 10:00:00'));
+        $this->assertNull(scrape_blocks_add($this->pdo, $in, '2026-12-15 10:00:20'));
+        $this->assertSame(1, (int)$this->pdo->query('SELECT COUNT(*) FROM scrape_blocks')->fetchColumn());
+    }
 }

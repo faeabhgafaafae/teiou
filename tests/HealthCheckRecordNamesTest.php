@@ -44,7 +44,7 @@ final class HealthCheckRecordNamesTest extends TestCase
     public function testRecordFailureDoesNotStopTheRun(): void
     {
         $py = self::src('healthcheck.py');
-        $this->assertMatchesRegularExpression('/def record\(.*?try:\s*\n(?:\s*#[^\n]*\n)?\s*api_retry\.request\(\'POST\', HEALTH_URL.*?except Exception as e:.*?RECORD_ERRORS\.append/s', $py);
+        $this->assertMatchesRegularExpression('/def record\(.*?try:\s*\n(?:\s*#[^\n]*\n)*\s*api_retry\.request\(\'POST\', HEALTH_URL.*?except Exception as e:.*?RECORD_ERRORS\.append/s', $py);
         $this->assertStringContainsString('return 1 if (ALERTS or RECORD_ERRORS) else 0', $py);
     }
 }

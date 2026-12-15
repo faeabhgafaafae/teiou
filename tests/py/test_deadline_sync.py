@@ -29,6 +29,8 @@ def fixture(name):
 
 
 class Resp:
+    status_code = 200   # api_retry.request が応答の番号を見る(2026-12-15〜)
+
     def __init__(self, text='', data=None):
         self.text = text
         self._data = data or {}

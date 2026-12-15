@@ -43,12 +43,23 @@ class RecordTest(unittest.TestCase):
         self.assertTrue(any('[RECORD ERROR] 2026-12-13 blocked ok の記録に失敗' in s and 'check が不正' in s for s in logs))
 
     def test_connection_error_is_logged_and_does_not_raise(self):
-        with mock.patch.object(hc.requests, 'post', side_effect=requests.ConnectionError('down')) as post,              mock.patch.object(hc.api_retry.time, 'sleep'), \
-             mock.patch('builtins.print'):
+        with mock.patch.object(hc.requests, 'post', side_effect=requests.ConnectionError('down')) as post,              mock.patch.object(hc.api_retry.time, 'sleep') as sleep,              mock.patch.object(hc, 'RETRY_UNTIL', None),              mock.patch('builtins.print'):
             hc.record('2026-12-13', 'racelist', 'alert', 'x', False)
         self.assertEqual(hc.RECORD_ERRORS, ['2026-12-13 racelist alert: down'])
-        self.assertEqual(post.call_count, 2, '接続の失敗は1回だけ送り直す')
+        self.assertEqual(post.call_count, 4, '接続の失敗は 5秒・15秒・30秒待って送り直す(2026-12-15〜)')
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [5, 15, 30])
+        ids = {c.kwargs['json']['send_id'] for c in post.call_args_list}
+        self.assertEqual(len(ids), 1, '送り直しでも同じ send_id(サーバーが2回目を無視する)')
+        self.assertRegex(ids.pop(), r'^[0-9a-f]{32}$')
         self.assertEqual(hc.ALERTS, ['2026-12-13 racelist: x'], '警告は記録の成否と関係なく数える')
+
+    def test_retries_stop_at_the_step_budget(self):
+        """ステップの制限(4分)の内側に収める。期限を過ぎていれば送り直さない"""
+        with mock.patch.object(hc.requests, 'post', return_value=_resp(500, 'busy')) as post,              mock.patch.object(hc.api_retry.time, 'sleep') as sleep,              mock.patch.object(hc, 'RETRY_UNTIL', 0.0),              mock.patch('builtins.print'):
+            hc.record('2026-12-13', 'odds', 'ok', '', False)
+        self.assertEqual(post.call_count, 1)
+        sleep.assert_not_called()
+        self.assertEqual(len(hc.RECORD_ERRORS), 1)
 
     def test_success_records_nothing(self):
         with mock.patch.object(hc.requests, 'post', return_value=_resp(200, '{"ok": true}')), \

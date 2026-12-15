@@ -18,6 +18,7 @@ import requests
 from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
 from boatrace_http import BROWSER_HEADERS, SESSION, BlockedError, fetch, make_session  # noqa: F401
+import api_retry
 import deadline_sync
 
 # ─── 設定 ──────────────────────────────────────────────
@@ -237,31 +238,29 @@ def scrape_beforeinfo(jcd: str, rno: int, hd: str):
     return result
 
 
-SEND_RETRY_WAITS = [3, 10]   # 送信失敗時の再試行の待ち秒数(計3回送信)
+# 送り直しの期限(time.monotonic())。scrape_live.py の main() が、その起動の予算の終わりに合わせる。None なら期限なし
+RETRY_UNTIL = None
 
 
 def send_data(data: dict) -> bool:
-    """自サイトの API へ送信する。通信エラー・JSON 以外の応答は再試行する。
-    API がエラーを JSON で返した場合(入力不正など)は再試行しない。"""
-    for attempt in range(len(SEND_RETRY_WAITS) + 1):
-        try:
-            res = requests.post(API_URL, json={
-                'api_key': API_KEY,
-                'data':    data,
-            }, timeout=30)
-            result = res.json()
-            if result.get('error'):
-                print(f'    [API ERROR] {result["error"]}')
-                return False
-            print(f'    → 登録OK')
-            deadline_sync.note_schedule(data.get('date'), data.get('venue'), result.get('schedule'))
-            return True
-        except Exception as e:
-            if attempt < len(SEND_RETRY_WAITS):
-                print(f'    [SEND ERROR] {e} → {SEND_RETRY_WAITS[attempt]}秒後に再試行', end=' ')
-                time.sleep(SEND_RETRY_WAITS[attempt])
-            else:
-                print(f'    [SEND ERROR] {e}')
+    """自サイトの API へ送信する。5xx・通信エラー・JSON 以外の応答は、待ち時間を伸ばしながら送り直す
+    (api_retry.py。5秒・15秒・30秒。2026-12-15〜。以前は 3秒・10秒)。直前情報は上書き(UPDATE)なので2回届いても重複しない。
+    API がエラーを JSON で返した場合(入力不正など)は送り直さない。"""
+    try:
+        res = api_retry.request('POST', API_URL, label=f"import_beforeinfo.php {data.get('venue')} {data.get('race_no')}R",
+                                until=RETRY_UNTIL, need_json=True, json={
+            'api_key': API_KEY,
+            'data':    data,
+        }, timeout=30)
+        result = res.json()
+        if result.get('error'):
+            print(f'    [API ERROR] {result["error"]}')
+            return False
+        print(f'    → 登録OK')
+        deadline_sync.note_schedule(data.get('date'), data.get('venue'), result.get('schedule'))
+        return True
+    except Exception as e:
+        print(f'    [SEND ERROR] {e}')
     return False
 
 

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""api_retry.py: こちらのサーバーへの記録は 5xx・接続の失敗なら1回だけ送り直す(2026-12-15〜)"""
+"""api_retry.py: こちらのサーバーへの送信は、5xx・接続の失敗なら 5秒・15秒・30秒待って送り直す(2026-12-15〜)。
+共有の DB サーバーの混雑(docs/server_500_20261215.md)が引くのを待って取り直す"""
 import os
 import sys
 import unittest
@@ -30,18 +31,29 @@ class ApiRetryTest(unittest.TestCase):
         self.print = q.start()
         self.addCleanup(q.stop)
 
-    def test_5xx_then_ok(self):
-        with mock.patch.object(requests, 'post', side_effect=[_res(500, '{"error":"DB接続失敗"}'), _res(200)]) as post:
-            r = api_retry.request('POST', 'https://x/a.php', json={'k': 1}, timeout=5)
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(post.call_count, 2)
-        self.sleep.assert_called_once_with(api_retry.RETRY_WAIT_SEC)
-        self.assertIn('DB接続失敗', str(self.print.call_args_list[0]), '1回目の失敗の中身をログに残す')
+    def logs(self) -> str:
+        return ' '.join(str(c) for c in self.print.call_args_list)
 
-    def test_two_5xx_returns_the_second_response(self):
-        with mock.patch.object(requests, 'get', side_effect=[_res(500), _res(503)]) as get:
-            r = api_retry.request('GET', 'https://x/a.php', timeout=5)
-        self.assertEqual((r.status_code, get.call_count), (503, 2), '送り直しは1回だけ')
+    def waits(self) -> list:
+        return [c.args[0] for c in self.sleep.call_args_list]
+
+    def test_waits_grow_until_the_server_answers(self):
+        seq = [_res(500, '{"error":"DB接続失敗"}'), _res(503), _res(200)]
+        with mock.patch.object(requests, 'post', side_effect=seq) as post:
+            r = api_retry.request('POST', 'https://x/a.php', label='a.php', json={'k': 1}, timeout=5)
+        self.assertEqual((r.status_code, post.call_count), (200, 3))
+        self.assertEqual(self.waits(), [5, 15])
+        self.assertIn('DB接続失敗', self.logs(), '失敗の中身をログに残す')
+        self.assertIn('a.php は 2回目の送り直しで成功', self.logs(), '送り直しで救えた回数を数えられる')
+        for c in post.call_args_list:
+            self.assertEqual(c.kwargs, {'json': {'k': 1}, 'timeout': 5}, '毎回同じ中身を送る')
+
+    def test_gives_up_after_three_retries_and_returns_the_last_response(self):
+        with mock.patch.object(requests, 'get', side_effect=[_res(500)] * 3 + [_res(503, 'busy')]) as get:
+            r = api_retry.request('GET', 'https://x/a.php', label='a.php', timeout=5)
+        self.assertEqual((r.status_code, get.call_count), (503, 4))
+        self.assertEqual(self.waits(), [5, 15, 30])
+        self.assertIn('a.php は送り直しても失敗(503 busy)', self.logs())
 
     def test_4xx_is_not_retried(self):
         with mock.patch.object(requests, 'post', return_value=_res(400)) as post:
@@ -49,21 +61,70 @@ class ApiRetryTest(unittest.TestCase):
         self.assertEqual((r.status_code, post.call_count), (400, 1))
         self.sleep.assert_not_called()
 
-    def test_connection_error_is_retried_once_then_raises(self):
-        with mock.patch.object(requests, 'post', side_effect=requests.ConnectionError('reset')) as post:
-            with self.assertRaises(requests.ConnectionError):
-                api_retry.request('POST', 'https://x/a.php')
-        self.assertEqual(post.call_count, 2)
+    def test_connection_error_and_timeout_are_retried_then_raised(self):
+        for exc in (requests.ConnectionError('reset'), requests.Timeout('slow')):
+            self.sleep.reset_mock()
+            with mock.patch.object(requests, 'post', side_effect=exc) as post:
+                with self.assertRaises(type(exc)):
+                    api_retry.request('POST', 'https://x/a.php')
+            self.assertEqual(post.call_count, 4, type(exc).__name__)
 
-    def test_block_report_logs_a_failed_send(self):
+    def test_until_stops_retrying_when_the_job_budget_runs_out(self):
+        with mock.patch.object(api_retry.time, 'monotonic', return_value=100.0), \
+             mock.patch.object(requests, 'get', return_value=_res(500)) as get:
+            r = api_retry.request('GET', 'https://x/a.php', until=110.0)   # 5秒は待てるが 15秒は待てない
+        self.assertEqual((r.status_code, get.call_count), (500, 2))
+        self.assertEqual(self.waits(), [5])
+        self.assertIn('時間が足りないので送り直さない', self.logs())
+
+    def test_keep_going_false_stops_retrying(self):
+        """締切を過ぎたら予想・買い目の作り直しを送り直さない"""
+        alive = iter([True, False])
+        with mock.patch.object(requests, 'get', return_value=_res(500)) as get:
+            api_retry.request('GET', 'https://x/api_predict.php', keep_going=lambda: next(alive))
+        self.assertEqual(get.call_count, 2)
+        self.assertIn('送り直しの条件を外れたので送り直さない', self.logs())
+
+    def test_need_json_retries_an_html_error_page(self):
+        with mock.patch.object(requests, 'post', side_effect=[_res(200, '<html>Service Unavailable</html>'),
+                                                              _res(200, '{"ok": 1}')]) as post:
+            r = api_retry.request('POST', 'https://x/a.php', need_json=True)
+        self.assertEqual((r.json(), post.call_count), ({'ok': 1}, 2))
+
+    def test_without_need_json_html_is_returned_as_is(self):
+        with mock.patch.object(requests, 'post', return_value=_res(200, '<html></html>')) as post:
+            api_retry.request('POST', 'https://x/a.php')
+        self.assertEqual(post.call_count, 1)
+
+    def test_block_report_logs_a_failed_send_with_the_same_send_id(self):
         with mock.patch.dict(os.environ, {'SCRAPE_BLOCK_REPORT': '1', 'API_KEY': 'k'}), \
              mock.patch.object(sbr, 'runner_region', return_value='us-west-2'), \
              mock.patch.object(sbr, 'run_at_jst', return_value=None), \
-             mock.patch.object(requests, 'post', side_effect=[_res(500), _res(500, 'boom')]) as post:
+             mock.patch.object(requests, 'post', side_effect=[_res(500), _res(500), _res(500, 'boom')]) as post:
             sbr.send('recovered', 'fetch_results_live', 2)
-        self.assertEqual(post.call_count, 2)
-        logs = ' '.join(str(c) for c in self.print.call_args_list)
-        self.assertIn('記録を送れませんでした(recovered fetch_results_live): 500 boom', logs)
+        self.assertEqual(post.call_count, 3, 'ジョブの終わりぎわにも呼ぶので 5秒・15秒の2回まで')
+        self.assertEqual(self.waits(), [5, 15])
+        self.assertIn('記録を送れませんでした(recovered fetch_results_live): 500 boom', self.logs())
+        ids = {c.kwargs['json']['send_id'] for c in post.call_args_list}
+        self.assertEqual(len(ids), 1, '送り直しでも同じ send_id(サーバーが2回目を残さない)')
+
+
+class CallersUseRetryTest(unittest.TestCase):
+    """GitHub Actions からこちらの API を呼ぶ所は、すべて api_retry.request を通す"""
+    CALLERS = ['fetch_results_live.py', 'pregenerate_upcoming.py', 'scrape_live.py', 'scrape_boatrace.py',
+               'scrape_racelist.py', 'scrape_odds_all.py', 'download_results.py', 'backfill_beforeinfo.py',
+               'backfill_odds_from_gap.py', 'generate_strategies_for_date.py', 'check_export_csv.py',
+               'healthcheck.py', 'scrape_block_report.py']
+
+    def test_no_direct_requests_to_our_api(self):
+        import re
+        root = os.path.join(HERE, '..', '..')
+        for f in self.CALLERS:
+            src = open(os.path.join(root, f), encoding='utf-8').read()
+            # requests.get/post で URL の変数を直接呼んでいる所(公式サイトの取得は boatrace_http.fetch)
+            direct = [m.group(0) for m in re.finditer(r'requests\.(get|post)\((\w+)', src)]
+            self.assertEqual(direct, [], f)
+            self.assertIn('api_retry.request(', src, f)
 
 
 if __name__ == '__main__':

@@ -23,6 +23,7 @@ import argparse
 import requests
 from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
+import api_retry
 from boatrace_http import BROWSER_HEADERS, SESSION, BlockedError, fetch, make_session  # noqa: F401
 
 # ─── 設定 ──────────────────────────────────────────────
@@ -102,7 +103,8 @@ def send_grades(hd: str) -> bool:
     try:
         grades = {VENUES.get(j, j): v for j, v in get_venue_grades(hd).items()}
         date_str = f'{hd[:4]}-{hd[4:6]}-{hd[6:]}'
-        res = requests.post(API_GRADES, json={'api_key': API_KEY, 'date': date_str, 'grades': grades}, timeout=30)
+        res = api_retry.request('POST', API_GRADES, label='import_grades.php', need_json=True,
+                                json={'api_key': API_KEY, 'date': date_str, 'grades': grades}, timeout=30)
         print(f'  グレード: {len(grades)}場 → {res.json()}')
         return True
     except Exception as e:
@@ -292,35 +294,29 @@ def parse_player_profile(td):
     return name, grade, branch
 
 
-SEND_RETRY_WAITS = [3, 10]   # 送信失敗時の再試行の待ち秒数(計3回送信)
-
-
 def send_data(data: dict) -> bool:
-    """自サイトの API へ送信する。通信エラー・JSON 以外の応答(2026-10-22 の全件失敗)は再試行する。
-    API がエラーを JSON で返した場合(入力不正など)は再試行しない。"""
-    for attempt in range(len(SEND_RETRY_WAITS) + 1):
-        try:
-            res = requests.post(API_URL, json={
-                'api_key': API_KEY,
-                'data':    data,
-            }, timeout=15)
-            result = res.json()
-            if result.get('error'):
-                print(f'    [API ERROR] {result["error"]}')
-                return False
-            n_err = len(result.get('errors') or [])
-            print(f'    → {result.get("ok", 0)}件登録' + (f' / {n_err}件失敗' if n_err else ''))
-            for w in result.get('schedule_warnings') or []:
-                print(f'    [締切時刻の確認] {w}')
-            for p in result.get('auto_registered') or []:
-                print(f'    [選手マスタに自動登録] {p.get("player_id")} {p.get("name")} {p.get("grade") or ""} {p.get("branch") or ""}')
-            return True
-        except Exception as e:
-            if attempt < len(SEND_RETRY_WAITS):
-                print(f'    [SEND ERROR] {e} → {SEND_RETRY_WAITS[attempt]}秒後に再試行', end=' ')
-                time.sleep(SEND_RETRY_WAITS[attempt])
-            else:
-                print(f'    [SEND ERROR] {e}')
+    """自サイトの API へ送信する。5xx・通信エラー・JSON 以外の応答(2026-10-22 の全件失敗)は、待ち時間を伸ばしながら
+    送り直す(api_retry.py。5秒・15秒・30秒。2026-12-15〜。以前は 3秒・10秒)。出走表は上書き(ON DUPLICATE KEY UPDATE)
+    なので2回届いても重複しない。API がエラーを JSON で返した場合(入力不正など)は送り直さない。"""
+    try:
+        res = api_retry.request('POST', API_URL, label=f"import_racelist.php {data.get('venue')} {data.get('race_no')}R",
+                                need_json=True, json={
+            'api_key': API_KEY,
+            'data':    data,
+        }, timeout=15)
+        result = res.json()
+        if result.get('error'):
+            print(f'    [API ERROR] {result["error"]}')
+            return False
+        n_err = len(result.get('errors') or [])
+        print(f'    → {result.get("ok", 0)}件登録' + (f' / {n_err}件失敗' if n_err else ''))
+        for w in result.get('schedule_warnings') or []:
+            print(f'    [締切時刻の確認] {w}')
+        for p in result.get('auto_registered') or []:
+            print(f'    [選手マスタに自動登録] {p.get("player_id")} {p.get("name")} {p.get("grade") or ""} {p.get("branch") or ""}')
+        return True
+    except Exception as e:
+        print(f'    [SEND ERROR] {e}')
     return False
 
 

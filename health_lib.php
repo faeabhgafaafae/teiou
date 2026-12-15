@@ -166,25 +166,37 @@ function hc_ensure_table(PDO $pdo): void {
         detail         TEXT,
         last_action_at DATETIME    NULL,
         updated_at     DATETIME    NOT NULL,
+        last_send_id   VARCHAR(32) NULL,
         PRIMARY KEY (check_date, check_name)
     )");
+    // 2026-12-15 last_send_id(送り直しの2回目を無視する印)を追加。既にあるテーブルには列を足す
+    try {
+        $has = $pdo->query('SELECT last_send_id FROM health_checks LIMIT 0') !== false;
+    } catch (PDOException $e) {
+        $has = false;
+    }
+    if (!$has) $pdo->exec('ALTER TABLE health_checks ADD COLUMN last_send_id VARCHAR(32) NULL');
 }
 
 /**
  * 1件記録する。status: ok / retrying(再実行した) / alert(再実行しても直らない) / pending(時刻前で未判定)
  * $action=true のときは attempts を1増やし last_action_at を更新。ok なら attempts をそのまま残す。
  */
-function hc_record(PDO $pdo, string $date, string $check, string $status, string $detail, bool $action, string $now): void {
+function hc_record(PDO $pdo, string $date, string $check, string $status, string $detail, bool $action, string $now,
+                   ?string $send_id = null): void {
     hc_ensure_table($pdo);
-    $st = $pdo->prepare('SELECT attempts, last_action_at FROM health_checks WHERE check_date = ? AND check_name = ?');
+    $send_id = $send_id !== null && preg_match('/^[0-9a-f]{32}$/', $send_id) ? $send_id : null;
+    $st = $pdo->prepare('SELECT attempts, last_action_at, last_send_id FROM health_checks WHERE check_date = ? AND check_name = ?');
     $st->execute([$date, $check]);
-    $cur = $st->fetch(PDO::FETCH_ASSOC) ?: ['attempts' => 0, 'last_action_at' => null];
+    $cur = $st->fetch(PDO::FETCH_ASSOC) ?: ['attempts' => 0, 'last_action_at' => null, 'last_send_id' => null];
+    // 2026-12-15 送り直し(api_retry.py)で同じ記録が2回届いたら、2回目は何もしない(attempts を2回数えない)
+    if ($send_id !== null && $cur['last_send_id'] === $send_id) return;
     $attempts = (int)$cur['attempts'] + ($action ? 1 : 0);
     $last     = $action ? $now : $cur['last_action_at'];
     $pdo->prepare('DELETE FROM health_checks WHERE check_date = ? AND check_name = ?')->execute([$date, $check]);
-    $pdo->prepare('INSERT INTO health_checks (check_date, check_name, status, attempts, detail, last_action_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$date, $check, $status, $attempts, $detail, $last, $now]);
+    $pdo->prepare('INSERT INTO health_checks (check_date, check_name, status, attempts, detail, last_action_at, updated_at, last_send_id)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$date, $check, $status, $attempts, $detail, $last, $now, $send_id]);
 }
 
 /** $from 以降の記録(新しい日付順) */

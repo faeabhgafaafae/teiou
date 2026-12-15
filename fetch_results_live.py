@@ -23,6 +23,7 @@ import time
 import requests
 from bs4 import BeautifulSoup
 
+import api_retry
 import boatrace_http
 import deadline_sync
 from boatrace_http import fetch
@@ -152,8 +153,15 @@ def parse_raceresult(html: str) -> dict:
             'refund_lanes': sorted(set(refund_lanes))}
 
 
+# 送り直し(api_retry.py)の期限(time.monotonic())。main() がこの起動の予算の終わりに合わせる
+RETRY_UNTIL: float | None = None
+
+
 def api(payload: dict) -> dict:
-    res = requests.post(API_LIVE, json={'api_key': API_KEY, **payload}, timeout=30)
+    # [2026-12-15] 500・接続の失敗は待ち時間を伸ばしながら送り直す(共有の DB サーバーの混雑。docs/server_500_20261215.md)。
+    # 取込み(import)は上書きなので2回届いても重複しない
+    res = api_retry.request('POST', API_LIVE, label=f"live_results.php {payload.get('mode')}", until=RETRY_UNTIL,
+                            json={'api_key': API_KEY, **payload}, timeout=30)
     res.raise_for_status()
     data = res.json()
     if data.get('error'):
@@ -170,8 +178,9 @@ def sync_deadline(r: dict, html: str) -> None:
         mine = deadlines.get(int(r['race_no']))
         if not mine or mine == str(r.get('scheduled_time') or '')[:5]:
             return
-        res = requests.post(API_SCHEDULE, json={'api_key': API_KEY, 'mode': 'apply', 'date': r['date'], 'venue': r['venue'],
-                                                'deadlines': deadlines, 'source': 'raceresult'}, timeout=30)
+        res = api_retry.request('POST', API_SCHEDULE, label='import_schedule.php', until=RETRY_UNTIL, need_json=True,
+                                json={'api_key': API_KEY, 'mode': 'apply', 'date': r['date'], 'venue': r['venue'],
+                                      'deadlines': deadlines, 'source': 'raceresult'}, timeout=30)
         body = res.json()
         for c in (body.get('changes') or []):
             print(f"    [締切の変更] {r['venue']} {c.get('race_no')}R {c.get('old')} → {c.get('new')}")
@@ -231,6 +240,8 @@ def main():
     stats = {'requests': 0, 'imported': 0, 'not_yet': 0, 'cancelled': 0, 'error': 0}
     start = time.monotonic()
     stop_at = start + LOOP_BUDGET_SEC
+    global RETRY_UNTIL
+    RETRY_UNTIL = stop_at + 30   # 予算の終わりから30秒まで(ジョブの制限 15分の内側)
     while True:
         try:
             one_round(stats, stop_at)

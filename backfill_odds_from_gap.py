@@ -15,6 +15,7 @@ import sys
 import time
 import signal
 import requests
+import api_retry
 
 from scrape_live import (
     API_PENDING, API_KEY, SLEEP_SEC,
@@ -38,7 +39,7 @@ def _alarm_handler(signum, frame):
 
 
 def get_gap_races() -> list:
-    res = requests.get(API_GAP_RACES, params={'api_key': API_KEY}, timeout=15)
+    res = api_retry.request('GET', API_GAP_RACES, label='get_gap_races.php', params={'api_key': API_KEY}, timeout=15)
     res.raise_for_status()
     data = res.json()
     if 'error' in data:
@@ -47,7 +48,7 @@ def get_gap_races() -> list:
 
 
 def trigger_payout_recalc() -> dict:
-    res = requests.post(API_BACKFILL_PAY, json={'api_key': API_KEY}, timeout=120)
+    res = api_retry.request('POST', API_BACKFILL_PAY, label='backfill_payout.php', json={'api_key': API_KEY}, timeout=120)
     res.raise_for_status()
     return res.json()
 

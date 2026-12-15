@@ -10,6 +10,7 @@ import_beforeinfo.php の COALESCE UPDATE で NULL のみを安全に埋める
 """
 
 import os, sys, re, time, random, argparse, requests
+import api_retry
 from datetime import date, timedelta
 from urllib.parse import quote
 from bs4 import BeautifulSoup
@@ -243,7 +244,7 @@ def scrape_beforeinfo(jcd: str, rno: int, hd: str) -> dict | None:
 def send_beforeinfo(data: dict) -> tuple[bool, int]:
     """import_beforeinfo.php に送信。(success, ok_count) を返す"""
     try:
-        res = requests.post(API_BEFOREINFO, json={
+        res = api_retry.request('POST', API_BEFOREINFO, label='import_beforeinfo.php', need_json=True, json={
             'api_key': API_KEY,
             'data':    data,
         }, timeout=20)
@@ -267,7 +268,7 @@ def get_active_races(date_str: str) -> dict[str, list[int]]:
     for venue, jcd in VENUES_JCD.items():
         url = f'{API_BASE}/api_races.php?date={date_str}&venue={quote(venue)}'
         try:
-            r = requests.get(url, timeout=10)
+            r = api_retry.request('GET', url, label='api_races.php', timeout=10)
             data = r.json()
             races = data.get('races', [])
             if races:

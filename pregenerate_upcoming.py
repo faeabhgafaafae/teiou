@@ -26,6 +26,9 @@ import time
 
 import requests
 
+import api_retry
+import scrape_live
+
 from scrape_live import scrape_odds_page, send_odds, VENUE_TO_JCD, ODDS_SLEEP_SEC, mark_deadlines, before_deadline
 
 API_KEY     = os.environ.get('API_KEY', '')
@@ -46,7 +49,8 @@ def write_summary(text: str) -> None:
 
 def upcoming_races(date_str: str) -> list:
     """当日の全レースのうち、締切まで 0〜WINDOW_MIN 分のもの(締切の近い順)"""
-    res = requests.get(API_PENDING, params={'api_key': API_KEY, 'date': date_str, 'all': '1'}, timeout=30)
+    res = api_retry.request('GET', API_PENDING, label='get_pending_races.php', until=scrape_live.RETRY_UNTIL,
+                            params={'api_key': API_KEY, 'date': date_str, 'all': '1'}, timeout=30)
     res.raise_for_status()
     data = res.json()
     if 'error' in data:
@@ -80,20 +84,23 @@ def refresh_odds(date_str: str, venue: str, race_no: int) -> bool:
         return False
 
 
-def generate(date_str: str, venue: str, race_no: int) -> str:
-    """api_predict.php を呼ぶ。'ok' / 'skip'(出走表なし等) / 'error'"""
-    for attempt in range(2):
-        try:
-            res = requests.get(API_PREDICT, params={'date': date_str, 'venue': venue, 'race_no': race_no}, timeout=30)
-            res.raise_for_status()
-            data = res.json()
-            if 'error' in data:
-                print(f'  [{venue}] {race_no}R [SKIP] {data["error"]}')
-                return 'skip'
-            return 'ok'
-        except Exception as e:
-            print(f'  [{venue}] {race_no}R [ERROR] {e}' + (' (再試行)' if attempt == 0 else ''))
-            time.sleep(2)
+def generate(date_str: str, venue: str, race_no: int, race: dict | None = None) -> str:
+    """api_predict.php を呼ぶ。'ok' / 'skip'(出走表なし等) / 'error'
+    [2026-12-15] 500・接続の失敗は 5秒・15秒・30秒待って送り直す(api_retry.py。以前は2秒待って1回)。
+    送り直すのは締切前のあいだだけ(race があれば before_deadline で確かめる)。作り直しは締切前の定時の作り直しと同じなので、
+    2回届いても予想・買い目が二重になることはない(本番と影運用は同じ呼び出しの中で作る)"""
+    try:
+        res = api_retry.request('GET', API_PREDICT, label=f'api_predict.php {venue} {race_no}R', until=scrape_live.RETRY_UNTIL,
+                                keep_going=(lambda: before_deadline(race)) if race is not None else None,
+                                params={'date': date_str, 'venue': venue, 'race_no': race_no}, timeout=30)
+        res.raise_for_status()
+        data = res.json()
+        if 'error' in data:
+            print(f'  [{venue}] {race_no}R [SKIP] {data["error"]}')
+            return 'skip'
+        return 'ok'
+    except Exception as e:
+        print(f'  [{venue}] {race_no}R [ERROR] {e}')
     return 'error'
 
 
@@ -106,6 +113,8 @@ def main() -> int:
     import boatrace_http
     boatrace_http.abort_after_blocks = 1
     date_str = dt.datetime.now(JST).strftime('%Y-%m-%d')
+    # 送り直し(api_retry.py)は予算の終わりから30秒まで(ジョブの制限 8分の内側)。オッズの送信(scrape_live.send_odds)も同じ期限
+    scrape_live.RETRY_UNTIL = time.monotonic() + BUDGET_SEC + 30
     print(f'[pregenerate_upcoming] {date_str} 締切まで0〜{WINDOW_MIN}分のレース')
     races = upcoming_races(date_str)
     print(f'  対象 {len(races)}レース')
@@ -122,7 +131,7 @@ def main() -> int:
             continue
         if refresh_odds(date_str, r['venue'], int(r['race_no'])):
             odds_ok += 1
-        result = generate(date_str, r['venue'], int(r['race_no']))
+        result = generate(date_str, r['venue'], int(r['race_no']), r)
         counts[result] += 1
         print(f'  [{r["venue"]}] {r["race_no"]}R 締切{r["minutes_until_deadline"]}分前 {result}')
         time.sleep(SLEEP_SEC)
