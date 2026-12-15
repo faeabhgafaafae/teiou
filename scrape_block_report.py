@@ -10,6 +10,9 @@ scrape_block_report.py — 公式サイトの 403 で止まった回の記録と
      ジョブがまだ順番待ちに入っていない間なので、やり直しが次の回のジョブを押し出したり置き換えたりしない。
      やり直しの持ち時間は「起動の13分後」まで(次の起動の前に終える)。
 記録(SCRAPE_BLOCK_REPORT=1 のときだけ送る): blocked(1 = 最初のランナー / 2 = やり直し)/ recovered / skipped。
+[2026-12-15] 記録に、その回の起動時刻(run_at、JST)を付ける。サーバーは「同じジョブで続く2回の起動がどちらも
+取れなかった」ときだけ警告にする(scrape_blocks_lib.php)。やり直しのジョブには budget の出力 run_at を LIVE_RUN_AT で渡す。
+ヘルスチェック(healthcheck.py)も自分の 403 を job=healthcheck で送る(force=True)。
 
 コマンド:
   python scrape_block_report.py decide <job>   … 最初のジョブが 403 で止まったあと。retry=true|false を出す(GITHUB_OUTPUT 用)。
@@ -67,14 +70,34 @@ def runner_region() -> str:
     return ''
 
 
-def send(kind: str, job: str | None = None, att: int | None = None) -> None:
-    """記録を1行送る。送れなくても止めない"""
-    if not enabled():
+JST = dt.timezone(dt.timedelta(hours=9))
+
+
+def run_at_jst() -> str | None:
+    """その回の起動時刻(JST 'Y-m-d H:i:s')。LIVE_RUN_AT があればそれ、無ければ GitHub に聞く。分からなければ None"""
+    v = os.environ.get('LIVE_RUN_AT') or ''
+    if len(v) == 19 and v[4] == '-' and v[13] == ':':
+        return v
+    if not (os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_RUN_ID') and os.environ.get('GITHUB_REPOSITORY')):
+        return None
+    try:
+        out = subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+                              '--jq', '.created_at'], capture_output=True, text=True, timeout=30)
+        t = dt.datetime.fromisoformat(out.stdout.strip().replace('Z', '+00:00'))
+        return t.astimezone(JST).strftime('%Y-%m-%d %H:%M:%S')
+    except Exception:
+        return None
+
+
+def send(kind: str, job: str | None = None, att: int | None = None, force: bool = False) -> None:
+    """記録を1行送る。送れなくても止めない。force=True は SCRAPE_BLOCK_REPORT が無くても送る(ヘルスチェック用)"""
+    if not (force or enabled()):
         return
     try:
         requests.post(API_URL, json={'api_key': os.environ.get('API_KEY', ''), 'mode': 'add', 'kind': kind,
                                      'job': job or job_name(), 'attempt': att or attempt(),
-                                     'run_id': os.environ.get('GITHUB_RUN_ID'), 'region': runner_region()}, timeout=15)
+                                     'run_id': os.environ.get('GITHUB_RUN_ID'), 'region': runner_region(),
+                                     'run_at': run_at_jst()}, timeout=15)
     except Exception as e:
         print(f'[scrape_block_report] 記録を送れませんでした: {e}', flush=True)
 
@@ -123,6 +146,8 @@ def main(argv: list) -> int:
     job = argv[2]
     now = dt.datetime.now(dt.timezone.utc)
     created = run_created_at()
+    # 起動時刻はここで分かっているので、記録に付ける run_at をもう一度聞かない
+    os.environ['LIVE_RUN_AT'] = created.astimezone(JST).strftime('%Y-%m-%d %H:%M:%S')
     if argv[1] == 'decide':
         ok = decide(created, now)
         print(f'retry={"true" if ok else "false"}')
@@ -135,6 +160,7 @@ def main(argv: list) -> int:
     ok = b >= RETRY_MIN_BUDGET_SEC
     print(f'budget={b}')
     print(f'run={"true" if ok else "false"}')
+    print(f'run_at={os.environ["LIVE_RUN_AT"]}')
     print(f'[budget] やり直しの持ち時間 {b}秒' + ('' if ok else '(足りないのでやり直さない)'), file=sys.stderr)
     if not ok:
         send('skipped', job, 2)
