@@ -12,6 +12,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/admin_views.php';
 require_once __DIR__ . '/shadow_cal_lib.php';
 require_once __DIR__ . '/odds_snapshot_lib.php';
+require_once __DIR__ . '/shadow_blend_lib.php';   // 混ぜた確率の影運用(docs/blend_odds_20261217.md)
 $AV_PAGE = ['title' => '影運用・締切前オッズ', 'purpose' => '較正済み v3w(実験の案A)の影運用を本番と同じレースで比べた成績と、締切前オッズの保存件数・DB 容量を確認する画面。影運用の予想・買い目は公開ページ・成績・会員の表示には出していない。from/to で期間を指定。'];
 
 header('Content-Type: application/json; charset=utf-8');
@@ -35,6 +36,15 @@ $choice = [];
 foreach ($judge as $i => $j) {
     if (!empty($j['started']) && !empty($judge_eq[$i]['started'])) $choice[] = ['from' => $j['from'], 'to' => $j['to'], 'final' => $j['final']] + shadow_judge_choose($j, $judge_eq[$i]);
 }
+// 混ぜた確率で選んだ版(v3w_blend / v3w_blend_eq)。§5 の判定とは別の条件(docs/blend_odds_20261217.md §6)
+$blend = ['report' => [], 'judge' => []];
+foreach ([SHADOW_BLEND_MODEL, SHADOW_BLEND_EQ_MODEL] as $m) {
+    $blend['report'][$m] = shadow_report($pdo, $from, $to, $m);
+    $blend['judge'][$m]  = shadow_blend_judge($pdo, date('Y-m-d'), $m);
+}
+$jb = $blend['judge'][SHADOW_BLEND_MODEL];
+$blend['final'] = !empty($jb['final']);
+$blend['choice'] = !empty($jb['started']) ? shadow_blend_choose($jb, $blend['judge'][SHADOW_BLEND_EQ_MODEL]) : [];
 $snap   = odds_snapshot_daily_counts($pdo, $from, $to);
 $sizes  = db_table_sizes($pdo);
 
@@ -68,6 +78,7 @@ av_output([
     'shadow_eq' => $report_eq,
     'judge_eq' => $judge_eq,
     'choice' => $choice,
+    'blend' => $blend,
     'odds_snapshots_daily' => $snap,
     'db' => ['total_mb' => round($db_total, 1), 'tables' => $sizes, 'projection' => $proj],
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT, 'shadow_status', $AV_PAGE);
