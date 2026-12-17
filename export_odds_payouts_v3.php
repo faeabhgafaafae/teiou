@@ -12,6 +12,8 @@
  *   ?api_key=xxx&from=...&to=...&mode=strategies             本番の買い目と清算(再現成績との比べ合わせ用。2026-12-06〜)
  *       public = 公開の成績の範囲(リーク込み期間・場の取り違えを除く)、pre_deadline = 締切前に作られた買い目
  *   ?api_key=xxx&from=...&to=...&mode=v3w_pred               本番の v3w の予測確率(predictions_v2。締切後は上書きされない)と保存時刻
+ *   ?api_key=xxx&from=...&to=...&mode=odds_snapshot          締切前オッズの写し(odds_snapshots。pred=買い目を保存した時点、last=締切前の最後。
+ *       2026-12-05 13:01〜)。1行 = 1レース × 種類で、オッズは {"1-2-3":12.3,...} の JSON のまま(回収率を上げる案の下調べ用。2026-12-17〜)
  *
  * オッズは行数が多い(約120組/レース)ため、非バッファクエリで1行ずつ
  * ストリーミング出力しPHPメモリを一定に保つ(共有ホスティング対策)。
@@ -27,10 +29,10 @@ $from = $_GET['from'] ?? '';
 $to   = $_GET['to']   ?? '';
 $mode = $_GET['mode'] ?? '';
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)
-    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies', 'v3w_pred'], true)) {
+    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies', 'v3w_pred', 'odds_snapshot'], true)) {
     http_response_code(400);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies|v3w_pred) は必須です'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies|v3w_pred|odds_snapshot) は必須です'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -126,6 +128,25 @@ if ($mode === 'odds') {
     while ($row = $stmt->fetch()) {
         echo $row['race_id'] . ',' . $row['lane'] . ',' . $row['win_probability'] . ',' . $row['created_at'] . ',' . $row['deadline'] . "
 ";
+    }
+} elseif ($mode === 'odds_snapshot') {
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['race_id', 'kind', 'odds_fetched_at', 'saved_at', 'deadline', 'n_combos', 'odds_json']);
+    try {
+        $stmt = $pdo->prepare("
+            SELECT s.race_id, s.kind, s.odds_fetched_at, s.saved_at, TIMESTAMP(r.date, r.scheduled_time) AS deadline,
+                   s.n_combos, s.odds_json
+            FROM odds_snapshots s
+            JOIN races r ON s.race_id = r.id
+            WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . " AND s.bet_type = '3t'
+        ");
+        $stmt->execute([$from, $to]);
+    } catch (PDOException $e) {
+        $stmt = null;   // odds_snapshots がまだ無い環境では見出しだけ
+    }
+    while ($stmt && ($row = $stmt->fetch())) {
+        fputcsv($out, [$row['race_id'], $row['kind'], $row['odds_fetched_at'], $row['saved_at'], $row['deadline'],
+                       $row['n_combos'], $row['odds_json']]);
     }
 } else { // finish
     echo "race_id,rank,lane\n";
