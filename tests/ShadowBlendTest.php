@@ -116,8 +116,9 @@ final class ShadowBlendTest extends TestCase
 
         // 欠損日の除き方は §5 と同じ
         $m = $this->days();
-        $m['2026-12-25']['settled'] = 30;
-        $this->assertArrayHasKey('2026-12-25', shadow_blend_judge_core($m, 50)['days_excluded']);
+        $d3 = (new DateTime(SHADOW_BLEND_PERIOD[0]))->modify('+4 day')->format('Y-m-d');
+        $m[$d3]['settled'] = 30;
+        $this->assertArrayHasKey($d3, shadow_blend_judge_core($m, 50)['days_excluded']);
     }
 
     public function test_choose(): void
