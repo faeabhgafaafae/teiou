@@ -242,6 +242,23 @@ def scrape_beforeinfo(jcd: str, rno: int, hd: str):
 RETRY_UNTIL = None
 
 
+LAST_RESPONSE = {}   # 直前の send_data が成功したときの応答(締切直前の取り直しが exhibit を読む。prefinal_refetch.py)
+
+
+def note_exhibit(venue, race_no, ex) -> None:
+    """展示が初めて見えた・そろったときにログに出す(計測。prefinal_lib.php の exhibit_watch にも残る)"""
+    if not isinstance(ex, dict):
+        return
+    sec = ex.get('seconds_until_deadline')
+    left = f'締切の{sec / 60:.1f}分前' if isinstance(sec, (int, float)) else '締切不明'
+    if ex.get('newly_seen'):
+        print(f'    [展示が見えた] {venue} {race_no}R {left}(展示タイム{ex.get("exhibit")}艇・ST{ex.get("st")}艇'
+              f' / 前回見えなかった取得 {ex.get("last_empty_at") or "なし"})')
+    if ex.get('newly_complete'):
+        absent = ex.get('absent') or []
+        print(f'    [展示がそろった] {venue} {race_no}R {left}' + (f'(欠場とみなした艇 {absent})' if absent else ''))
+
+
 def send_data(data: dict) -> bool:
     """自サイトの API へ送信する。5xx・通信エラー・JSON 以外の応答は、待ち時間を伸ばしながら送り直す
     (api_retry.py。5秒・15秒・30秒。2026-12-15〜。以前は 3秒・10秒)。直前情報は上書き(UPDATE)なので2回届いても重複しない。
@@ -258,6 +275,9 @@ def send_data(data: dict) -> bool:
             return False
         print(f'    → 登録OK')
         deadline_sync.note_schedule(data.get('date'), data.get('venue'), result.get('schedule'))
+        LAST_RESPONSE.clear()
+        LAST_RESPONSE.update(result)
+        note_exhibit(data.get('venue'), data.get('race_no'), result.get('exhibit'))
         return True
     except Exception as e:
         print(f'    [SEND ERROR] {e}')
