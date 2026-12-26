@@ -9,7 +9,7 @@ require_once __DIR__ . '/model_switch.php';
 require_once __DIR__ . '/model_status_lib.php';
 require_once __DIR__ . '/generate_strategies.php';   // 戦略の定数(TOKKA_POINTS 等)
 
-const ABOUT_FROM = '2026-09-29';   // performance.php の「現行」と同じ集計開始日
+const ABOUT_FROM = '2026-09-29';   // performance.php の「v3w 以降」と同じ集計開始日(12-28〜 の「現行」はまだ日が浅いため)
 $today = date('Y-m-d');
 $stats = [];
 $range = null;

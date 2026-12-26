@@ -5,6 +5,7 @@ require_once __DIR__ . '/generate_strategies.php';
 require_once __DIR__ . '/prediction_guard_lib.php';
 require_once __DIR__ . '/predict_v3_lib.php';
 require_once __DIR__ . '/model_switch.php';
+require_once __DIR__ . '/v3w_cal_lib.php';   // 較正済み v3w(本番の3戦略。2026-12-28〜)
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -260,19 +261,32 @@ try {
     $v3_results = []; // v3w が計算できなくても v2 の予測・戦略(フォールバック)は継続
 }
 
-// 較正済み v3w(比較実験の案A)の影運用(2026-12-05〜。shadow_cal_lib.php)。本番の予想・買い目・表示・応答には使わず、
-// shadow_predictions に別モデル名で保存するだけ。本番の買い目を保存した後に呼ぶ(同じオッズ・同じタイミング)。
-$save_shadow = function () use ($pdo, $race_id, $v3_inputs, $v3_results, $date) {
-    if (!$v3_inputs) return;
+// 較正済み v3w(v3w_cal_lib.php。2026-12-28 のレースから本番の的中特化・バランス・絞り込みの買い目に使う)。
+// 係数は「風速・波高を学習時の中央値に固定した v3w」の確率で推定したため、同じ条件で計算する。
+// 本番の買い目と影運用は、ここで1回だけ計算したものから作る(同じ入力・同じ確率)。
+$cal_v3    = [];
+$cal_model = null;
+if ($v3_inputs) {
+    try {
+        $cal_v3    = PredictV3::score_race($v3_inputs, V3W_CAL_WEATHER);
+        $cal_model = v3w_cal_model_data($cal_v3);
+    } catch (Throwable $e) {
+        $cal_v3 = []; $cal_model = null;   // 作れなければ買い目は v3w で作る(STRATEGY_MODEL_SUBSTITUTE)
+    }
+}
+$strategy_given = $cal_model !== null ? [V3W_CAL_MODEL => $cal_model] : [];
+
+// 影運用(2026-12-05〜。shadow_cal_lib.php)。本番の表示・応答には使わず、shadow_predictions に別モデル名で保存するだけ。
+// 本番の買い目を保存した後に呼ぶ(同じオッズ・同じタイミング)。
+$save_shadow = function () use ($pdo, $race_id, $cal_v3, $v3_results, $date) {
+    if (!$cal_v3 && !$v3_results) return;
     try {
         require_once __DIR__ . '/shadow_cal_lib.php';
         $odds_map = [];
         $os = $pdo->prepare('SELECT combo, odds FROM odds_3t WHERE race_id = ?');
         $os->execute([(int)$race_id]);
         foreach ($os->fetchAll(PDO::FETCH_ASSOC) as $o) $odds_map[$o['combo']] = (float)$o['odds'];
-        // 係数は「風速・波高を学習時の中央値に固定した v3w」の確率で推定したため、同じ条件で計算する
-        $base = PredictV3::score_race($v3_inputs, ['wind_speed' => null, 'wave_height' => null]);
-        $sh = shadow_cal_build($base, $odds_map, $date);
+        $sh = $cal_v3 ? shadow_cal_build($cal_v3, $odds_map, $date) : null;   // 本番の買い目と同じ較正済み v3w の結果から
         if ($sh) {
             shadow_persist($pdo, (int)$race_id, $sh);
             // 均等配分案(買い目は同じ、賭け金だけ各点に均等。docs §5 追記2)
@@ -299,7 +313,7 @@ if (persist_predictions($pdo, (int)$race_id, $scores)) {
         // predictions_v2 保存失敗時は戦略が v2 にフォールバックする(model_ref='v2' で記録される)
     }
     try {
-        generate_and_save_strategies($pdo, (int)$race_id);
+        generate_and_save_strategies($pdo, (int)$race_id, $strategy_given);
     } catch (Exception $e) {
         // strategies テーブル未作成時など非致命的エラーは無視
     }
@@ -320,7 +334,7 @@ if (persist_predictions($pdo, (int)$race_id, $scores)) {
     // (どちらも締切前に保存済みなら各関数が何もしない。結果確定済みなら何もしない)
     if (!race_is_settled($pdo, (int)$race_id)) {
         try { persist_v3_predictions($pdo, (int)$race_id, $v3_results); } catch (Exception $e) {}
-        try { generate_and_save_strategies($pdo, (int)$race_id); } catch (Exception $e) {}
+        try { generate_and_save_strategies($pdo, (int)$race_id, $strategy_given); } catch (Exception $e) {}
         $save_shadow();
     }
     $scores  = overlay_stored_predictions($scores, fetch_stored_predictions($pdo, (int)$race_id));

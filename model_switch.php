@@ -11,16 +11,29 @@
  */
 
 // 戦略 → 買い目生成に使う予測モデル
+//   'v3w_cal_a' = 較正済み v3w(v3w_cal_lib.php)。2026-12-28 のレースから的中特化・バランス・絞り込み
+//                 (影運用の1回目の判定で §5 の a・b・c を満たした。docs/shadow_v3w_cal_20261205.md §6)
 const STRATEGY_MODEL_MAP = [
-    '的中特化' => 'v3w',
-    'バランス' => 'v3w',
-    '一撃重視' => 'v2',   // 2026-10-08 v2 に戻した(design_v3w_postswitch_20261008.md §6)
-    '絞り込み' => 'v3w',
+    '的中特化' => 'v3w_cal_a',
+    'バランス' => 'v3w_cal_a',
+    '一撃重視' => 'v2',   // 2026-10-08 v2 に戻した(design_v3w_postswitch_20261008.md §6)。12-27 の判定でも v2 のまま
+    '絞り込み' => 'v3w_cal_a',
 ];
+// 較正済み v3w を使うレース日の初日。これより前のレースは v3w のまま(デプロイの時刻によらず、
+// 1日のレースが新旧の方式で混ざらないよう、レース日で切り替える)
+const STRATEGY_CAL_A_FROM = '2026-12-28';
+// 指定モデルの予測が無いときに、フォールバック(v2)の前に試すモデル。較正済み v3w が作れないレースは v3w で作る
+const STRATEGY_MODEL_SUBSTITUTE = ['v3w_cal_a' => 'v3w'];
 // 指定モデルの予測が無いレースはこちらで生成する(strategies.model_ref に実際の参照先が残る)
 const STRATEGY_MODEL_FALLBACK = 'v2';
 
-// 画面表示(予測順位・確率・AI解説)に使う予測モデル
+/** レース日に応じた戦略 → 参照モデル(STRATEGY_CAL_A_FROM より前のレースは較正済み v3w を v3w に戻す)。日付不明(null)は現行 */
+function strategy_model_map_for(?string $race_date, array $map = STRATEGY_MODEL_MAP): array {
+    if ($race_date === null || $race_date >= STRATEGY_CAL_A_FROM) return $map;
+    return array_map(fn($m) => $m === 'v3w_cal_a' ? 'v3w' : $m, $map);
+}
+
+// 画面表示(予測順位・確率・AI解説)に使う予測モデル(較正済み v3w への切り替えの範囲外。v3w のまま)
 const PREDICTION_DISPLAY_MODEL = 'v3w';
 
 // 切り替え履歴(レース日基準)。上の定数を変えたら・再集計で判断したらここにも1行足す
@@ -32,6 +45,8 @@ const MODEL_SWITCH_HISTORY = [
      'doc' => 'design_v3w_postswitch_20261008.md'],
     ['date' => '2026-11-04', 'text' => '本番値で再集計(09-30〜11-03)、一撃重視は v2 継続(v3w の優位は本番値で再現されず)。v3w − 1号艇決め打ちは +0.7pt で有意差なし',
      'doc' => 'design_v3w_postswitch_20261104.md'],
+    ['date' => '2026-12-28', 'text' => '的中特化・バランス・絞り込みを v3w → 較正済み v3w(v3w_cal_a)。影運用の1回目の判定(12-06〜12-19)で §5 の a・b・c を満たした。一撃重視は v2 のまま、予測表示は v3w のまま',
+     'doc' => 'docs/shadow_v3w_cal_20261205.md'],
 ];
 // 設計メモ(*.md)は本番にデプロイしない(deploy.yml で除外)ため、管理画面からは GitHub 上のファイルを開く
 const REPO_DOC_BASE_URL = 'https://github.com/faeabhgafaafae/teiou/blob/main/';

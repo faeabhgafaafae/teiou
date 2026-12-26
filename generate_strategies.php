@@ -333,6 +333,11 @@ function build_strategies_hybrid(array $models, array $odds_map,
     foreach ($model_map as $type => $m) {
         $built = $build_for($m);
         $used  = $m;
+        if (($built === null || !isset($built[$type])) && isset(STRATEGY_MODEL_SUBSTITUTE[$m])) {
+            // 較正済み v3w が作れない → v3w(model_switch.php の STRATEGY_MODEL_SUBSTITUTE)
+            $used  = STRATEGY_MODEL_SUBSTITUTE[$m];
+            $built = $build_for($used);
+        }
         if ($built === null || !isset($built[$type])) {   // 指定モデル欠損 → フォールバック
             $built = $build_for($fallback);
             $used  = $fallback;
@@ -354,6 +359,24 @@ function build_strategies_hybrid(array $models, array $odds_map,
  * 'v3w' : predictions_v2 テーブル(シャドウ)。win_probability は 0〜1 で保存済み。
  */
 function _load_model_predictions(PDO $pdo, int $race_id, string $model): ?array {
+    if ($model === 'v3w_cal_a') {
+        // 較正済み v3w。api_predict.php は計算したものを generate_and_save_strategies に直接渡す。
+        // ここは単独エンドポイントなど渡されなかったときだけで、同じ計算で保存した shadow_predictions の行を読む
+        try {
+            $st = $pdo->prepare('SELECT probs, lanes FROM shadow_predictions WHERE race_id = ? AND model = ?');
+            $st->execute([$race_id, 'v3w_cal_a']);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            return null;
+        }
+        if (!$row) return null;
+        $probs = [];
+        foreach (json_decode((string)$row['probs'], true) ?: [] as $l => $p) $probs[(int)$l] = (float)$p;
+        $lanes = array_map('intval', json_decode((string)$row['lanes'], true) ?: []);
+        if (count($lanes) < 3 || count($probs) !== count($lanes)) return null;
+        $psum = array_sum($probs);
+        return ['lanes' => $lanes, 'prob_map' => $probs, 'prob_ok' => $psum > 0.8 && $psum < 1.2];
+    }
     if ($model === 'v3w') {
         try {
             $stmt = $pdo->prepare('
@@ -435,7 +458,11 @@ function _load_model_predictions(PDO $pdo, int $race_id, string $model): ?array 
     return ['lanes' => $lanes, 'prob_map' => $prob_map, 'prob_ok' => $prob_ok];
 }
 
-function generate_and_save_strategies(PDO $pdo, int $race_id): array {
+/**
+ * @param array $given モデル名 => ['lanes'=>, 'prob_map'=>, 'prob_ok'=>]。呼び出し元で計算済みの予測(api_predict.php が
+ *                     較正済み v3w を渡す)。渡されたモデルは DB から読まない
+ */
+function generate_and_save_strategies(PDO $pdo, int $race_id, array $given = []): array {
     // 結果確定済みレースの買い目は再生成しない(空返し・書き込みなし)。
     // 再生成→import_results.php の再清算で strategy_results まで上書きされるのを防ぐ
     // (api_predict.php 経由・単独エンドポイント経由の両方に効かせるためここで判定)。
@@ -444,14 +471,22 @@ function generate_and_save_strategies(PDO $pdo, int $race_id): array {
     // レースの補完だけを行う。prediction_guard_lib.php の race_frozen_after_deadline)
     if (race_frozen_after_deadline($pdo, $race_id, 'strategies')) return [];
 
-    // STRATEGY_MODEL_MAP が参照する全モデル(+フォールバック)の予測をロードする。
-    // 全戦略 v3w なら predictions_v2(v3w) と predictions(フォールバック用 v2) の2つを読む。
-    $referenced = array_values(array_unique(
-        array_merge(array_values(STRATEGY_MODEL_MAP), [STRATEGY_MODEL_FALLBACK])
-    ));
+    // レース日(的中特化のロジック切り替え日 TOKKA_FROM_DATE・較正済み v3w の開始日 STRATEGY_CAL_A_FROM の判定用)
+    $rd = $pdo->prepare('SELECT date FROM races WHERE id = ?');
+    $rd->execute([$race_id]);
+    $race_date = $rd->fetchColumn() ?: null;
+    $model_map = strategy_model_map_for($race_date);
+
+    // 参照する全モデル(+代わりのモデル・フォールバック)の予測をロードする。
+    // 較正済み v3w の3戦略 + v2 の一撃重視なら、v3w_cal_a・v3w(代わり)・v2 の3つ
+    $referenced = array_values(array_unique(array_merge(
+        array_values($model_map),
+        array_values(array_intersect_key(STRATEGY_MODEL_SUBSTITUTE, array_flip(array_values($model_map)))),
+        [STRATEGY_MODEL_FALLBACK]
+    )));
     $models = [];
     foreach ($referenced as $m) {
-        $models[$m] = _load_model_predictions($pdo, $race_id, $m);
+        $models[$m] = array_key_exists($m, $given) ? $given[$m] : _load_model_predictions($pdo, $race_id, $m);
     }
     // フォールバックモデルの予測すら無ければ生成不可(現行同様に空返し)
     if (($models[STRATEGY_MODEL_FALLBACK] ?? null) === null) return [];
@@ -466,12 +501,7 @@ function generate_and_save_strategies(PDO $pdo, int $race_id): array {
         }
     } catch (PDOException $e) { /* odds未取得時は全組み合わせを許容 */ }
 
-    // レース日(的中特化のロジック切り替え日 TOKKA_FROM_DATE の判定用)
-    $rd = $pdo->prepare('SELECT date FROM races WHERE id = ?');
-    $rd->execute([$race_id]);
-    $race_date = $rd->fetchColumn() ?: null;
-
-    $built = build_strategies_hybrid($models, $odds_map, STRATEGY_MODEL_MAP, STRATEGY_MODEL_FALLBACK, $race_date);
+    $built = build_strategies_hybrid($models, $odds_map, $model_map, STRATEGY_MODEL_FALLBACK, $race_date);
 
     // stakes/stake_scheme/model_ref カラムの存在確認・追加 (api_predict.phpと同方式。
     // error 1060 = カラム既存 は正常ケース)。利用可能なカラムのみを動的に保存する。
