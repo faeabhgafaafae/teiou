@@ -14,6 +14,8 @@
  *   ?api_key=xxx&from=...&to=...&mode=v3w_pred               本番の v3w の予測確率(predictions_v2。締切後は上書きされない)と保存時刻
  *   ?api_key=xxx&from=...&to=...&mode=odds_snapshot          締切前オッズの写し(odds_snapshots。pred=買い目を保存した時点、last=締切前の最後。
  *       2026-12-05 13:01〜)。1行 = 1レース × 種類で、オッズは {"1-2-3":12.3,...} の JSON のまま(回収率を上げる案の下調べ用。2026-12-17〜)
+ *   ?api_key=xxx&from=...&to=...&mode=shadow_pred            影運用の保存(shadow_predictions)の時刻と的中特化の買い目。1行 = 1レース × 案
+ *       (本番と影が同じ回の予想の作成から作られたかを、本番の買い目の作成時刻・締切前オッズの写しと比べる用。2026-12-27〜)
  *
  * オッズは行数が多い(約120組/レース)ため、非バッファクエリで1行ずつ
  * ストリーミング出力しPHPメモリを一定に保つ(共有ホスティング対策)。
@@ -29,10 +31,10 @@ $from = $_GET['from'] ?? '';
 $to   = $_GET['to']   ?? '';
 $mode = $_GET['mode'] ?? '';
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)
-    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies', 'v3w_pred', 'odds_snapshot'], true)) {
+    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies', 'v3w_pred', 'odds_snapshot', 'shadow_pred'], true)) {
     http_response_code(400);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies|v3w_pred|odds_snapshot) は必須です'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies|v3w_pred|odds_snapshot|shadow_pred) は必須です'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -147,6 +149,25 @@ if ($mode === 'odds') {
     while ($stmt && ($row = $stmt->fetch())) {
         fputcsv($out, [$row['race_id'], $row['kind'], $row['odds_fetched_at'], $row['saved_at'], $row['deadline'],
                        $row['n_combos'], $row['odds_json']]);
+    }
+} elseif ($mode === 'shadow_pred') {
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['race_id', 'model', 'created_at', 'updated_at', 'deadline', 'total_cost', 'tokka_combos']);
+    try {
+        $stmt = $pdo->prepare("
+            SELECT p.race_id, p.model, p.created_at, p.updated_at, TIMESTAMP(r.date, r.scheduled_time) AS deadline,
+                   p.total_cost, p.tokka_combos
+            FROM shadow_predictions p
+            JOIN races r ON p.race_id = r.id
+            WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
+        ");
+        $stmt->execute([$from, $to]);
+    } catch (PDOException $e) {
+        $stmt = null;   // shadow_predictions がまだ無い環境では見出しだけ
+    }
+    while ($stmt && ($row = $stmt->fetch())) {
+        fputcsv($out, [$row['race_id'], $row['model'], $row['created_at'], $row['updated_at'], $row['deadline'],
+                       $row['total_cost'], $row['tokka_combos']]);
     }
 } else { // finish
     echo "race_id,rank,lane\n";
