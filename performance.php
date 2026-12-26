@@ -104,6 +104,7 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
     </select>
     <p class="period-desc" id="periodDesc"></p>
     <p class="period-desc caution" id="periodGapNote" hidden></p>
+    <p class="period-desc" id="periodStartNote" hidden></p>
   </div>
 
   <!-- 1. 全体サマリー(無料) -->
@@ -244,7 +245,7 @@ function formatDateJP(iso) {
 // ============================================================
 var PERIOD_DESC = {
   '2026-12-28': { text: '現在の予測モデルと買い方の成績です(確率傾斜配分、1点平均600円)。2026-12-28 のレースから、的中特化・バランス・絞り込みの買い目は、v3w の1着確率を実際の着順の傾向に合わせて補正した確率(較正済み v3w)で作っています。一撃重視は v2 ロジスティック回帰、予想の順位・確率の表示は v3w のままです。成績は締切前に作られた買い目だけを集計しています。払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', caution: false },
-  '2026-09-29': { text: 'v3w 以降の成績です(確率傾斜配分、1点平均600円)。(確率傾斜配分、1点平均600円)。予測モデルは 2026-09-29 のレースまでv2ロジスティック回帰、2026-09-30 のレースから重み付き学習モデル v3w です(一撃重視は 2026-10-08 から v2)。2026-12-28 のレースから、的中特化・バランス・絞り込みは較正済み v3w のため、この期間の成績は新旧の方式が混ざっています。成績は締切前に作られた買い目だけを集計しています。払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', caution: false },
+  '2026-09-29': { text: 'v3w 以降の成績です(確率傾斜配分、1点平均600円)。予測モデルは 2026-09-29 のレースまでv2ロジスティック回帰、2026-09-30 のレースから重み付き学習モデル v3w です(一撃重視は 2026-10-08 から v2)。2026-12-28 のレースから、的中特化・バランス・絞り込みは較正済み v3w のため、この期間の成績は新旧の方式が混ざっています。成績は締切前に作られた買い目だけを集計しています。払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', caution: false },
   '2026-06-29': { text: '全期間の成績です。v1(手動スコア、〜8/18)と 2026-09-29 以降の成績の合算で、2026-08-19〜09-28 は集計対象外です。06-29〜07-06 の下関・児島・唐津・福岡・芦屋・若松のレースも、出走表の取込みで場を取り違えていたため集計から除いています。買い方(1点100円均等・傾斜配分)が期間内で異なるため、投資額・払戻額の絶対値より的中率・回収率(比率)を参考にしてください。成績は締切前に作られた買い目だけを集計しています。払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', caution: false }
 };
 // 期間ごとの欠損日の注記(data_quality.php の DATA_QUALITY_ISSUES から期間該当分をサーバー側で判定)
@@ -255,9 +256,13 @@ function strategyNotes(type) {
   var m = PERIOD_STRATEGY_NOTES[getPeriodFrom()] || {};
   return m[type] || [];
 }
+// 現行の期間(選択肢の先頭)。始まった日はまだ結果が無いので、初めに開いたときは結果が入るまで1つ前の期間を表示する(2026-12-27〜)
+var CURRENT_PERIOD_FROM = <?= json_encode(array_key_first($PERIOD_OPTIONS)) ?>;
+var FALLBACK_PERIOD_FROM = <?= json_encode(array_keys($PERIOD_OPTIONS)[1]) ?>;
+var FALLBACK_PERIOD_LABEL = <?= json_encode($PERIOD_OPTIONS[array_keys($PERIOD_OPTIONS)[1]], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 function getPeriodFrom() {
   var sel = document.getElementById('periodSelect');
-  return sel ? sel.value : '2026-12-28';
+  return sel ? sel.value : CURRENT_PERIOD_FROM;
 }
 function withPeriod(url) {
   var from = getPeriodFrom();
@@ -317,11 +322,14 @@ async function loadSummary() {
     var rc = (data.date_range && data.date_range.race_count) ? Number(data.date_range.race_count) : 0;
     var rangeText = rc > 0
       ? ('集計期間: ' + formatDateJP(data.date_range.min_date) + ' 〜 ' + formatDateJP(data.date_range.max_date) + '(対象 ' + rc.toLocaleString() + 'レース)。')
-      : 'この期間の対象レースはまだありません。';
+      : (getPeriodFrom() === CURRENT_PERIOD_FROM
+          ? (formatDateJP(CURRENT_PERIOD_FROM) + 'のレースから集計します。結果が入るまでは「' + FALLBACK_PERIOD_LABEL + '」で、これまでの成績をご覧いただけます。')
+          : 'この期間の対象レースはまだありません。');
     note.textContent = rangeText + (rc > 0 && rc < 300 ? ' サンプル数が少ないため、数値は今後変動しやすい点にご留意ください。' : '');
     el.appendChild(note);
 
     if (!data.stats || data.stats.length === 0) {
+      if (rc === 0) return;   // 上の注記(まだレースが無い・いつから集計するか)だけを出す
       el.appendChild(makeError('集計対象データがありません'));
       return;
     }
@@ -624,10 +632,33 @@ function reloadPeriodSections() {
   loadVenue();
   loadCompare();
 }
-document.getElementById('periodSelect').addEventListener('change', reloadPeriodSections);
+document.getElementById('periodSelect').addEventListener('change', function() {
+  var sn = document.getElementById('periodStartNote');
+  if (sn) sn.hidden = true;
+  reloadPeriodSections();
+});
 var dailyBucketSel = document.getElementById('dailyBucketSelect');
 if (dailyBucketSel) dailyBucketSel.addEventListener('change', loadDaily);
-reloadPeriodSections();
+// 初めに開いたとき: 現行の期間にまだ結果のあるレースが無ければ(切り替えた日の前・当日)、1つ前の期間を表示し、そう書く
+async function initPeriod() {
+  var sel = document.getElementById('periodSelect');
+  try {
+    var res = await fetch('get_performance_summary.php?from=' + encodeURIComponent(CURRENT_PERIOD_FROM));
+    var data = await res.json();
+    var rc = (data && data.date_range && data.date_range.race_count) ? Number(data.date_range.race_count) : 0;
+    if (sel && !data.error && rc === 0) {
+      sel.value = FALLBACK_PERIOD_FROM;
+      var sn = document.getElementById('periodStartNote');
+      if (sn) {
+        sn.textContent = '「' + sel.options[0].textContent + '」は' + formatDateJP(CURRENT_PERIOD_FROM)
+          + 'のレースの結果が入りしだい集計します。それまでは「' + FALLBACK_PERIOD_LABEL + '」の成績を表示しています。';
+        sn.hidden = false;
+      }
+    }
+  } catch (e) { /* 取れなければ現行のまま開く */ }
+  reloadPeriodSections();
+}
+initPeriod();
 
 // ============================================================
 // 5. 会場横断比較(premium限定、旧premium_dashboard.phpから統合)
