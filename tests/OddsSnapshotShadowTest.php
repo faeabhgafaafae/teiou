@@ -265,7 +265,8 @@ final class OddsSnapshotShadowTest extends TestCase
         $allowed = ['shadow_cal_lib.php', 'shadow_status.php', 'admin.php', 'admin_views.php', 'api_predict.php',
                     'schedule_audit.php',    // 管理者用の読み取り専用(締切時刻の洗い出しで影運用の保存の有無を数える)
                     'data_completeness.php',    // 管理者用の読み取り専用(欠損日に影運用の予想が無いことを数える)
-                    'server_diag_lib.php'];     // API キーの読み取り専用(サーバーの 500 で影運用の予想が抜けたか数える)
+                    'server_diag_lib.php',      // API キーの読み取り専用(サーバーの 500 で影運用の予想が抜けたか数える)
+                    'generate_strategies.php']; // 2026-12-28〜 較正済み v3w は本番。単独エンドポイントだけ保存済みの v3w_cal_a の確率を読む
         foreach (glob(dirname(__DIR__) . '/*.{php,js,html}', GLOB_BRACE) as $p) {
             $f = basename($p);
             if (in_array($f, $allowed, true)) continue;
@@ -280,11 +281,13 @@ final class OddsSnapshotShadowTest extends TestCase
         // api_predict.php: 影運用は本番の保存の後に呼ぶだけで、応答には入れない
         $api = $this->src('api_predict.php');
         $this->assertStringContainsString("} catch (Throwable \$e) { /* 影運用の失敗は本番に影響させない */ }", $api);
-        $this->assertStringContainsString("['wind_speed' => null, 'wave_height' => null]", $api);
+        $this->assertStringContainsString('PredictV3::score_race($v3_inputs, V3W_CAL_WEATHER);', $api);
+        $this->assertSame(['wind_speed' => null, 'wave_height' => null], V3W_CAL_WEATHER, '風速・波高を学習時の中央値に固定');
+        $this->assertStringContainsString('shadow_cal_build($cal_v3, $odds_map, $date)', $api, '影は本番の買い目と同じ結果から作る');
         $resp = substr($api, strrpos($api, 'echo json_encode(['));
         $this->assertStringNotContainsString('shadow', $resp);
         $this->assertSame(2, substr_count($api, '$save_shadow();'));
-        $this->assertLessThan(strpos($api, '$save_shadow();'), strpos($api, 'generate_and_save_strategies($pdo, (int)$race_id);'));
+        $this->assertLessThan(strpos($api, '$save_shadow();'), strpos($api, 'generate_and_save_strategies($pdo, (int)$race_id, $strategy_given);'));
     }
 
     public function test_snapshot_hooks_do_not_block_production(): void

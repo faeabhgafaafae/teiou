@@ -10,6 +10,8 @@ use PHPUnit\Framework\TestCase;
  *  5. 画面表示の予測(順位・スコア)が表示モデルに従い、無ければ v2 に戻ること
  * DBはSQLiteインメモリ(tests/support/MysqlCompatPdo.php)。
  */
+require_once dirname(__DIR__) . '/v3w_cal_lib.php';
+
 final class ModelSwitchTest extends TestCase
 {
     private const RACE_DATE = '2026-10-01';
@@ -188,15 +190,66 @@ final class ModelSwitchTest extends TestCase
         generate_and_save_strategies($this->pdo, 1);
         $refs = $this->strategyModelRefs(1);
 
+        $map = strategy_model_map_for(self::RACE_DATE);   // 較正済み v3w の開始日(12-28)より前は v3w
         $this->assertEqualsCanonicalizing(array_keys(STRATEGY_MODEL_MAP), array_keys($refs));
-        foreach (STRATEGY_MODEL_MAP as $type => $model) {
+        foreach ($map as $type => $model) {
             $this->assertSame($model, $refs[$type][0], "{$type}: model_ref はマップどおり");
         }
         // 一撃重視の1着は参照モデルの本命(v2=1号艇 / v3w=2号艇)
-        $expectFirst = STRATEGY_MODEL_MAP['一撃重視'] === 'v3w' ? '2' : '1';
+        $expectFirst = $map['一撃重視'] === 'v3w' ? '2' : '1';
         foreach ($refs['一撃重視'][1] as $combo) {
             $this->assertSame($expectFirst, explode('-', $combo)[0]);
         }
+    }
+
+    // ── 4b. 較正済み v3w(2026-12-28 のレースから。docs/shadow_v3w_cal_20261205.md §6) ──────
+
+    public function test_cal_a_switch_date_and_scope(): void
+    {
+        $this->assertSame('2026-12-28', STRATEGY_CAL_A_FROM);
+        $this->assertSame(['的中特化' => 'v3w_cal_a', 'バランス' => 'v3w_cal_a', '一撃重視' => 'v2', '絞り込み' => 'v3w_cal_a'],
+                          STRATEGY_MODEL_MAP, '3戦略だけ切り替え、一撃重視は v2 のまま(判定で満たさなかった)');
+        $this->assertSame('v3w', PREDICTION_DISPLAY_MODEL, '予測の表示は切り替えの範囲外');
+        $this->assertSame(['的中特化' => 'v3w', 'バランス' => 'v3w', '一撃重視' => 'v2', '絞り込み' => 'v3w'],
+                          strategy_model_map_for('2026-12-27'), '前日までのレースは v3w のまま');
+        $this->assertSame(STRATEGY_MODEL_MAP, strategy_model_map_for('2026-12-28'));
+        $this->assertSame(['v3w_cal_a' => 'v3w'], STRATEGY_MODEL_SUBSTITUTE);
+    }
+
+    public function test_cal_a_strategies_use_given_calibrated_probabilities(): void
+    {
+        $this->prepareRace(1, true, '2026-12-28');
+        $base = [];
+        foreach ([1 => 0.22, 2 => 0.30, 3 => 0.17, 4 => 0.13, 5 => 0.10, 6 => 0.08] as $lane => $p) {
+            $base[5000 + $lane] = ['lane' => $lane, 'player_id' => 5000 + $lane, 'probability' => $p];
+        }
+        $cal = v3w_cal_model_data($base);
+        generate_and_save_strategies($this->pdo, 1, [V3W_CAL_MODEL => $cal]);
+        $refs = $this->strategyModelRefs(1);
+        $expect = build_strategies($cal['lanes'], $cal['prob_map'], true, [], '2026-12-28');
+        foreach (['的中特化', 'バランス', '絞り込み'] as $t) {
+            $this->assertSame('v3w_cal_a', $refs[$t][0], $t);
+            $this->assertSame($expect[$t]['combinations'], $refs[$t][1], "$t: 較正済みの確率で、本番と同じ関数で作る");
+        }
+        $this->assertSame('v2', $refs['一撃重視'][0]);
+        // 影運用(shadow_cal_build)も同じ入力から同じ買い目になる
+        require_once dirname(__DIR__) . '/shadow_cal_lib.php';
+        $sh = shadow_cal_build($base, [], '2026-12-28');
+        $this->assertSame($refs['的中特化'][1], $sh['combos']);
+        $this->assertSame($refs['バランス'][1], $sh['strategies']['バランス']['combos']);
+        $this->assertSame($refs['絞り込み'][1], $sh['strategies']['絞り込み']['combos']);
+    }
+
+    public function test_cal_a_missing_falls_back_to_v3w_then_v2(): void
+    {
+        $this->prepareRace(1, true, '2026-12-28');
+        generate_and_save_strategies($this->pdo, 1);   // 較正済みを渡さず、shadow_predictions も無い
+        foreach (['的中特化', 'バランス', '絞り込み'] as $t) {
+            $this->assertSame('v3w', $this->strategyModelRefs(1)[$t][0], "$t: 較正済み v3w が無ければ v3w");
+        }
+        $this->prepareRace(2, false, '2026-12-28');
+        generate_and_save_strategies($this->pdo, 2);
+        foreach ($this->strategyModelRefs(2) as $t => [$ref, $c]) $this->assertSame('v2', $ref, "$t: v3w も無ければ v2");
     }
 
     public function test_strategies_fall_back_to_v2_without_v3w_predictions(): void

@@ -217,8 +217,8 @@ final class AdminOpsTest extends TestCase
         $this->assertSame(V3W_PRODUCTION_FROM, $dates[0], 'v3w 本番化の起点 = 最初の切り替え日');
         $this->assertFalse(defined('NEXT_MODEL_REVIEW'), '次回再集計のカウントダウンは撤去済み(11-04 実施)');
         $last = MODEL_SWITCH_HISTORY[count(MODEL_SWITCH_HISTORY) - 1];
-        $this->assertSame('2026-11-04', $last['date']);
-        $this->assertSame('design_v3w_postswitch_20261104.md', $last['doc']);
+        $this->assertSame(STRATEGY_CAL_A_FROM, $last['date'], '較正済み v3w への切り替え(2026-12-28 のレースから)');
+        $this->assertSame('docs/shadow_v3w_cal_20261205.md', $last['doc']);
         foreach (MODEL_SWITCH_HISTORY as $h) {
             if (isset($h['doc'])) {
                 $this->assertFileExists($this->root() . '/' . $h['doc'], 'リンク先の設計メモがリポジトリにある');
@@ -266,7 +266,8 @@ final class AdminOpsTest extends TestCase
         $perf = file_get_contents($this->root() . '/performance.php');
         preg_match('/\$PERIOD_OPTIONS = \[(.*?)\];/s', $perf, $m);
         preg_match_all("/'(\d{4}-\d{2}-\d{2})' =>/", $m[1], $mm);
-        $this->assertSame(['2026-09-29', '2026-06-29'], $mm[1]);
+        $this->assertSame(['2026-12-28', '2026-09-29', '2026-06-29'], $mm[1]);
+        $this->assertSame(STRATEGY_CAL_A_FROM, $mm[1][0], '現行 = 較正済み v3w に切り替えた日から');
         foreach ($mm[1] as $from) {
             // 選択肢の開始日が除外期間の中に入っていない(ラベルの期間と実際の集計範囲が食い違わない)
             foreach (public_excluded_periods() as [$f, $t]) {
