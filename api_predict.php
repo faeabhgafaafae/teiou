@@ -278,19 +278,26 @@ $strategy_given = $cal_model !== null ? [V3W_CAL_MODEL => $cal_model] : [];
 
 // 影運用(2026-12-05〜。shadow_cal_lib.php)。本番の表示・応答には使わず、shadow_predictions に別モデル名で保存するだけ。
 // 本番の買い目を保存した後に呼ぶ(同じオッズ・同じタイミング)。
-$save_shadow = function () use ($pdo, $race_id, $cal_v3, $date) {
-    if (!$cal_v3) return;
+$save_shadow = function () use ($pdo, $race_id, $cal_v3, $v3_results, $date) {
+    if (!$cal_v3 && !$v3_results) return;
     try {
         require_once __DIR__ . '/shadow_cal_lib.php';
         $odds_map = [];
         $os = $pdo->prepare('SELECT combo, odds FROM odds_3t WHERE race_id = ?');
         $os->execute([(int)$race_id]);
         foreach ($os->fetchAll(PDO::FETCH_ASSOC) as $o) $odds_map[$o['combo']] = (float)$o['odds'];
-        $sh = shadow_cal_build($cal_v3, $odds_map, $date);   // 本番の買い目と同じ較正済み v3w の結果から
+        $sh = $cal_v3 ? shadow_cal_build($cal_v3, $odds_map, $date) : null;   // 本番の買い目と同じ較正済み v3w の結果から
         if ($sh) {
             shadow_persist($pdo, (int)$race_id, $sh);
             // 均等配分案(買い目は同じ、賭け金だけ各点に均等。docs §5 追記2)
             shadow_persist($pdo, (int)$race_id, shadow_cal_equalize($sh), SHADOW_CAL_EQ_MODEL);
+        }
+        // 混ぜた確率(v3w × 市場)で選んだ買い目(docs/blend_odds_20261217.md)。本番の v3w の確率と、本番と同じ時点のオッズで作る
+        require_once __DIR__ . '/shadow_blend_lib.php';
+        $bl = $v3_results ? shadow_blend_build($v3_results, $odds_map) : null;
+        if ($bl) {
+            shadow_persist($pdo, (int)$race_id, $bl, SHADOW_BLEND_MODEL);
+            shadow_persist($pdo, (int)$race_id, shadow_cal_equalize($bl), SHADOW_BLEND_EQ_MODEL);
         }
     } catch (Throwable $e) { /* 影運用の失敗は本番に影響させない */ }
 };

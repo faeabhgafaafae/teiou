@@ -646,6 +646,7 @@ function av_view_shadow_status(array $d): string {
     $out .= av_section('日別・戦略別', AV_SHADOW_REF_NOTE, av_table(array_merge([['日付', 'l'], ['戦略', 'l'], ['レース数'],
         ['的中率 本番'], ['的中率 影'], ['回収率 本番'], ['回収率 影']], AV_SHADOW_REF_COLS), $rows, true));
 
+    if (isset($d['blend']) && function_exists('av_view_shadow_blend')) $out .= av_view_shadow_blend($d['blend']);
     $rows = [];
     foreach ($d['odds_snapshots_daily'] as $date => $c) {
         $sv = $r['saved'][$date] ?? null;
