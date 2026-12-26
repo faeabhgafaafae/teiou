@@ -45,6 +45,8 @@ jobs:
           if [ "$run" = false ]; then echo "直近に起動があるので、予備の定期起動は何もしない"; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
+  # [2026-12-27] こちらのサーバーに繋がらなかったとき(api_retry.py の送り直しでも接続できない。終了コード 3)も、
+  # 403 と同じく別のランナーで1回やり直す(docs/after_20261220.md の 1)。記録は scrape_blocks の unreachable。
   # [2026-12-13] 公式サイトの 403(docs/scrape_403_20261213.md): 拒否されるのは AWS の場所のランナー(IP)で、最初の
   # リクエストから全部 403 になる。各ジョブは1回目の 403 ですぐ終え(終了コード 2)、起動から10分以内なら
   # 別のランナー(*_retry)で1回だけやり直す。やり直しは同じ順番待ちのグループで、起動の13分後までに終える
@@ -62,6 +64,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       retry: ${{ steps.main.outputs.retry }}
+      cause: ${{ steps.main.outputs.cause }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -83,13 +86,16 @@ jobs:
           API_PENDING: ${{ secrets.API_URL_PENDING }}
           SCRAPE_BLOCK_REPORT: '1'
           SCRAPE_JOB: scrape_live
+          UNREACHABLE_EXIT: '1'   # こちらのサーバーに繋がらなければ終了コード 3 で終え、別のランナーでやり直す(2026-12-27〜)
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
           python scrape_live.py
           rc=$?
           if [ "$rc" -eq 2 ]; then
-            python scrape_block_report.py decide scrape_live >> "$GITHUB_OUTPUT"
+            python scrape_block_report.py decide scrape_live blocked >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 3 ]; then
+            python scrape_block_report.py decide scrape_live unreachable >> "$GITHUB_OUTPUT"
           fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
 
@@ -127,6 +133,7 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
           SCRAPE_BLOCK_REPORT: '1'
           LIVE_RETRY: '1'
+          FIRST_CAUSE: ${{ needs.scrape_live.outputs.cause }}   # unreachable なら、最初のランナーの分をここから記録する
           GH_TOKEN: ${{ github.token }}
         run: python scrape_block_report.py budget scrape_live >> "$GITHUB_OUTPUT"
 
@@ -140,6 +147,7 @@ jobs:
           SCRAPE_BLOCK_REPORT: '1'
           SCRAPE_JOB: scrape_live
           LIVE_RETRY: '1'
+          UNREACHABLE_EXIT: '1'
           LIVE_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
           LIVE_RUN_AT: ${{ steps.budget.outputs.run_at }}
         run: python scrape_live.py
@@ -163,6 +171,7 @@ jobs:
     timeout-minutes: 8
     outputs:
       retry: ${{ steps.main.outputs.retry }}
+      cause: ${{ steps.main.outputs.cause }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -183,13 +192,16 @@ jobs:
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           SCRAPE_BLOCK_REPORT: '1'
           SCRAPE_JOB: pregenerate_upcoming
+          UNREACHABLE_EXIT: '1'   # こちらのサーバーに繋がらなければ終了コード 3 で終え、別のランナーでやり直す(2026-12-27〜)
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
           python pregenerate_upcoming.py
           rc=$?
           if [ "$rc" -eq 2 ]; then
-            python scrape_block_report.py decide pregenerate_upcoming >> "$GITHUB_OUTPUT"
+            python scrape_block_report.py decide pregenerate_upcoming blocked >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 3 ]; then
+            python scrape_block_report.py decide pregenerate_upcoming unreachable >> "$GITHUB_OUTPUT"
           fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
 
@@ -227,6 +239,7 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
           SCRAPE_BLOCK_REPORT: '1'
           LIVE_RETRY: '1'
+          FIRST_CAUSE: ${{ needs.pregenerate_upcoming.outputs.cause }}   # unreachable なら、最初のランナーの分をここから記録する
           GH_TOKEN: ${{ github.token }}
         run: python scrape_block_report.py budget pregenerate_upcoming >> "$GITHUB_OUTPUT"
 
@@ -239,6 +252,7 @@ jobs:
           SCRAPE_BLOCK_REPORT: '1'
           SCRAPE_JOB: pregenerate_upcoming
           LIVE_RETRY: '1'
+          UNREACHABLE_EXIT: '1'
           PREGEN_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
           LIVE_RUN_AT: ${{ steps.budget.outputs.run_at }}
         run: python pregenerate_upcoming.py
@@ -260,6 +274,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       retry: ${{ steps.main.outputs.retry }}
+      cause: ${{ steps.main.outputs.cause }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -279,13 +294,16 @@ jobs:
           PYTHONUNBUFFERED: '1'
           SCRAPE_BLOCK_REPORT: '1'
           SCRAPE_JOB: fetch_results_live
+          UNREACHABLE_EXIT: '1'   # こちらのサーバーに繋がらなければ終了コード 3 で終え、別のランナーでやり直す(2026-12-27〜)
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
           python fetch_results_live.py
           rc=$?
           if [ "$rc" -eq 2 ]; then
-            python scrape_block_report.py decide fetch_results_live >> "$GITHUB_OUTPUT"
+            python scrape_block_report.py decide fetch_results_live blocked >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 3 ]; then
+            python scrape_block_report.py decide fetch_results_live unreachable >> "$GITHUB_OUTPUT"
           fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
 
@@ -323,6 +341,7 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
           SCRAPE_BLOCK_REPORT: '1'
           LIVE_RETRY: '1'
+          FIRST_CAUSE: ${{ needs.fetch_results_live.outputs.cause }}   # unreachable なら、最初のランナーの分をここから記録する
           GH_TOKEN: ${{ github.token }}
         run: python scrape_block_report.py budget fetch_results_live >> "$GITHUB_OUTPUT"
 
@@ -334,6 +353,7 @@ jobs:
           SCRAPE_BLOCK_REPORT: '1'
           SCRAPE_JOB: fetch_results_live
           LIVE_RETRY: '1'
+          UNREACHABLE_EXIT: '1'
           LIVE_RESULTS_BUDGET_SEC: ${{ steps.budget.outputs.budget }}
           LIVE_RUN_AT: ${{ steps.budget.outputs.run_at }}
         run: python fetch_results_live.py

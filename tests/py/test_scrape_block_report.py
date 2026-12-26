@@ -55,8 +55,38 @@ class DecideTest(unittest.TestCase):
             m.now.return_value = at(700)
             sbr.main(['x', 'decide', 'fetch_results_live'])
         out = [c.args[0] for c in p.call_args_list if not c.kwargs.get('file')]
-        self.assertEqual(out, ['retry=true', 'retry=false'])
+        self.assertEqual(out, ['retry=true', 'cause=blocked', 'retry=false', 'cause=blocked'])
         send.assert_called_once_with('skipped', 'fetch_results_live', 1)
+
+    def test_unreachable_is_retried_like_403_but_not_sent_from_the_first_runner(self):
+        # 2026-12-27〜 こちらのサーバーに繋がらず止まった(終了コード 3)。この runner からは記録を送れないので送らない
+        with mock.patch.object(sbr, 'run_created_at', return_value=T0), \
+             mock.patch.object(sbr.dt, 'datetime', wraps=dt.datetime) as m, \
+             mock.patch.object(sbr, 'send') as send, \
+             mock.patch('builtins.print') as p:
+            m.now.return_value = at(200)
+            sbr.main(['x', 'decide', 'scrape_live', 'unreachable'])
+            m.now.return_value = at(700)
+            sbr.main(['x', 'decide', 'scrape_live', 'unreachable'])
+        out = [c.args[0] for c in p.call_args_list if not c.kwargs.get('file')]
+        self.assertEqual(out, ['retry=true', 'cause=unreachable', 'retry=false', 'cause=unreachable'])
+        send.assert_not_called()
+
+    def test_retry_runner_records_the_unreachable_first_runner(self):
+        with mock.patch.object(sbr, 'run_created_at', return_value=T0), \
+             mock.patch.object(sbr.dt, 'datetime', wraps=dt.datetime) as m, \
+             mock.patch.object(sbr, 'send') as send, \
+             mock.patch.dict(os.environ, {'FIRST_CAUSE': 'unreachable'}, clear=False), \
+             mock.patch('builtins.print') as p:
+            m.now.return_value = at(240)
+            sbr.main(['x', 'budget', 'pregenerate_upcoming'])
+        send.assert_called_once_with('unreachable', 'pregenerate_upcoming', 1)
+        out = [c.args[0] for c in p.call_args_list if not c.kwargs.get('file')]
+        self.assertEqual(out[:2], ['budget=360', 'run=true'])
+
+    def test_bad_cause_is_rejected(self):
+        with mock.patch('builtins.print'):
+            self.assertEqual(sbr.main(['x', 'decide', 'scrape_live', 'oops']), 2)
 
 
 class BlockHookTest(unittest.TestCase):

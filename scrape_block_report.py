@@ -14,10 +14,19 @@ scrape_block_report.py — 公式サイトの 403 で止まった回の記録と
 取れなかった」ときだけ警告にする(scrape_blocks_lib.php)。やり直しのジョブには budget の出力 run_at を LIVE_RUN_AT で渡す。
 ヘルスチェック(healthcheck.py)も自分の 403 を job=healthcheck で送る(force=True)。
 
+[2026-12-27] こちらのサーバーに繋がらなかったとき(api_retry.py の送り直しでも接続できず、終了コード 3)も、403 と同じく
+別のランナーで1回やり直す(docs/after_20261220.md の 1)。記録の種類は unreachable に分け、403(blocked)と区別して数える。
+繋がらないランナーからは記録を送れないので、unreachable(attempt 1)はやり直しのランナーが budget のときに送る
+(FIRST_CAUSE=unreachable)。やり直す時間が無かった回・やり直しのランナーも繋がらなかった回は、送る先に繋がらないので
+記録できない(ジョブの失敗として GitHub に残る)。
+
 コマンド:
-  python scrape_block_report.py decide <job>   … 最初のジョブが 403 で止まったあと。retry=true|false を出す(GITHUB_OUTPUT 用)。
-                                                   false なら skipped を記録する
-  python scrape_block_report.py budget <job>   … やり直しのジョブの最初。budget=秒 と run=true|false を出す
+  python scrape_block_report.py decide <job> [blocked|unreachable]
+                                               … 最初のジョブが 403(終了コード 2)か繋がらない(3)で止まったあと。
+                                                 retry=true|false と cause=… を出す(GITHUB_OUTPUT 用)。
+                                                 403 で false なら skipped を記録する(繋がらないときは送れないので送らない)
+  python scrape_block_report.py budget <job>   … やり直しのジョブの最初。budget=秒 と run=true|false を出す。
+                                                 FIRST_CAUSE=unreachable なら、最初のランナーの unreachable を記録する
 """
 import datetime as dt
 import json
@@ -100,7 +109,8 @@ def send(kind: str, job: str | None = None, att: int | None = None, force: bool 
     # [2026-12-15] 応答を確かめ、5xx・接続の失敗なら待ち時間を伸ばしながら送り直す(api_retry.py)。それでも失敗したらログに残す。
     # send_id は送り直しでも同じ値にし、サーバーは2回目を残さない(1回目が保存済みで応答だけ返らなかったときに2行にしない)
     try:
-        res = api_retry.request('POST', API_URL, label='scrape_blocks.php', timeout=15, waits=SEND_RETRY_WAITS_SEC, json={
+        res = api_retry.request('POST', API_URL, label='scrape_blocks.php', timeout=15, waits=SEND_RETRY_WAITS_SEC,
+                                exit_on_unreachable=False, json={
             'api_key': os.environ.get('API_KEY', ''), 'mode': 'add', 'kind': kind,
             'job': job or job_name(), 'attempt': att or attempt(),
             'run_id': os.environ.get('GITHUB_RUN_ID'), 'region': runner_region(), 'run_at': run_at_jst(),
@@ -149,11 +159,19 @@ def budget(created: dt.datetime, now: dt.datetime, job: str) -> int:
     return int(max(0, min(left, JOB_CAP_SEC.get(job, 780))))
 
 
+CAUSES = ('blocked', 'unreachable')
+
+
 def main(argv: list) -> int:
-    if len(argv) < 3 or argv[1] not in ('decide', 'budget'):
+    if len(argv) < 3 or argv[1] not in ('decide', 'budget') or (len(argv) > 3 and argv[3] not in CAUSES):
         print(__doc__)
         return 2
     job = argv[2]
+    cause = argv[3] if len(argv) > 3 else 'blocked'
+    first_cause = os.environ.get('FIRST_CAUSE') or 'blocked'
+    if first_cause not in CAUSES:
+        first_cause = 'blocked'
+
     now = dt.datetime.now(dt.timezone.utc)
     created = run_created_at()
     # 起動時刻はここで分かっているので、記録に付ける run_at をもう一度聞かない
@@ -161,11 +179,15 @@ def main(argv: list) -> int:
     if argv[1] == 'decide':
         ok = decide(created, now)
         print(f'retry={"true" if ok else "false"}')
-        print(f'[decide] 起動から{(now - created).total_seconds():.0f}秒で止まった → '
+        print(f'cause={cause}')
+        why = 'こちらのサーバーに繋がらず' if cause == 'unreachable' else ''
+        print(f'[decide] 起動から{(now - created).total_seconds():.0f}秒で{why}止まった → '
               f'{"別のランナーでやり直す" if ok else "次の起動が近いのでやり直さない"}', file=sys.stderr)
-        if not ok:
+        if not ok and cause == 'blocked':
             send('skipped', job, 1)
         return 0
+    if first_cause == 'unreachable':
+        send('unreachable', job, 1)   # 最初のランナーからは送れなかった分(やり直しのランナーから送る)
     b = budget(created, now, job)
     ok = b >= RETRY_MIN_BUDGET_SEC
     print(f'budget={b}')
