@@ -5,7 +5,7 @@ require_once __DIR__ . '/../prefinal_lib.php';
 require_once __DIR__ . '/../schedule_sync_lib.php';
 
 /**
- * 締切直前の直前情報の取り直し(prefinal_lib.php。本番に入れるのは影運用の判定 12/20 のあと)。
+ * 締切直前の直前情報の取り直し(prefinal_lib.php。2026-12-27 に本番に入れた。影運用の判定 12/20 のあと)。
  * 展示が欠けているレースだけ締切の10分前から取り直し、そろったら固める。遅くとも締切の2分前。
  * 展示が初めて見えた時刻を記録する(計測)。締切は変更後の締切。
  */
@@ -164,5 +164,29 @@ final class PrefinalTest extends TestCase
         foreach (["'targets'", "'finalized'", "'finalized_ids'", "'report'"] as $m) $this->assertStringContainsString("case $m", $ep);
         $this->assertStringContainsString('finalized_ids(date_str)', file_get_contents($root . 'pregenerate_upcoming.py'));
         $this->assertStringContainsString('python prefinal_refetch.py', file_get_contents($root . '.github/workflows/live.yml'));
+    }
+
+    /**
+     * 2026-12-27〜 本番と影運用が同じ入力で予想を作ること。固めるときも api_predict.php を1回呼ぶだけで、
+     * その1回の中で本番の買い目と影運用(v3w_cal_a・v3w_cal_a_eq・v3w_blend・v3w_blend_eq)が同じ v3w の計算・同じオッズから作られる。
+     */
+    public function testFinalizeUsesTheSamePredictCallAsShadow(): void
+    {
+        $root = __DIR__ . '/../';
+        $py = file_get_contents($root . 'prefinal_refetch.py');
+        $this->assertStringContainsString('pred = scrape_live._predict(r)', $py, '固めるのは api_predict.php の1回(本番も影も同じ呼び出し)');
+        $this->assertStringNotContainsString('generate_strategies.php', $py, '買い目だけを作り直す別の道を使わない');
+        $this->assertStringNotContainsString('shadow', $py);
+        $api = str_replace("\r\n", "\n", file_get_contents($root . 'api_predict.php'));
+        // 本番の買い目と影運用は、1回だけ計算した較正済み v3w と v3w の結果から作る
+        $this->assertSame(1, substr_count($api, 'PredictV3::score_race($v3_inputs, V3W_CAL_WEATHER);'));
+        $this->assertStringContainsString('shadow_cal_build($cal_v3, $odds_map, $date)', $api);
+        $this->assertStringContainsString('shadow_blend_build($v3_results, $odds_map)', $api);
+        $this->assertSame(2, substr_count($api, "generate_and_save_strategies(\$pdo, (int)\$race_id, \$strategy_given);"));
+        // 影運用を保存するのは api_predict.php だけ(締切前の作り直しの道がほかにあると、本番と影の入力がずれる)
+        foreach (glob($root . '*.{php,py}', GLOB_BRACE) as $f) {
+            if (in_array(basename($f), ['api_predict.php', 'shadow_cal_lib.php'], true)) continue;   // 呼ぶ所と、定義する所
+            $this->assertStringNotContainsString('shadow_persist(', file_get_contents($f), basename($f));
+        }
     }
 }

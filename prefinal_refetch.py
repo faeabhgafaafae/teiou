@@ -1,6 +1,6 @@
 """
 prefinal_refetch.py — 締切直前の直前情報の取り直し(設計: docs/prefinal_refetch_20261212.md。サーバー側は prefinal_lib.php)。
-本番に入れるのは影運用の判定(12/20)のあと。live.yml の prefinal ジョブから起動する(15分ごと、1回の起動で約13分回る)。
+2026-12-27 に本番に入れた(影運用の判定 12/20 のあと)。live.yml の prefinal ジョブから起動する(15分ごと、1回の起動で約13分回る)。
 
 約1分ごとに prefinal.php の targets(締切の10分前〜2分前で、まだ固めていないレース)を聞き、
   - refetch: 展示が欠けている → 直前情報を取り直す。そろえば固める。
@@ -14,8 +14,7 @@ import os
 import sys
 import time
 
-import requests
-
+import api_retry
 import deadline_sync
 
 API_KEY      = os.environ.get('API_KEY', '')
@@ -23,10 +22,13 @@ API_PREFINAL = os.environ.get('API_PREFINAL') or 'https://2410049.moo.jp/prefina
 INTERVAL_SEC = int(os.environ.get('PREFINAL_INTERVAL_SEC', '60'))
 RUN_SEC      = int(os.environ.get('PREFINAL_RUN_SEC', '780'))   # 1回の起動で回す長さ(timeout-minutes: 15 に余白を残す)
 LAST_SEC     = 120   # 締切の2分前までに固める(サーバーの PREFINAL_LAST_SEC と同じ。targets の応答の値を優先)
+RETRY_UNTIL  = None  # 送り直し(api_retry.py)の期限(time.monotonic())。main() が1回の起動の終わりに合わせる
 
 
 def api(payload: dict) -> dict:
-    res = requests.post(API_PREFINAL, json={'api_key': API_KEY, **payload}, timeout=30)
+    """prefinal.php を呼ぶ。5xx・接続の失敗は送り直す(api_retry.py。1回の起動の長さの中で)"""
+    res = api_retry.request('POST', API_PREFINAL, label=f"prefinal.php {payload.get('mode')}", until=RETRY_UNTIL,
+                            need_json=True, json={'api_key': API_KEY, **payload}, timeout=30)
     res.raise_for_status()
     return res.json()
 
@@ -120,6 +122,8 @@ def main() -> int:
     scrape_boatrace.API_URL = scrape_live.API_BEFOREINFO
     scrape_boatrace.API_KEY = API_KEY
 
+    global RETRY_UNTIL
+    RETRY_UNTIL = scrape_live.RETRY_UNTIL = scrape_boatrace.RETRY_UNTIL = time.monotonic() + RUN_SEC + 30
     start = time.time()
     done = set()
     stats = {'refetch': 0, 'complete': 0, 'cutoff': 0}

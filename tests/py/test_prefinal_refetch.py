@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""締切直前の直前情報の取り直し(prefinal_refetch.py。本番に入れるのは影運用の判定 12/20 のあと)。"""
+"""締切直前の直前情報の取り直し(prefinal_refetch.py。2026-12-27 に本番に入れた。影運用の判定 12/20 のあと)。"""
 import os
 import sys
 import time

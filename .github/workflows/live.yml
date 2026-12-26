@@ -257,7 +257,7 @@ jobs:
           LIVE_RUN_AT: ${{ steps.budget.outputs.run_at }}
         run: python pregenerate_upcoming.py
 
-  # [影運用の判定 12/20 のあとに入れる] 締切直前の直前情報の取り直し(docs/prefinal_refetch_20261212.md)。
+  # [2026-12-27 に入れた。影運用の判定 12/20 のあと] 締切直前の直前情報の取り直し(docs/prefinal_refetch_20261212.md)。
   # 展示が欠けているレースだけ、締切の10分前から約1分ごとに直前情報を取り直し、そろったら(遅くとも締切の2分前に)
   # オッズ → 予想・買い目を作り直して固める。1回の起動で約13分回る。展示が初めて見えた時刻を記録する(計測)。
   prefinal_refetch:

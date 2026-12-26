@@ -1,7 +1,26 @@
 # 締切直前の直前情報の取り直し(設計。2026-12-12)
 
-**本番に入れるのは影運用の判定(12/20)のあと。** それまではブランチ `feat/prefinal-refetch-20261212` に置く。
+**2026-12-27 に本番に入れた**(影運用の1回目の判定 12/27 のあと。ブランチ `feat/prefinal-refetch-20261212` を最新の main に合わせた)。
 影運用の判定条件(§5・追記)は変えない。
+
+### 入れたときに合わせ直したこと(2026-12-27)
+- こちらのサーバーへの呼び出し(prefinal.php)は、ほかのジョブと同じく api_retry.py の送り直し(5・15・30秒)を通す。
+  - prefinal_refetch.py と、pregenerate_upcoming.py の finalized_ids の両方。
+  - 送り直しの期限は1回の起動の終わり(+30秒)。
+- 直前情報の送信(scrape_boatrace.send_data)は、12/15 からの送り直し(api_retry)のまま、応答の exhibit を読む形にした。
+- 「固める」の締切の判定も、締切の時刻ちょうどは締切後にした(prefinal_lib.php。docs/after_20261220.md の 3)。
+- 403 で止まっても、このジョブには別のランナーでのやり直し(*_retry)を付けていない。止まった回は固めないままになり、15分ごとの pregenerate_upcoming.py が今までどおり締切前に作り直す。
+- **本番と影運用が同じ入力で予想を作ることを確かめた。**
+  - 固めるのは api_predict.php を1回呼ぶだけ(scrape_live._predict)で、買い目だけを作り直す別の道は使わない。
+  - api_predict.php は、その1回の中で次のものを、同じ v3w の計算・同じ時点のオッズから作る。
+    - 本番の買い目(的中特化・バランス・絞り込みは較正済み v3w、一撃重視は v2)。
+    - 影運用(v3w_cal_a・v3w_cal_a_eq・v3w_blend・v3w_blend_eq)。
+  - 較正済み v3w は1回だけ計算し、本番と影の両方に渡す。
+  - 影運用を保存するのは api_predict.php だけ。固めたあとは、本番も影も pregenerate_upcoming.py で作り直さない。
+  - テスト: tests/PrefinalTest.php の testFinalizeUsesTheSamePredictCallAsShadow、tests/ModelSwitchTest.php の test_cal_a_strategies_use_given_calibrated_probabilities(同じ入力から本番と影の買い目が一致する)。
+- 影運用の比べ方への影響
+  - 本番と影の両方が、同じ時点で同じように固められる。そのため、同じレースどうしで比べる形は変わらない。
+  - 一撃重視の §5 の2回目の期間(12-20〜01-02)と、混ぜた確率の影運用の期間(12-28〜01-24)は、どちらも途中から、締切前の最後の予想の作られ方が変わる(展示がそろってから作る)。本番と影で同じに変わるので、判定の条件は変えない。
 
 ## ねらい
 - 今は、直前情報(展示タイム・展示ST)を取るのは scrape_live.py の15分ごとの取得だけ。展示が公式に出たあとに

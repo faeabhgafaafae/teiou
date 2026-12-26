@@ -171,7 +171,7 @@ function prefinal_mark_finalized(PDO $pdo, int $race_id, string $reason, string 
     $now = prefinal_now($now);
     $dl = prefinal_deadline($pdo, $race_id);
     if (!$dl) return 'no_race';
-    if (strtotime($dl['at']) - strtotime($now) < 0) return 'too_late';
+    if (strtotime($dl['at']) - strtotime($now) <= 0) return 'too_late';   // 締切の時刻ちょうども締切後(2026-12-27〜)
     $pdo->prepare('INSERT INTO exhibit_watch (race_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM exhibit_watch WHERE race_id = ?)')
         ->execute([$race_id, $race_id]);
     $st = $pdo->prepare('UPDATE exhibit_watch SET finalized_at = ?, finalize_reason = ?, finalize_note = ?, final_deadline = ?

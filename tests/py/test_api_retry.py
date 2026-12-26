@@ -154,7 +154,7 @@ class CallersUseRetryTest(unittest.TestCase):
     CALLERS = ['fetch_results_live.py', 'pregenerate_upcoming.py', 'scrape_live.py', 'scrape_boatrace.py',
                'scrape_racelist.py', 'scrape_odds_all.py', 'download_results.py', 'backfill_beforeinfo.py',
                'backfill_odds_from_gap.py', 'generate_strategies_for_date.py', 'check_export_csv.py',
-               'healthcheck.py', 'scrape_block_report.py']
+               'healthcheck.py', 'scrape_block_report.py', 'prefinal_refetch.py']
 
     def test_no_direct_requests_to_our_api(self):
         import re

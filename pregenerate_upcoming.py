@@ -70,7 +70,8 @@ def upcoming_races(date_str: str) -> list:
 def finalized_ids(date_str: str) -> set:
     """締切直前の取り直しで固めたレース(作り直さない。prefinal_refetch.py)。取れなければ空(今までどおり作る)"""
     try:
-        res = requests.post(API_PREFINAL, json={'api_key': API_KEY, 'mode': 'finalized_ids', 'date': date_str}, timeout=30)
+        res = api_retry.request('POST', API_PREFINAL, label='prefinal.php finalized_ids', until=scrape_live.RETRY_UNTIL,
+                                need_json=True, json={'api_key': API_KEY, 'mode': 'finalized_ids', 'date': date_str}, timeout=30)
         res.raise_for_status()
         return {int(x) for x in res.json().get('race_ids') or []}
     except Exception as e:
