@@ -82,7 +82,7 @@ function race_is_settled(PDO $pdo, int $race_id): bool {
 }
 
 /**
- * レースの締切時刻(races.date + scheduled_time 'HH:MM'、JST)を過ぎているか。
+ * レースの締切時刻(races.date + scheduled_time 'HH:MM'、JST)を過ぎているか(締切の時刻ちょうども含む)。
  * 締切時刻が未設定・列が無い(テスト用DB等)場合は false(締切前扱い)。
  * $now は 'Y-m-d H:i:s'(JST)。省略時は現在時刻。
  */
@@ -99,7 +99,7 @@ function race_deadline_passed(PDO $pdo, int $race_id, ?string $now = null): bool
     }
     $deadline = sprintf('%s %02d:%02d:00', $r['date'], (int)$m[1], (int)$m[2]);
     $now = $now ?? (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s');
-    return $now > $deadline;
+    return $now >= $deadline;   // 2026-12-27〜 締切の時刻ちょうどは「過ぎた」(締切より前だけが締切前。以前は >)
 }
 
 /**

@@ -27,7 +27,7 @@ final class PreDeadlineTest extends TestCase
             (3, '2026-11-30', NULL), (4, '2026-11-30', '20:45'), (5, '2026-12-01', '08:52')");
         $pdo->exec("INSERT INTO strategies VALUES
             (1, 1, '的中特化', '2026-11-30 10:05:00'),   -- 締切前
-            (2, 1, 'バランス', '2026-11-30 10:30:00'),   -- 締切ちょうど(含む)
+            (2, 1, 'バランス', '2026-11-30 10:30:00'),   -- 締切ちょうど(2026-12-27〜 含めない)
             (3, 2, '的中特化', '2026-11-30 10:30:01'),   -- 締切後
             (4, 3, '的中特化', '2026-11-30 09:00:00'),   -- 締切時刻不明(除く)
             (5, 4, '的中特化', '2026-11-30 20:00:00'),   -- 締切前(夜のレース)
@@ -38,17 +38,18 @@ final class PreDeadlineTest extends TestCase
 
         $ids = $pdo->query('SELECT sr.strategy_id FROM strategy_results sr JOIN races r ON r.id = sr.race_id
                             WHERE 1=1' . pre_deadline_sql('sr') . ' ORDER BY sr.strategy_id')->fetchAll(PDO::FETCH_COLUMN);
-        $this->assertSame([1, 2, 5, 6], array_map('intval', $ids));
+        $this->assertSame([1, 5, 6], array_map('intval', $ids));
 
         // 別名を変えても使える(strategy_results の別名だけに依存する)
         $n = $pdo->query('SELECT COUNT(*) FROM strategy_results x WHERE 1=1' . pre_deadline_sql('x'))->fetchColumn();
-        $this->assertSame(4, (int)$n);
+        $this->assertSame(3, (int)$n);
     }
 
     public function test_strategy_counted_matches_pre_deadline_sql(): void
     {
         $this->assertTrue(strategy_counted('2026-11-30 10:05:00', '2026-11-30', '10:30'));
-        $this->assertTrue(strategy_counted('2026-11-30 10:30:00', '2026-11-30', '10:30'), '締切ちょうどは対象');
+        $this->assertTrue(strategy_counted('2026-11-30 10:29:59', '2026-11-30', '10:30'), '締切の1秒前は対象');
+        $this->assertFalse(strategy_counted('2026-11-30 10:30:00', '2026-11-30', '10:30'), '締切ちょうどは対象外(2026-12-27〜 締切より前だけ)');
         $this->assertFalse(strategy_counted('2026-11-30 10:30:01', '2026-11-30', '10:30'));
         $this->assertTrue(strategy_counted('2026-11-30 07:00:00', '2026-11-30', '8:52'), '1桁の時');
         $this->assertTrue(strategy_counted('2026-11-29 21:30:00', '2026-11-30', '08:52'), '前日に作られた翌朝のレース');

@@ -146,25 +146,26 @@ function race_is_mislabeled(string $date, string $venue): bool {
 /**
  * 成績の集計を「締切前に作られた買い目」だけにする条件(2026-12-01〜、design_scrape_block_20261130.md 6章)。
  * 買い目の作成時刻(strategies.created_at。upsert では変わらない)がレースの締切(races.date + scheduled_time、JST)
- * 以前のものだけを数える。締切後に作られた買い目(夜バッチの補完・閲覧時の生成)と、締切時刻が不明なレースは
+ * より前のものだけを数える(2026-12-27〜 締切の時刻ちょうどは含めない。以前は「以前」= <=)。締切後に作られた買い目(夜バッチの補完・閲覧時の生成)と、締切時刻が不明なレースは
  * 成績に入れない(データは消さない)。$sr は strategy_results の別名。公開ページ・管理画面の成績集計で使う。
  * TIMESTAMP(date, 'HH:MM') は MySQL の関数(テストでは MysqlCompatPdo が SQLite の datetime() に読み替える)。
  */
 function pre_deadline_sql(string $sr = 'sr'): string {
     return " AND EXISTS (SELECT 1 FROM strategies s_pd JOIN races r_pd ON r_pd.id = s_pd.race_id"
-         . " WHERE s_pd.id = {$sr}.strategy_id AND s_pd.created_at <= TIMESTAMP(r_pd.date, r_pd.scheduled_time))";
+         . " WHERE s_pd.id = {$sr}.strategy_id AND s_pd.created_at < TIMESTAMP(r_pd.date, r_pd.scheduled_time))";
 }
 
 /** レース画面で、締切後に作られた(成績に入らない)買い目に付ける表示 */
 const UNCOUNTED_STRATEGY_LABEL = '締切後に作成（成績対象外）';
 
 /**
- * 買い目が成績の対象か(pre_deadline_sql と同じ判定を PHP で)。作成時刻 <= 締切(レース日 + 'HH:MM')なら true。
+ * 買い目が成績の対象か(pre_deadline_sql と同じ判定を PHP で)。作成時刻 < 締切(レース日 + 'HH:MM')なら true。
+ * 2026-12-27〜 締切の時刻ちょうどは含めない(締切より前。以前は <=。docs/after_20261220.md の 3)。
  * 作成時刻・締切時刻が不明なら false(成績に入れない)。
  */
 function strategy_counted(?string $created_at, string $race_date, ?string $hhmm): bool {
     if ($created_at === null || $hhmm === null || !preg_match('/^(\d{1,2}):(\d{2})/', $hhmm, $m)) return false;
-    return $created_at <= sprintf('%s %02d:%02d:00', $race_date, (int)$m[1], (int)$m[2]);
+    return $created_at < sprintf('%s %02d:%02d:00', $race_date, (int)$m[1], (int)$m[2]);
 }
 
 /**

@@ -99,7 +99,7 @@ if ($mode === 'odds') {
     $stmt = $pdo->prepare("
         SELECT s.id, s.race_id, r.date, r.venue, r.race_no, r.scheduled_time, s.strategy_type, s.model_ref,
                s.combinations, s.stakes, s.created_at,
-               (s.created_at <= TIMESTAMP(r.date, r.scheduled_time)) AS pre_deadline,
+               (s.created_at < TIMESTAMP(r.date, r.scheduled_time)) AS pre_deadline,
                EXISTS (SELECT 1 FROM races r2 WHERE r2.id = r.id" . public_exclusion_sql('r2.date') . ") AS public,
                sr.id AS sr_id, sr.is_hit, sr.cost, sr.payout
         FROM strategies s

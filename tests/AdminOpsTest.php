@@ -142,7 +142,7 @@ final class AdminOpsTest extends TestCase
         $pdo->exec("INSERT INTO races (id, date, scheduled_time) VALUES (1, '2026-10-07', '15:00'), (2, '2026-10-08', '15:00'), (3, '2026-10-08', '16:00')");
         $pdo->exec("INSERT INTO strategies (id, race_id, strategy_type, model_ref, created_at) VALUES
             (1, 1, '一撃重視', 'v3w', '2026-10-07 14:30:00'), (2, 2, '一撃重視', 'v2', '2026-10-08 14:30:00'),
-            (3, 2, '的中特化', 'v3w', '2026-10-08 15:00:00'),
+            (3, 2, '的中特化', 'v3w', '2026-10-08 14:59:59'),   -- 締切の1秒前(締切ちょうどは 2026-12-27〜 成績に入れない)
             (4, 3, '的中特化', 'v3w', '2026-10-08 20:00:00')");   // 締切後に作られた買い目は成績に入れない
         $pdo->exec("INSERT INTO strategy_results VALUES
             (1, 1, 1, 1, 600, 1800, 'v3w'),

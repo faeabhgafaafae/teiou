@@ -259,8 +259,8 @@ final class LeakGuardTest extends TestCase
         $this->addRace(1, '2026-11-05');
         $this->assertFalse(race_deadline_passed($this->pdo, 1, '2026-11-05 12:00:00'), '締切時刻の列なし(未設定)は締切前扱い');
         $this->setDeadline(1, '2026-11-05', '10:30');
-        $this->assertFalse(race_deadline_passed($this->pdo, 1, '2026-11-05 10:30:00'), '締切時刻ちょうどは締切前');
-        $this->assertTrue(race_deadline_passed($this->pdo, 1, '2026-11-05 10:30:01'));
+        $this->assertFalse(race_deadline_passed($this->pdo, 1, '2026-11-05 10:29:59'), '締切の1秒前は締切前');
+        $this->assertTrue(race_deadline_passed($this->pdo, 1, '2026-11-05 10:30:00'), '締切時刻ちょうどは締切後(2026-12-27〜)');
         $this->assertTrue(race_deadline_passed($this->pdo, 1, '2026-11-06 00:00:00'));
         $this->assertFalse(race_deadline_passed($this->pdo, 1, '2026-11-05 09:00:00'));
         $this->assertFalse(race_deadline_passed($this->pdo, 999, '2026-11-06 00:00:00'), '存在しないレース');
