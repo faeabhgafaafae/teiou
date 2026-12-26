@@ -361,7 +361,7 @@ function live_results_report(PDO $pdo, string $date): array {
                                 l.last_not_yet_at, l.found_at, l.settle_status, l.settled_at, l.checked_at, l.diff,
                                 (SELECT x.time FROM results x WHERE x.race_id = r.id AND x.actual_rank = 1 LIMIT 1) AS win_time,
                                 (SELECT MAX(sr.is_hit) FROM strategy_results sr JOIN strategies s ON s.id = sr.strategy_id
-                                  WHERE sr.race_id = r.id AND s.created_at <= TIMESTAMP(r.date, r.scheduled_time)) AS any_hit
+                                  WHERE sr.race_id = r.id AND s.created_at < TIMESTAMP(r.date, r.scheduled_time)) AS any_hit
                          FROM races r JOIN live_result_log l ON l.race_id = r.id
                          WHERE r.date = ? ORDER BY r.scheduled_time, r.id");
     $st->execute([$date]);

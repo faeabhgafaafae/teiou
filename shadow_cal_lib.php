@@ -312,8 +312,8 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
         JOIN strategies s ON s.race_id = r.id AND s.strategy_type = '的中特化'
         JOIN strategy_results sr ON sr.strategy_id = s.id
         WHERE sh.model = ? AND r.date BETWEEN ? AND ?
-          AND sh.created_at <= TIMESTAMP(r.date, r.scheduled_time)
-          AND s.created_at  <= TIMESTAMP(r.date, r.scheduled_time)
+          AND sh.created_at < TIMESTAMP(r.date, r.scheduled_time)
+          AND s.created_at  < TIMESTAMP(r.date, r.scheduled_time)
         ORDER BY r.date, r.id");
     $st->execute([$model, $from, $to]);
     $rows = $st->fetchAll(PDO::FETCH_ASSOC);
@@ -347,7 +347,7 @@ function shadow_collect(PDO $pdo, string $from, string $to, string $model = SHAD
     $st = $pdo->prepare("SELECT s.race_id, s.strategy_type, sr.is_hit, sr.cost, sr.payout, s.combinations, s.stakes
                          FROM strategies s JOIN strategy_results sr ON sr.strategy_id = s.id JOIN races r ON r.id = s.race_id
                          WHERE s.race_id IN ($ph) AND s.strategy_type IN ($tph)
-                           AND s.created_at <= TIMESTAMP(r.date, r.scheduled_time)");
+                           AND s.created_at < TIMESTAMP(r.date, r.scheduled_time)");
     $st->execute(array_merge($ids, $types));
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $x) {
         $prod_st[(int)$x['race_id']][$x['strategy_type']] = ['hit' => (int)$x['is_hit'], 'cost' => (int)$x['cost'], 'payout' => (int)$x['payout'],
@@ -419,7 +419,7 @@ function shadow_report(PDO $pdo, string $from, string $to, string $model = SHADO
     foreach (["SUM(CASE WHEN sh.strat_json IS NOT NULL THEN 1 ELSE 0 END)", "0"] as $ws) {
         try {
             $st = $pdo->prepare("SELECT r.date, COUNT(*) AS n,
-                                        SUM(CASE WHEN sh.created_at <= TIMESTAMP(r.date, r.scheduled_time) THEN 1 ELSE 0 END) AS pre,
+                                        SUM(CASE WHEN sh.created_at < TIMESTAMP(r.date, r.scheduled_time) THEN 1 ELSE 0 END) AS pre,
                                         $ws AS ws
                                  FROM shadow_predictions sh JOIN races r ON r.id = sh.race_id
                                  WHERE sh.model = ? AND r.date BETWEEN ? AND ? GROUP BY r.date ORDER BY r.date");

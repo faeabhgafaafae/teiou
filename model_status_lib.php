@@ -94,7 +94,7 @@ function ms_strategy_timing(PDO $pdo, string $from, string $to): array {
         $dl = race_deadline($row['date'], $row['scheduled_time']);
         if ($dl === null || $row['first_created'] === null) {
             $out[$d]['unknown']++;
-        } elseif ($row['first_created'] > $dl) {
+        } elseif ($row['first_created'] >= $dl) {   // 締切の時刻ちょうどは締切後(pre_deadline_sql と同じ)
             $out[$d]['after_deadline']++;
         } else {
             $out[$d]['before_deadline']++;
