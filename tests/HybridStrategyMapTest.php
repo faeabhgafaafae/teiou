@@ -42,7 +42,7 @@ final class HybridStrategyMapTest extends TestCase
     {
         $this->assertSame(['的中特化', 'バランス', '一撃重視', '絞り込み'], array_keys(STRATEGY_MODEL_MAP));
         foreach (STRATEGY_MODEL_MAP as $type => $model) {
-            $this->assertContains($model, ['v2', 'v3w'], "{$type}: 未知のモデル");
+            $this->assertContains($model, ['v2', 'v3w', 'v3w_cal_a'], "{$type}: 未知のモデル");
         }
         $this->assertSame('v2', STRATEGY_MODEL_FALLBACK, 'フォールバックは常に保存される v2');
     }

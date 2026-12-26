@@ -20,14 +20,14 @@ require_once __DIR__ . '/prediction_guard_lib.php';
 require_once __DIR__ . '/generate_strategies.php';
 require_once __DIR__ . '/settlement_lib.php';
 require_once __DIR__ . '/lane_status_lib.php';   // 公式の払戻金での清算(§5 追記3)
+require_once __DIR__ . '/v3w_cal_lib.php';       // 較正の係数と式(本番と共通)
 
-const SHADOW_CAL_MODEL = 'v3w_cal_a';
+const SHADOW_CAL_MODEL = V3W_CAL_MODEL;
 // 均等配分案(2026-12-05 夜〜。docs §5 追記2): 買い目は v3w_cal_a と同じ、1レースの合計額も同じで、各点に均等に配る
 const SHADOW_CAL_EQ_MODEL = 'v3w_cal_a_eq';
 const SHADOW_MODEL_LABELS = [SHADOW_CAL_MODEL => '確率比例(v3w_cal_a)', SHADOW_CAL_EQ_MODEL => '均等配分(v3w_cal_a_eq)'];
-// [γ, c_2, c_3, c_4, c_5, c_6](c_1 = 0)。final_output.txt「最終確認用に推定し直した較正: A [...]」
-const SHADOW_CAL_PARAMS = [2.015070425398903, -0.5150344329540483, -0.6130634923916533,
-                           -0.7405774779897007, -0.9220524009970649, -1.2855916911249037];
+// 係数・式は本番と共通(v3w_cal_lib.php。2026-12-28 のレースから本番の3戦略でも使う)
+const SHADOW_CAL_PARAMS = V3W_CAL_PARAMS;
 // 影運用を始めた日時は shadow_predictions の最初の created_at(shadow_started_at)。docs/shadow_v3w_cal_20261205.md にも記録
 // 影運用の集計の初日(この日以降のレースのうち、影と本番の両方が締切前に保存されたもの)
 const SHADOW_CAL_FROM = '2026-12-05';
@@ -44,36 +44,14 @@ const SHADOW_JUDGE_BOOT    = 10000;      // 日単位ブートストラップの
 const SHADOW_JUDGE_SEED    = 20261205;   // 乱数の種(同じデータなら同じ区間)
 const SHADOW_JUDGE_ROI_MIN = -2.0;       // 回収率の差(影 − 本番)の点推定の下限(pt)
 
-/**
- * 較正。$p は lane => v3w の1着確率。欠場で6艇未満でも、いる艇だけで合計1にする。
- * @return array lane => 較正後の1着確率(枠番順)
- */
+/** 較正(v3w_cal_probs と同じ。本番と共通の式) */
 function shadow_cal_probs(array $p, array $params = SHADOW_CAL_PARAMS): array {
-    $g = $params[0];
-    $logit = [];
-    foreach ($p as $lane => $v) {
-        $lane = (int)$lane;
-        $off  = $lane >= 2 && $lane <= 6 ? $params[$lane - 1] : 0.0;
-        $logit[$lane] = $g * log(max((float)$v, 1e-12)) + $off;
-    }
-    if (!$logit) return [];
-    $mx = max($logit);
-    $s  = 0.0;
-    foreach ($logit as $l => $z) { $logit[$l] = exp($z - $mx); $s += $logit[$l]; }
-    $out = [];
-    foreach ($logit as $l => $e) $out[$l] = $e / $s;
-    ksort($out);
-    return $out;
+    return v3w_cal_probs($p, $params);
 }
 
 /** 確率の高い順の枠番(同率は枠番の小さい順) */
 function shadow_rank_lanes(array $prob): array {
-    $lanes = array_keys($prob);
-    usort($lanes, function ($a, $b) use ($prob) {
-        if ($prob[$a] != $prob[$b]) return $prob[$b] <=> $prob[$a];
-        return $a <=> $b;
-    });
-    return array_map('intval', $lanes);
+    return v3w_cal_rank_lanes($prob);
 }
 
 /**
@@ -82,12 +60,9 @@ function shadow_rank_lanes(array $prob): array {
  *                     'stake_scheme'=>, 'total_cost'=>]
  */
 function shadow_cal_build(array $v3_results, array $odds_map = [], ?string $race_date = null): ?array {
-    if (count($v3_results) < 3) return null;
-    $base = [];
-    foreach ($v3_results as $r) $base[(int)$r['lane']] = (float)$r['probability'];
-    ksort($base);
-    $probs = shadow_cal_probs($base);
-    $lanes = shadow_rank_lanes($probs);
+    $m = v3w_cal_model_data($v3_results);   // 本番の買い目生成に渡すものと同じ
+    if ($m === null) return null;
+    [$base, $probs, $lanes] = [$m['base'], $m['prob_map'], $m['lanes']];
     // 本番と同じ関数・同じ規則で的中特化を作る(prob_ok は本番と同じく合計≒1 で判定)
     $all   = build_strategies($lanes, $probs, true, $odds_map, $race_date);
     $built = $all['的中特化'];
