@@ -69,6 +69,46 @@ class ApiRetryTest(unittest.TestCase):
                     api_retry.request('POST', 'https://x/a.php')
             self.assertEqual(post.call_count, 4, type(exc).__name__)
 
+    def test_unreachable_server_exits_with_code_3_only_in_live_jobs(self):
+        # 2026-12-27〜 送り直しても繋がらなければ、live.yml のジョブ(UNREACHABLE_EXIT=1)は終了コード 3 で終える
+        for exc in (requests.ConnectTimeout('connect timeout'),
+                    requests.ConnectionError('HTTPSConnectionPool: Max retries exceeded (Caused by NewConnectionError(...))')):
+            self.assertTrue(api_retry.is_unreachable(exc), exc)
+            with mock.patch.dict(os.environ, {'UNREACHABLE_EXIT': '1'}, clear=False), \
+                 mock.patch.object(requests, 'get', side_effect=[exc] * 4) as get:
+                with self.assertRaises(SystemExit) as cm:
+                    api_retry.request('GET', 'https://x/get_pending_races.php', label='get_pending_races.php')
+            self.assertEqual((cm.exception.code, get.call_count), (3, 4), '送り直し(5・15・30秒)のあとで終える')
+            self.assertIn('[unreachable]', self.logs())
+            # live.yml 以外(UNREACHABLE_EXIT なし)・記録の送信(exit_on_unreachable=False)は今までどおり例外を投げる
+            with mock.patch.dict(os.environ, {'UNREACHABLE_EXIT': ''}, clear=False), \
+                 mock.patch.object(requests, 'get', side_effect=[exc] * 4):
+                with self.assertRaises(type(exc)):
+                    api_retry.request('GET', 'https://x/a.php')
+            with mock.patch.dict(os.environ, {'UNREACHABLE_EXIT': '1'}, clear=False), \
+                 mock.patch.object(requests, 'get', side_effect=[exc] * 4):
+                with self.assertRaises(type(exc)):
+                    api_retry.request('GET', 'https://x/a.php', exit_on_unreachable=False)
+
+    def test_slow_or_broken_responses_are_not_unreachable(self):
+        # 読み取りの時間切れ・途中で切れた応答・5xx はサーバー側の混雑。ランナーを替えても直らないので、やり直さない
+        for exc in (requests.ReadTimeout('read timeout'), requests.ConnectionError('Connection reset by peer'),
+                    requests.exceptions.ChunkedEncodingError('broken')):
+            self.assertFalse(api_retry.is_unreachable(exc), exc)
+            with mock.patch.dict(os.environ, {'UNREACHABLE_EXIT': '1'}, clear=False), \
+                 mock.patch.object(requests, 'get', side_effect=[exc] * 4):
+                with self.assertRaises(type(exc)):
+                    api_retry.request('GET', 'https://x/a.php')
+        with mock.patch.dict(os.environ, {'UNREACHABLE_EXIT': '1'}, clear=False), \
+             mock.patch.object(requests, 'get', side_effect=[_res(500)] * 4):
+            self.assertEqual(api_retry.request('GET', 'https://x/a.php').status_code, 500)
+
+    def test_block_report_send_never_exits(self):
+        with mock.patch.dict(os.environ, {'UNREACHABLE_EXIT': '1', 'SCRAPE_BLOCK_REPORT': '1'}, clear=False), \
+             mock.patch.object(requests, 'post', side_effect=[requests.ConnectTimeout('x')] * 3):
+            sbr.send('unreachable', 'scrape_live', 1)   # 送れなくても止めない(SystemExit にならない)
+        self.assertIn('記録を送れませんでした', self.logs())
+
     def test_until_stops_retrying_when_the_job_budget_runs_out(self):
         with mock.patch.object(api_retry.time, 'monotonic', return_value=100.0), \
              mock.patch.object(requests, 'get', return_value=_res(500)) as get:

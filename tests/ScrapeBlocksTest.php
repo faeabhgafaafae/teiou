@@ -40,7 +40,7 @@ final class ScrapeBlocksTest extends TestCase
         $s = scrape_blocks_summary($this->pdo, '2026-12-13');
         $this->assertSame([3, 1, 2, 1, 1], [$s['stopped'], $s['recovered'], $s['unrecovered'], $s['retry_blocked'], $s['skipped']]);
         $this->assertFalse($s['alert'], '取れなかった回はあるが、同じジョブで2回続けてではない');
-        $this->assertSame(['stopped' => 1, 'recovered' => 1, 'unrecovered' => 0], $s['by_job']['scrape_live']);
+        $this->assertSame(['stopped' => 1, 'recovered' => 1, 'unrecovered' => 0, 'unreachable' => 0], $s['by_job']['scrape_live']);
         $this->assertSame('09:45 scrape_live blocked(最初) us-east-1', $s['events'][0]);
         $this->assertSame('403 で止まった 3回 / やり直しで取れた 1回 / 取れなかった 2回(やり直しも403 1・やり直す時間なし 1)', scrape_blocks_detail($s));
         $this->assertSame([], scrape_blocks_summary($this->pdo, '2026-12-12')['by_job']);
@@ -114,7 +114,7 @@ final class ScrapeBlocksTest extends TestCase
         $s = scrape_blocks_summary($this->pdo, '2026-12-14');
         $this->assertSame([4, 3, 0], [$s['stopped'], $s['healthcheck'], $s['unrecovered']]);
         $this->assertFalse($s['alert'], 'ヘルスチェックの 403 は healthcheck.py が判定する');
-        $this->assertSame(['stopped' => 3, 'recovered' => 0, 'unrecovered' => 0], $s['by_job']['healthcheck']);
+        $this->assertSame(['stopped' => 3, 'recovered' => 0, 'unrecovered' => 0, 'unreachable' => 0], $s['by_job']['healthcheck']);
         $this->assertStringStartsWith('403 で止まった 4回(うちヘルスチェック 3回) / やり直しで取れた 0回', scrape_blocks_detail($s));
         $this->assertIsString($this->add('cleared', 'scrape_live', 1, '10:00:00'), 'cleared はヘルスチェックだけ');
     }
@@ -160,7 +160,7 @@ final class ScrapeBlocksTest extends TestCase
                   'pregenerate_upcoming' => ['live-pregen', 'pregenerate_upcoming.py', 'PREGEN_BUDGET_SEC'],
                   'fetch_results_live' => ['live-results', 'fetch_results_live.py', 'LIVE_RESULTS_BUDGET_SEC']] as $job => [$group, $py, $budget]) {
             $this->assertMatchesRegularExpression('/\n  ' . $job . ":\n(?:    .*\n)*?    concurrency:\n      group: $group\n      cancel-in-progress: false\n/", $y);
-            $this->assertStringContainsString("python scrape_block_report.py decide $job >> \"\$GITHUB_OUTPUT\"", $y);
+            $this->assertStringContainsString("python scrape_block_report.py decide $job blocked >> \"\$GITHUB_OUTPUT\"", $y);
             // やり直しは1回だけ(やり直しのジョブの後には、やり直しが無い)・同じ順番待ちのグループ・持ち時間つき
             $this->assertMatchesRegularExpression('/\n  ' . $job . "_retry:\n    needs: $job\n    if: \\$\\{\\{ always\\(\\) && needs\\.$job\\.outputs\\.retry == 'true' \\}\\}\n    concurrency:\n      group: $group\n      cancel-in-progress: false\n/", $y);
             $this->assertStringContainsString("python scrape_block_report.py budget $job", $y);
@@ -172,6 +172,33 @@ final class ScrapeBlocksTest extends TestCase
         foreach (['scrape_live.py', 'fetch_results_live.py', 'pregenerate_upcoming.py'] as $f) {
             $this->assertStringContainsString('boatrace_http.abort_after_blocks = 1', file_get_contents(dirname(__DIR__) . '/' . $f), $f);
         }
+    }
+
+    /** 2026-12-27〜 こちらのサーバーに繋がらなかった回(unreachable)は 403 と分けて数える */
+    public function testUnreachableIsCountedApartFrom403(): void
+    {
+        $this->assertNull($this->add('unreachable', 'scrape_live', 1, '12:28:10', 'eastus', '2026-12-13 12:15:00'));
+        $this->assertNull($this->add('recovered', 'scrape_live', 2, '12:29:30', 'westus', '2026-12-13 12:15:00'));
+        $s = scrape_blocks_summary($this->pdo, '2026-12-13');
+        $this->assertSame([0, 1, 0, 1], [$s['stopped'], $s['recovered'], $s['unrecovered'], $s['unreachable']]);
+        $this->assertSame(['stopped' => 0, 'recovered' => 1, 'unrecovered' => 0, 'unreachable' => 1], $s['by_job']['scrape_live']);
+        $this->assertFalse($s['alert']);
+        $this->assertSame('403 で止まった回なし。こちらのサーバーに繋がらず止まった 1回(別のランナーでやり直した)', scrape_blocks_detail($s));
+    }
+
+    public function testEachLiveJobRetriesOnceWhenTheServerIsUnreachable(): void
+    {
+        $y = self::yml();
+        foreach (['scrape_live', 'pregenerate_upcoming', 'fetch_results_live'] as $job) {
+            $this->assertStringContainsString("elif [ \"\$rc\" -eq 3 ]; then
+            python scrape_block_report.py decide $job unreachable >> \"\$GITHUB_OUTPUT\"", $y);
+            $this->assertStringContainsString("SCRAPE_JOB: $job
+          UNREACHABLE_EXIT: '1'", $y);
+            $this->assertStringContainsString("FIRST_CAUSE: \${{ needs.$job.outputs.cause }}", $y);
+        }
+        $this->assertSame(3, substr_count($y, "      cause: \${{ steps.main.outputs.cause }}
+"));
+        $this->assertSame(6, substr_count($y, "UNREACHABLE_EXIT: '1'"), '最初のジョブとやり直しのジョブの両方');
     }
 
     /** 2026-12-15 送り直し(api_retry.py)で同じ記録が2回届いたら、2回目は残さない */

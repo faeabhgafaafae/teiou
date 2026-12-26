@@ -16,6 +16,7 @@ keep_going(締切前か、など)で送り直しを打ち切れる。
   取り込み(結果・払戻・印・オッズ・出走表・直前情報)は上書き(ON DUPLICATE KEY UPDATE / UPDATE)、締切の反映は同じ値なら何もしない、
   予想・買い目の生成は作り直し(締切前の定時の作り直しと同じ)、scrape_blocks とヘルスチェックの記録は send_id で2回目を無視する。
 """
+import os
 import time
 import uuid
 
@@ -23,6 +24,24 @@ import requests
 
 RETRY_WAITS_SEC = (5, 15, 30)
 RETRY_EXCEPTIONS = (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError)
+
+# [2026-12-27] 送り直しても、こちらのサーバーに繋がらなかった(接続の時間切れ・接続を作れない)ときの終了コード。
+# 12/16 に2回、1つのランナーだけがこちらのサーバーに繋がらず(ConnectTimeout)、その回の処理が抜けた(同じ時刻のほかの
+# ジョブは繋がっていた。docs/server_500_20261215.md・docs/after_20261220.md の 1)。live.yml のジョブ(UNREACHABLE_EXIT=1)は、
+# 403(終了コード 2)と同じく、すぐ終えて別のランナーで1回やり直す。応答が遅い(読み取りの時間切れ)・5xx はサーバー側の
+# 混雑なので、ランナーを替えても直らない。ここには入れない。
+UNREACHABLE_EXIT_CODE = 3
+
+
+def is_unreachable(e: BaseException) -> bool:
+    """こちらのサーバーに繋がらなかった(接続を作れなかった)例外か。読み取りの時間切れ・途中で切れた応答は含めない"""
+    if isinstance(e, requests.ConnectTimeout):
+        return True
+    if isinstance(e, requests.ConnectionError) and not isinstance(e, requests.Timeout):
+        text = str(e)
+        return any(k in text for k in ('NewConnectionError', 'Failed to establish a new connection',
+                                       'NameResolutionError', 'Name or service not known', 'Connection refused'))
+    return False
 
 
 def new_send_id() -> str:
@@ -39,11 +58,13 @@ def _is_json(res: requests.Response) -> bool:
 
 
 def request(method: str, url: str, *, waits=RETRY_WAITS_SEC, label: str = '', until: float | None = None,
-            keep_going=None, need_json: bool = False, **kw) -> requests.Response:
+            keep_going=None, need_json: bool = False, exit_on_unreachable: bool = True, **kw) -> requests.Response:
     """5xx・接続の失敗・応答の遅れなら waits の秒数だけ待って送り直す。最後の応答を返す(最後が例外ならそれを投げる)。
     until: time.monotonic() の期限。待つと過ぎるなら送り直さない
     keep_going: 送り直す前に呼ぶ。False なら送り直さない(締切を過ぎた、など)
-    need_json: 200 台でも JSON でない応答(サーバーのエラーページ)を失敗として送り直す"""
+    need_json: 200 台でも JSON でない応答(サーバーのエラーページ)を失敗として送り直す
+    exit_on_unreachable: 環境変数 UNREACHABLE_EXIT=1(live.yml)のとき、最後まで繋がらなければ終了コード 3 で終える。
+                         記録の送信(scrape_block_report.send)は False(記録が送れないだけで、ジョブは止めない)"""
     send = getattr(requests, method.lower())   # requests.post / requests.get
     name = label or url.split('?')[0]
     last, err, why = None, None, ''
@@ -71,6 +92,9 @@ def request(method: str, url: str, *, waits=RETRY_WAITS_SEC, label: str = '', un
         print(f'  [api_retry] {name} が失敗({why})。{wait:.0f}秒待って送り直す({i + 1}/{len(waits)})', flush=True)
         time.sleep(wait)
     print(f'  [api_retry] {name} は送り直しても失敗({why})', flush=True)
+    if err is not None and exit_on_unreachable and is_unreachable(err) and os.environ.get('UNREACHABLE_EXIT') == '1':
+        print(f'[unreachable] このランナーはこちらのサーバーに繋がらない。すぐ終えて別のランナーでやり直す: {name}', flush=True)
+        raise SystemExit(UNREACHABLE_EXIT_CODE)
     if err is not None:
         raise err
     return last
