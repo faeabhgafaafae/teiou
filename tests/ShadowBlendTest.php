@@ -78,7 +78,7 @@ final class ShadowBlendTest extends TestCase
     private function days(int $tk_pay_s = 800): array
     {
         $days = [];
-        $d0 = new DateTime('2026-12-21');
+        $d0 = new DateTime(SHADOW_BLEND_PERIOD[0]);
         for ($d = 0; $d < 28; $d++) {
             $cmp = [];
             for ($i = 0; $i < 10; $i++) {
@@ -142,7 +142,8 @@ final class ShadowBlendTest extends TestCase
 
     public function test_period_and_constants_are_fixed(): void
     {
-        $this->assertSame(['2026-12-21', '2027-01-17'], SHADOW_BLEND_PERIOD);
+        $this->assertSame(['2026-12-28', '2027-01-24'], SHADOW_BLEND_PERIOD, '§6 追記2 でずらした期間(28日)');
+        $this->assertSame(20261221, SHADOW_BLEND_SEED);
         $this->assertSame(['的中特化' => 10, 'バランス' => 10, '一撃重視' => 6, '絞り込み' => 2], SHADOW_BLEND_POINTS);
         $this->assertSame([0.10618605598164292, 1.0455165553065213], SHADOW_BLEND_WEIGHTS);
         $this->assertSame([0.0, -2.0, 2.0, -5.0], [SHADOW_BLEND_HIT_MIN, SHADOW_BLEND_HIT_LO_MIN, SHADOW_BLEND_ROI_MIN, SHADOW_BLEND_ROI_LO_MIN]);
@@ -170,7 +171,7 @@ final class ShadowBlendTest extends TestCase
 
     public function test_view_renders(): void
     {
-        $j = ['from' => '2026-12-21', 'to' => '2027-01-17', 'final' => false, 'model' => SHADOW_BLEND_MODEL, 'n_days' => 28, 'started' => true]
+        $j = ['from' => SHADOW_BLEND_PERIOD[0], 'to' => SHADOW_BLEND_PERIOD[1], 'final' => false, 'model' => SHADOW_BLEND_MODEL, 'n_days' => 28, 'started' => true]
            + shadow_blend_judge_core($this->days(), 50);
         $html = av_view_shadow_blend(['report' => [], 'judge' => [SHADOW_BLEND_MODEL => $j], 'final' => false,
                                       'choice' => shadow_blend_choose($j, $j)]);

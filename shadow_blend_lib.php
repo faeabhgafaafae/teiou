@@ -27,8 +27,8 @@ const SHADOW_BLEND_WEIGHTS = [0.10618605598164292, 1.0455165553065213];
 const SHADOW_BLEND_POINTS = ['的中特化' => 10, 'バランス' => 10, '一撃重視' => 6, '絞り込み' => 2];
 const SHADOW_BLEND_MIN_COMBOS = 100;
 // 採用の判定(docs/blend_odds_20261217.md §6。影運用を始める前に固定)
-const SHADOW_BLEND_PERIOD   = ['2026-12-21', '2027-01-17'];
-const SHADOW_BLEND_SEED     = 20261221;
+const SHADOW_BLEND_PERIOD   = ['2026-12-28', '2027-01-24'];   // 始めるのが 12-27 になったため、翌日から28日にずらした(§6 追記2)
+const SHADOW_BLEND_SEED     = 20261221;   // 乱数の種は §6 で決めた値のまま(期間をずらしても変えない)
 const SHADOW_BLEND_HIT_MIN    = 0.0;    // 的中率の差の点推定の下限(pt)
 const SHADOW_BLEND_HIT_LO_MIN = -2.0;   // 的中率の差の 95% 区間の下端の下限(pt)
 const SHADOW_BLEND_ROI_MIN    = 2.0;    // 回収率の差の点推定の下限(pt)
