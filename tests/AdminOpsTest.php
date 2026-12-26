@@ -275,6 +275,11 @@ final class AdminOpsTest extends TestCase
             }
             $this->assertMatchesRegularExpression("/'" . $from . "': \{ text:/", $perf, "$from の説明文");
         }
+        // 現行の期間にまだ結果が無い日(切り替えの前日・当日)は、初めに1つ前の期間を表示し、いつから集計するかを書く(2026-12-27〜)
+        $this->assertStringContainsString('initPeriod();', $perf);
+        $this->assertStringContainsString('sel.value = FALLBACK_PERIOD_FROM;', $perf);
+        $this->assertStringContainsString('のレースから集計します', $perf);
+        $this->assertStringNotContainsString('600円)。(確率', $perf, '説明文の重複');
         $this->assertStringNotContainsString("'2026-09-09'", $perf, '旧選択肢の値が残っていない');
         $this->assertStringContainsString('public_data_notes(', $perf, '注記はフラグ経由');
         $this->assertStringContainsString('08-19〜09-28', $perf, '全期間の説明に除外期間を明記');
