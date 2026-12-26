@@ -114,7 +114,7 @@ final class ScrapeBlocksTest extends TestCase
         $s = scrape_blocks_summary($this->pdo, '2026-12-14');
         $this->assertSame([4, 3, 0], [$s['stopped'], $s['healthcheck'], $s['unrecovered']]);
         $this->assertFalse($s['alert'], 'ヘルスチェックの 403 は healthcheck.py が判定する');
-        $this->assertSame(['stopped' => 3, 'recovered' => 0, 'unrecovered' => 0], $s['by_job']['healthcheck']);
+        $this->assertSame(['stopped' => 3, 'recovered' => 0, 'unrecovered' => 0, 'unreachable' => 0], $s['by_job']['healthcheck']);
         $this->assertStringStartsWith('403 で止まった 4回(うちヘルスチェック 3回) / やり直しで取れた 0回', scrape_blocks_detail($s));
         $this->assertIsString($this->add('cleared', 'scrape_live', 1, '10:00:00'), 'cleared はヘルスチェックだけ');
     }
