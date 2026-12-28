@@ -47,11 +47,11 @@ final class AdminOpsTest extends TestCase
         $this->assertSame(['gap'], $types(data_quality_issues('2026-08-08', '2026-08-08', ['gap'])), '08-08(2026-12-06 の全日の検査で判明)');
         $this->assertSame(['gap'], $types(data_quality_issues('2026-09-09', '2026-10-08', ['gap'])));
         $this->assertSame(['leak'], $types(data_quality_issues('2026-09-28', '2026-09-28')), '期間の終端日を含む');
-        $this->assertSame([], $types(data_quality_issues('2026-09-29', '2026-10-04'')), 'リーク後・欠損前は該当なし');
-        $this->assertSame([], $types(data_quality_issues('2026-10-06', '2026-10-08'')), '欠損日の翌日以降は該当なし');
+        $this->assertSame([], $types(data_quality_issues('2026-09-29', '2026-10-04')), 'リーク後・欠損前は該当なし');
+        $this->assertSame([], $types(data_quality_issues('2026-10-06', '2026-10-08')), '欠損日の翌日以降は該当なし');
         $this->assertSame(['gap'], $types(data_quality_issues('2026-10-05', '2026-10-05')));
         $this->assertSame(['gap', 'gap'], $types(data_quality_issues('2026-09-09', '2026-11-03', ['gap'])), '10-05 と 10-22');
-        $this->assertSame([], $types(data_quality_issues('2026-10-23', '2026-11-03'')), '10-22 の翌日以降は該当なし');
+        $this->assertSame([], $types(data_quality_issues('2026-10-23', '2026-11-03')), '10-22 の翌日以降は該当なし');
         // 的中特化のロジック変更(2026-11-05〜 上位5艇15点)は、変更日をまたぐ期間でのみ該当
         $chg = data_quality_issues('2026-09-09', '2026-11-30', ['change']);
         $this->assertCount(1, $chg);
