@@ -31,15 +31,22 @@ try {
 
     $hashed_password = password_hash($new_password, PASSWORD_DEFAULT);
 
+    // 「ログインしたままにする」のトークンは、ほかの端末の分もすべて無効にする(どちらかだけが終わることのないようにまとめて行う)
+    remember_ensure_table($pdo);   // CREATE TABLE はトランザクションを閉じるので先に
+    $pdo->beginTransaction();
     $stmt = $pdo->prepare("UPDATE users SET password = :password WHERE id = :id");
     $stmt->execute([
         ':password' => $hashed_password,
         ':id'       => $_SESSION['user_id']
     ]);
+    remember_revoke_user($pdo, (int)$_SESSION['user_id']);
+    $pdo->commit();
+    if (remember_cookie_token() !== '') remember_set_cookie('', time() - 3600);
 
     echo json_encode(['success' => true, 'message' => 'パスワードを更新しました。']);
 
 } catch (PDOException $e) {
+    if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
     http_response_code(500);
     if (function_exists('teiou_note_error')) teiou_note_error($e);
     echo json_encode(['error' => 'データベースエラーが発生しました。']);

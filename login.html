@@ -59,6 +59,20 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   border-color: var(--navy);
 }
 
+/* 「ログインしたままにする」。押しやすいよう、文字も含めて行全体を押せる */
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.remember-row input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--navy); cursor: pointer; }
+
 .submit-btn {
   width: 100%;
   padding: 12px;
@@ -124,6 +138,9 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
         <label for="password">パスワード</label>
         <input type="password" id="password" required placeholder="パスワードを入力">
       </div>
+      <label class="remember-row" for="remember">
+        <input type="checkbox" id="remember">ログインしたままにする(30日間)
+      </label>
       <button type="submit" class="submit-btn" id="submitBtn">ログイン</button>
     </form>
     <div class="auth-footer">
@@ -150,6 +167,7 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
       body: JSON.stringify({
         email:    document.getElementById('email').value,
         password: document.getElementById('password').value,
+        remember: document.getElementById('remember').checked,
       }),
     });
     var data = await res.json();

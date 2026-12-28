@@ -62,6 +62,7 @@ $pdo->prepare('DELETE FROM login_attempts WHERE ip_hash = ? AND attempted_at > ?
 
 session_regenerate_id(true);
 $_SESSION['user_id'] = $user['id'];
+remember_on_login($pdo, (int)$user['id'], ($input['remember'] ?? false) === true);
 
 unset($user['password']);
 json_response(['ok' => true, 'user' => $user]);
