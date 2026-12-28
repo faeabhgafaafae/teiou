@@ -36,6 +36,12 @@ $choice = [];
 foreach ($judge as $i => $j) {
     if (!empty($j['started']) && !empty($judge_eq[$i]['started'])) $choice[] = ['from' => $j['from'], 'to' => $j['to'], 'final' => $j['final']] + shadow_judge_choose($j, $judge_eq[$i]);
 }
+// 1回目の判定(12-06〜12-19)を、締切ちょうどに作り直されていたレース(REBUILT_RACE_IDS)を除いて計算し直した値(参考。判定は変えない。
+// docs/shadow_v3w_cal_20261205.md §7)
+$recheck = [];
+foreach ([SHADOW_CAL_MODEL, SHADOW_CAL_EQ_MODEL] as $m) {
+    $recheck[$m] = shadow_judge($pdo, date('Y-m-d'), $m, REBUILT_RACE_IDS, [SHADOW_JUDGE_PERIODS[0]])[0];
+}
 // 混ぜた確率で選んだ版(v3w_blend / v3w_blend_eq)。§5 の判定とは別の条件(docs/blend_odds_20261217.md §6)
 $blend = ['report' => [], 'judge' => []];
 foreach ([SHADOW_BLEND_MODEL, SHADOW_BLEND_EQ_MODEL] as $m) {
@@ -78,6 +84,7 @@ av_output([
     'shadow_eq' => $report_eq,
     'judge_eq' => $judge_eq,
     'choice' => $choice,
+    'recheck_rebuilt' => $recheck,
     'blend' => $blend,
     'odds_snapshots_daily' => $snap,
     'db' => ['total_mb' => round($db_total, 1), 'tables' => $sizes, 'projection' => $proj],

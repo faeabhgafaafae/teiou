@@ -179,4 +179,21 @@ final class ShadowBlendTest extends TestCase
         $this->assertStringContainsString('採用の判定', $html);
         $this->assertStringContainsString('的中特化 → ' . SHADOW_BLEND_LABELS[SHADOW_BLEND_MODEL], $html);
     }
+
+    /** 締切ちょうど以降に作り直されていたレースを比較から外す期間(2026-12-29 に判定の前に決めた) */
+    public function test_rebuilt_races_are_excluded_from_second_and_blend_periods(): void
+    {
+        $this->assertSame('2026-12-20', SHADOW_EXCLUDE_REBUILT_FROM);
+        $this->assertLessThan(SHADOW_EXCLUDE_REBUILT_FROM, SHADOW_JUDGE_PERIODS[0][0], '1回目は判定を終えていたので外さない');
+        $this->assertSame(SHADOW_EXCLUDE_REBUILT_FROM, SHADOW_JUDGE_PERIODS[1][0], '2回目から外す');
+        $this->assertGreaterThanOrEqual(SHADOW_EXCLUDE_REBUILT_FROM, SHADOW_BLEND_PERIOD[0], '混ぜた確率の期間も外す');
+        $lib = file_get_contents(dirname(__DIR__) . '/shadow_blend_lib.php');
+        $this->assertStringContainsString('$days = shadow_judge_days($pdo, $from, $to, $model);', $lib);
+        $st = file_get_contents(dirname(__DIR__) . '/shadow_status.php');
+        $this->assertStringContainsString('shadow_judge($pdo, date('Y-m-d'), $m, REBUILT_RACE_IDS, [SHADOW_JUDGE_PERIODS[0]])', $st);
+        // 外すレースは 12-20 以降では 4R(12-20 1R・12-23 3R)
+        $n = 0;
+        foreach (REBUILT_RACE_IDS as $id) if ($id >= 209000) $n++;
+        $this->assertSame(4, $n);
+    }
 }

@@ -187,14 +187,8 @@ function shadow_blend_judge(PDO $pdo, string $today, string $model = SHADOW_BLEN
     $row = ['from' => $from, 'to' => $to, 'final' => $to < $today, 'model' => $model,
             'n_days' => (int)(new DateTime($from))->diff(new DateTime($to))->days + 1];
     if ($from > $today) return $row + ['started' => false];
-    $days = [];
-    try {
-        $by = shadow_collect($pdo, $from, $to, $model);
-        foreach (shadow_settled_counts($pdo, $from, $to) as $d => $n) $days[$d] = ['settled' => $n, 'cmp' => []];
-        foreach ($by as $d => $races) {
-            $days[$d] = ['settled' => $days[$d]['settled'] ?? count($races), 'cmp' => array_map('shadow_compare_race', $races)];
-        }
-    } catch (PDOException $e) { /* テーブル未作成 */ }
+    // 締切ちょうど以降に作り直されていたレースは外す(shadow_judge_days・SHADOW_EXCLUDE_REBUILT_FROM。§6 追記4)
+    $days = shadow_judge_days($pdo, $from, $to, $model);
     return $row + ['started' => true] + shadow_blend_judge_core($days);
 }
 
