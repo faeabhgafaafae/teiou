@@ -109,6 +109,10 @@ jobs:
           API_PENDING: ${{ secrets.API_PENDING }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           API_KEY: ${{ secrets.API_KEY }}
+          # 403 で止まったら scrape_blocks に記録する(やり直さないジョブ。noretry。2026-12-29〜)
+          SCRAPE_JOB: scrape_odds_a
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_NO_RETRY: '1'
           # 保険の定時実行(schedule)が予定より2時間以上遅れたらオッズ取得を飛ばす(scrape_odds_all.py。2026-12-06〜)
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
@@ -144,6 +148,10 @@ jobs:
           API_PENDING: ${{ secrets.API_PENDING }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           API_KEY: ${{ secrets.API_KEY }}
+          # 403 で止まったら scrape_blocks に記録する(やり直さないジョブ。noretry。2026-12-29〜)
+          SCRAPE_JOB: scrape_odds_b
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_NO_RETRY: '1'
           # 保険の定時実行(schedule)が予定より2時間以上遅れたらオッズ取得を飛ばす(scrape_odds_all.py。2026-12-06〜)
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
@@ -179,6 +187,10 @@ jobs:
           API_PENDING: ${{ secrets.API_PENDING }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           API_KEY: ${{ secrets.API_KEY }}
+          # 403 で止まったら scrape_blocks に記録する(やり直さないジョブ。noretry。2026-12-29〜)
+          SCRAPE_JOB: scrape_odds_c
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_NO_RETRY: '1'
           # 保険の定時実行(schedule)が予定より2時間以上遅れたらオッズ取得を飛ばす(scrape_odds_all.py。2026-12-06〜)
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
@@ -214,6 +226,10 @@ jobs:
           API_PENDING: ${{ secrets.API_PENDING }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           API_KEY: ${{ secrets.API_KEY }}
+          # 403 で止まったら scrape_blocks に記録する(やり直さないジョブ。noretry。2026-12-29〜)
+          SCRAPE_JOB: scrape_odds_evening_a
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_NO_RETRY: '1'
           # 保険の定時実行(schedule)が予定より2時間以上遅れたらオッズ取得を飛ばす(scrape_odds_all.py。2026-12-06〜)
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
@@ -246,6 +262,10 @@ jobs:
           API_PENDING: ${{ secrets.API_PENDING }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           API_KEY: ${{ secrets.API_KEY }}
+          # 403 で止まったら scrape_blocks に記録する(やり直さないジョブ。noretry。2026-12-29〜)
+          SCRAPE_JOB: scrape_odds_evening_b
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_NO_RETRY: '1'
           # 保険の定時実行(schedule)が予定より2時間以上遅れたらオッズ取得を飛ばす(scrape_odds_all.py。2026-12-06〜)
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
@@ -278,6 +298,10 @@ jobs:
           API_PENDING: ${{ secrets.API_PENDING }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           API_KEY: ${{ secrets.API_KEY }}
+          # 403 で止まったら scrape_blocks に記録する(やり直さないジョブ。noretry。2026-12-29〜)
+          SCRAPE_JOB: scrape_odds_evening_c
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_NO_RETRY: '1'
           # 保険の定時実行(schedule)が予定より2時間以上遅れたらオッズ取得を飛ばす(scrape_odds_all.py。2026-12-06〜)
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}

@@ -13,6 +13,9 @@
  *   cleared    (job=healthcheck のみ)403 で確認できなかったあと、次の回で公式サイトから取れた
  *   unreachable 最初のランナーがこちらのサーバーに繋がらず止まった(2026-12-27〜。attempt 1 だけ。繋がらないランナーからは
  *              送れないので、やり直しのランナーが送る)。403 とは別に数える(stopped には入れない)。やり直しで取れたら recovered
+ *   noretry    やり直さないジョブ(朝・夜のオッズ取得・締切直前の取り直し)が 403 で止まった(2026-12-29〜。attempt 1)。
+ *              stopped に数え、no_retry として別にも出す。取れなかった分は、次の定時の取得(15分ごとのオッズ・作り直し)が補う。
+ *              「続く2回の起動」の警告には入れない(1日に数回だけ動くジョブで、続く起動が無い)
  * 1日のまとめ: stopped(最初のランナーで止まった回数。ヘルスチェックの 403 も含む)/ recovered /
  *             unrecovered(やり直しも止まった + やり直さなかった)
  *
@@ -22,7 +25,7 @@
  *   ヘルスチェック自身の 403(job=healthcheck)はここでは警告にしない(healthcheck.py が 2回続けて確認できなければ警告)。
  */
 
-const SCRAPE_BLOCK_KINDS = ['blocked', 'recovered', 'skipped', 'cleared', 'unreachable'];
+const SCRAPE_BLOCK_KINDS = ['blocked', 'recovered', 'skipped', 'cleared', 'unreachable', 'noretry'];
 const SCRAPE_BLOCK_HC_JOB = 'healthcheck';
 // 続く2回の起動とみなす間隔(分)。起動は15分ごと(cron-job.org の起動の揺れを見込んで 10〜20分)
 const SCRAPE_BLOCK_NEXT_RUN_MIN = [10, 20];
@@ -86,12 +89,13 @@ function scrape_blocks_summary(PDO $pdo, string $date): array {
     $st = $pdo->prepare('SELECT job, attempt, kind, at, region, run_at FROM scrape_blocks WHERE date = ? ORDER BY at, id');
     $st->execute([$date]);
     $rows = $st->fetchAll(PDO::FETCH_ASSOC);
-    $stopped = 0; $recovered = 0; $retry_blocked = 0; $skipped = 0; $hc = 0; $unreachable = 0; $by_job = []; $unrec = [];
+    $stopped = 0; $recovered = 0; $retry_blocked = 0; $skipped = 0; $hc = 0; $unreachable = 0; $no_retry = 0; $by_job = []; $unrec = [];
     foreach ($rows as $r) {
         $j = $r['job'];
         if ($r['kind'] === 'cleared') continue;
-        $by_job[$j] = $by_job[$j] ?? ['stopped' => 0, 'recovered' => 0, 'unrecovered' => 0, 'unreachable' => 0];
+        $by_job[$j] = $by_job[$j] ?? ['stopped' => 0, 'recovered' => 0, 'unrecovered' => 0, 'unreachable' => 0, 'no_retry' => 0];
         if ($r['kind'] === 'unreachable') { $unreachable++; $by_job[$j]['unreachable']++; }
+        if ($r['kind'] === 'noretry') { $stopped++; $no_retry++; $by_job[$j]['stopped']++; $by_job[$j]['no_retry']++; }
         if ($r['kind'] === 'blocked' && (int)$r['attempt'] === 1) {
             $stopped++; $by_job[$j]['stopped']++;
             if ($j === SCRAPE_BLOCK_HC_JOB) $hc++;
@@ -103,10 +107,11 @@ function scrape_blocks_summary(PDO $pdo, string $date): array {
     $repeated = scrape_blocks_repeated($unrec);
     return ['date' => $date, 'stopped' => $stopped, 'recovered' => $recovered,
             'unrecovered' => $retry_blocked + $skipped, 'retry_blocked' => $retry_blocked, 'skipped' => $skipped,
-            'healthcheck' => $hc, 'unreachable' => $unreachable, 'repeated' => $repeated,
+            'healthcheck' => $hc, 'unreachable' => $unreachable, 'no_retry' => $no_retry, 'repeated' => $repeated,
             'by_job' => $by_job, 'alert' => (bool)$repeated,
             'events' => array_map(fn($r) => substr($r['at'], 11, 5) . ' ' . $r['job'] . ' ' . $r['kind']
                                      . ($r['kind'] === 'blocked' ? '(' . ((int)$r['attempt'] === 1 ? '最初' : 'やり直し') . ')' : '')
+                                     . ($r['kind'] === 'noretry' ? '(やり直しなし)' : '')
                                      . ($r['region'] ? ' ' . $r['region'] : ''), $rows)];
 }
 
@@ -152,8 +157,12 @@ function scrape_blocks_detail(array $s): string {
     $un_text = $un ? "。こちらのサーバーに繋がらず止まった {$un}回(別のランナーでやり直した)" : '';
     if (!$s['stopped'] && !$s['unrecovered']) return '403 で止まった回なし' . $un_text;
     $hc = (int)($s['healthcheck'] ?? 0);
+    $nr = (int)($s['no_retry'] ?? 0);
+    $nr_jobs = [];
+    foreach ($s['by_job'] ?? [] as $j => $c) if (!empty($c['no_retry'])) $nr_jobs[] = $j . ($c['no_retry'] > 1 ? " {$c['no_retry']}回" : '');
+    $sub = array_filter([$hc ? "ヘルスチェック {$hc}回" : '', $nr ? "やり直しなしのジョブ {$nr}回: " . implode('・', $nr_jobs) : '']);
     return sprintf('403 で止まった %d回%s / やり直しで取れた %d回 / 取れなかった %d回(やり直しも403 %d・やり直す時間なし %d)',
-        $s['stopped'], $hc ? "(うちヘルスチェック {$hc}回)" : '', $s['recovered'], $s['unrecovered'], $s['retry_blocked'], $s['skipped'])
+        $s['stopped'], $sub ? '(うち' . implode('、', $sub) . ')' : '', $s['recovered'], $s['unrecovered'], $s['retry_blocked'], $s['skipped'])
         . ($s['alert'] ? '。同じジョブで2回続けて取れなかった: '
             . implode('、', array_map(fn($r) => $r['first'] . '・' . $r['second'] . ' の回 ' . $r['job'], $s['repeated'] ?? [])) : '')
         . $un_text;
