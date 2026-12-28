@@ -69,8 +69,8 @@ final class DataExclusionTest extends TestCase
         $f = $this->src('fix_schedule_time.php');
         $this->assertStringContainsString("\$apply = !empty(\$in['apply']);", $f);
         $this->assertStringContainsString("require_admin_or_api_key(", $f);
-        $this->assertStringContainsString("strategy_counted(\$s['created_at'], \$date, \$old)", $f);
-        $this->assertStringContainsString("strategy_counted(\$s['created_at'], \$date, \$new)", $f);
+        $this->assertStringContainsString("strategy_counted(\$s['created_at'], \$date, \$old, \$s['updated_at'])", $f);
+        $this->assertStringContainsString("strategy_counted(\$s['created_at'], \$date, \$new, \$s['updated_at'])", $f);
         $this->assertStringContainsString('INSERT INTO schedule_fixes', $f);
         $this->assertLessThan(strpos($f, 'UPDATE races SET scheduled_time'), strpos($f, 'if ($apply && $old !== $new)'));
         // 8/14 下関10R: 21:42 → 21:44 で、21:43 に作られた買い目は成績に入るようになる

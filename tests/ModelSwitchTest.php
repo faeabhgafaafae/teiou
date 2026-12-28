@@ -36,7 +36,7 @@ final class ModelSwitchTest extends TestCase
                 predicted_rank INTEGER, win_probability REAL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE (race_id, player_id))',
             'CREATE TABLE strategies (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, strategy_type TEXT,
-                combinations TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, strategy_type), updated_at TEXT)',
+                combinations TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, UNIQUE (race_id, strategy_type))',
             'CREATE TABLE odds_3t (race_id INTEGER, combo TEXT, odds REAL)',
         ] as $ddl) {
             $this->pdo->exec($ddl);
