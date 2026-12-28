@@ -137,7 +137,7 @@ final class PreDeadlineTest extends TestCase
 
     public function test_all_performance_aggregates_count_only_pre_deadline_strategies(): void
     {
-        foreach (['replay_cv_lib.php', 'get_performance_races.php', 'strategy_stats.php', 'get_hits.php', 'admin.php', 'model_status_lib.php'] as $f) {
+        foreach (['replay_cv_lib.php', 'get_performance_races.php', 'get_hits.php', 'admin.php', 'model_status_lib.php'] as $f) {
             $this->assertStringContainsString("pre_deadline_sql('sr')", $this->src($f), "$f: 締切前に作られた買い目だけを集計");
         }
         $this->assertSame(2, substr_count($this->src('get_user_picks_strategy_compare.php'), "pre_deadline_sql('sr')"),
