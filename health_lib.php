@@ -34,12 +34,20 @@ function hc_deadline(string $date, ?string $hhmm): ?string {
  */
 function hc_known_cancelled(PDO $pdo, string $date): array {
     $out = [];
+    // 成績ファイルの状態は場名・レース番号で PHP の中で突き合わせる(表どうしの文字の照合順序が違い、SQL で結ぶと失敗する。
+    // day_completeness_lib.php の dc_days と同じやり方)
     try {
-        $st = $pdo->prepare("SELECT r.id FROM races r JOIN official_race_status o
-                             ON o.date = r.date AND o.venue = r.venue AND o.race_no = r.race_no
-                             WHERE r.date = ? AND o.status = 'cancelled'");
+        $st = $pdo->prepare("SELECT venue, race_no FROM official_race_status WHERE date = ? AND status = 'cancelled'");
         $st->execute([$date]);
-        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) $out[(int)$id] = 'official';
+        $off = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $o) $off[$o['venue'] . '#' . (int)$o['race_no']] = true;
+        if ($off) {
+            $st = $pdo->prepare('SELECT id, venue, race_no FROM races WHERE date = ?');
+            $st->execute([$date]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                if (isset($off[$r['venue'] . '#' . (int)$r['race_no']])) $out[(int)$r['id']] = 'official';
+            }
+        }
     } catch (PDOException $e) {}
     try {
         $st = $pdo->prepare("SELECT r.id FROM races r JOIN live_result_log l ON l.race_id = r.id
