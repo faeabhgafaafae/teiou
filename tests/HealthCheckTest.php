@@ -269,4 +269,21 @@ final class HealthCheckTest extends TestCase
         }
         $this->assertStringContainsString("strategyDescription(t, raceDate)", $js);
     }
+
+    /** 中止と分かっているレース(2026-12-29〜。12/26 三国の全レース中止で、確認が毎回時間切れになり警告が出続けた) */
+    public function test_known_cancelled_from_official_file_and_previous_checks(): void
+    {
+        $pdo = $this->db();
+        $this->assertSame([], hc_known_cancelled($pdo, '2026-11-06'), '表が無くても止まらない');
+        foreach ([1, 2, 3, 4] as $id) $this->race($pdo, $id, '10:00', '2026-11-06 08:00:00', '2026-11-06 09:00:00', false, '三国');
+        $pdo->exec('CREATE TABLE official_race_status (date TEXT, venue TEXT, race_no INTEGER, status TEXT)');
+        $pdo->exec('CREATE TABLE live_result_log (race_id INTEGER PRIMARY KEY, status TEXT)');
+        $pdo->exec("INSERT INTO official_race_status VALUES ('2026-11-06', '三国', 1, 'cancelled'), ('2026-11-06', '三国', 2, 'ok'),
+                    ('2026-11-06', '三国', 3, 'void'), ('2026-11-05', '三国', 4, 'cancelled')");
+        $pdo->exec("INSERT INTO live_result_log VALUES (1, 'cancelled'), (2, 'not_yet'), (4, 'cancelled')");
+        $this->assertSame([1 => 'official', 4 => 'live'], hc_known_cancelled($pdo, '2026-11-06'),
+            '成績ファイルの中止・前の回の確認(live_result_log)。不成立・別の日は入れない');
+        $api = $this->src('health_check.php');
+        $this->assertStringContainsString("'known_cancelled' => \$known_cancelled[\$rid] ?? null", $api);
+    }
 }

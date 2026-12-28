@@ -48,11 +48,14 @@ $rows    = hc_race_rows($pdo, $date);
 $summary = hc_day_summary($rows, $now);
 $checks  = array_values(array_filter(hc_list($pdo, $date), fn($c) => $c['check_date'] === $date));
 
-// 締切済みで未清算のレース(healthcheck.py が boatrace.jp で「レース中止」かどうかを確かめるため)
+// 締切済みで未清算のレース(healthcheck.py が boatrace.jp で「レース中止」かどうかを確かめるため)。
+// known_cancelled = 中止と分かっているレース(成績ファイル・前の回の確認。hc_known_cancelled)。healthcheck.py は確かめ直さない(2026-12-29〜)
+$known_cancelled = hc_known_cancelled($pdo, $date);
 $unsettled = [];
 foreach ($rows as $rid => $r) {
     if ($r['deadline'] !== null && $r['deadline'] <= $now && !$r['settled'] && $r['n_entries'] > 0) {
-        $unsettled[] = ['race_id' => $rid, 'venue' => $r['venue'], 'race_no' => $r['race_no']];
+        $unsettled[] = ['race_id' => $rid, 'venue' => $r['venue'], 'race_no' => $r['race_no'],
+                        'known_cancelled' => $known_cancelled[$rid] ?? null];
     }
 }
 // data_quality.php に欠損日('gap')として登録済みの日。予測・買い目が無いのは既知なので、
