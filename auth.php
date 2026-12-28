@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
+require_once __DIR__ . '/remember_login.php';   // ログインしたままにする(30日間。2026-12-29〜)
 
 // セッションの Cookie(2026-12-06〜): 他のサイトからの POST には付けない(SameSite=Lax)・HTTPS のときだけ送る(Secure)・
 // JavaScript から読めない(HttpOnly)。本番は HTTPS のみ。
@@ -15,6 +16,7 @@ if (session_status() === PHP_SESSION_NONE) {
         ]);
     }
     session_start();
+    remember_restore_session();   // セッションが切れていて「ログインしたままにする」の Cookie があれば戻す
 }
 
 function get_db(): PDO {

@@ -37,6 +37,7 @@ $stmt->execute([$email, $hash, $name, 'free']);
 
 $user_id = $pdo->lastInsertId();
 $_SESSION['user_id'] = $user_id;
+remember_forget();   // 前に使っていた別の会員のトークンを残さない
 
 json_response([
     'ok'   => true,
