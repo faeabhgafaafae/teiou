@@ -20,7 +20,11 @@ final class AdminOpsTest extends TestCase
     public function test_issue_definitions_are_well_formed(): void
     {
         foreach (DATA_QUALITY_ISSUES as $i) {
-            $this->assertContains($i['type'], ['leak', 'gap', 'change', 'mislabel']);
+            $this->assertContains($i['type'], ['leak', 'gap', 'change', 'mislabel', 'rebuilt']);
+            if ($i['type'] === 'rebuilt') {
+                $this->assertSame(count(REBUILT_RACE_IDS), $i['races'], 'rebuilt の件数はレースの一覧と同じ');
+                $this->assertSame(1410, $i['races']);
+            }
             if ($i['type'] === 'mislabel') $this->assertNotEmpty($i['venues'] ?? [], 'mislabel は対象の場が必須');
             if ($i['type'] === 'change') {
                 $this->assertContains($i['strategy'] ?? null, array_keys(STRATEGY_MODEL_MAP), 'change は対象戦略名が必須');
@@ -36,7 +40,7 @@ final class AdminOpsTest extends TestCase
     public function test_issues_overlapping_period(): void
     {
         $types = fn(array $xs) => array_column($xs, 'type');
-        $this->assertSame(['leak', 'gap', 'gap', 'mislabel'], $types(data_quality_issues('2026-06-29', '2026-10-08')));   // gap は 08-08 と 10-05。mislabel は 06-18〜07-06
+        $this->assertSame(['leak', 'gap', 'gap', 'mislabel', 'rebuilt'], $types(data_quality_issues('2026-06-29', '2026-10-08')));   // gap は 08-08 と 10-05。mislabel は 06-18〜07-06
         $this->assertSame(['gap'], $types(data_quality_issues('2026-08-08', '2026-08-08', ['gap'])), '08-08(2026-12-06 の全日の検査で判明)');
         $this->assertSame(['gap'], $types(data_quality_issues('2026-09-09', '2026-10-08', ['gap'])));
         $this->assertSame(['leak'], $types(data_quality_issues('2026-09-28', '2026-09-28')), '期間の終端日を含む');

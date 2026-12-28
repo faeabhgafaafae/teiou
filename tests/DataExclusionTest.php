@@ -33,6 +33,25 @@ final class DataExclusionTest extends TestCase
         $this->assertSame([['2026-08-19', '2026-09-28']], public_excluded_periods());
     }
 
+    /** 締切前に作ったと確かめられない買い目のレース(2026-12-29〜。docs/rebuild_time_20261229.md の (a))を公開の成績から外す */
+    public function test_rebuilt_races_are_excluded_from_public_stats_only(): void
+    {
+        $this->assertTrue(PUBLIC_EXCLUDE_REBUILT);
+        $this->assertCount(1410, REBUILT_RACE_IDS);
+        $this->assertSame(REBUILT_RACE_IDS, array_values(array_unique(REBUILT_RACE_IDS)), '重複なし');
+        $this->assertSame([112292, 212797], [min(REBUILT_RACE_IDS), max(REBUILT_RACE_IDS)]);
+        $this->assertStringContainsString(' AND x.id NOT IN (112292,', public_exclusion_sql('x.date'));
+        $this->assertSame('', rebuilt_exclusion_sql('date'), '別名の無い列には付けない');
+        $this->assertStringNotContainsString('NOT IN', training_exclusion_sql('r.date'), '学習・実験の書き出しは今までどおり');
+
+        $pdo = new MysqlCompatPdo('sqlite::memory:');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, venue TEXT)');
+        $pdo->exec("INSERT INTO races VALUES (112292, '2026-06-29', '桐生'), (112293, '2026-06-29', '桐生'), (212797, '2026-12-23', '桐生'), (212798, '2026-12-23', '桐生')");
+        $ids = $pdo->query('SELECT r.id FROM races r WHERE 1=1' . public_exclusion_sql('r.date') . ' ORDER BY r.id')->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame([112293, 212798], array_map('intval', $ids));
+    }
+
     public function test_public_stats_drop_mislabeled_races_only(): void
     {
         $pdo = new MysqlCompatPdo('sqlite::memory:');
