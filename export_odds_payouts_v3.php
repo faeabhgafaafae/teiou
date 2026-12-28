@@ -18,7 +18,7 @@
  *       (本番と影が同じ回の予想の作成から作られたかを、本番の買い目の作成時刻・締切前オッズの写しと比べる用。2026-12-27〜)
  *   ?api_key=xxx&from=...&to=...&mode=build_times            1行 = 1レース。買い目を最後に作り直した時刻の手がかり(2026-12-29〜。
  *       締切ちょうど以降に作り直された買い目の洗い出し用。docs/rebuild_time_20261229.md)。
- *       strat_created_min/max = 買い目の最初の作成時刻、strat_updated_max = 最後に作り直した時刻(12-29〜の行だけ)、
+ *       strat_created_min/max = 買い目の最初の作成時刻、strat_updated_max = 最後に作り直した時刻(12-29〜の行だけ。列がまだ無い DB では no_column)、
  *       pred_at = 予想(predictions。上書きのたびに時刻が変わる)の最後の保存、v3w_at = v3w の予想(predictions_v2)の最後の保存、
  *       snap_at = 買い目を保存した時点のオッズの写し(odds_snapshots の pred。12-05 13:01〜。買い目の保存の直後に上書き)、
  *       settled_at = 清算の最初の時刻
@@ -200,7 +200,7 @@ if ($mode === 'odds') {
                (SELECT COUNT(*) FROM strategies s WHERE s.race_id = r.id) AS n_strat,
                (SELECT MIN(s.created_at) FROM strategies s WHERE s.race_id = r.id) AS c_min,
                (SELECT MAX(s.created_at) FROM strategies s WHERE s.race_id = r.id) AS c_max,
-               " . ($has_upd ? '(SELECT MAX(s.updated_at) FROM strategies s WHERE s.race_id = r.id)' : 'NULL') . " AS u_max,
+               " . ($has_upd ? '(SELECT MAX(s.updated_at) FROM strategies s WHERE s.race_id = r.id)' : "'no_column'") . " AS u_max,
                (SELECT MAX(p.created_at) FROM predictions p WHERE p.race_id = r.id) AS pred_at,
                (SELECT MAX(p.created_at) FROM predictions_v2 p WHERE p.race_id = r.id) AS v3w_at,
                " . ($has_snap ? "(SELECT MAX(o.saved_at) FROM odds_snapshots o WHERE o.race_id = r.id AND o.kind = 'pred' AND o.bet_type = '3t')" : 'NULL') . " AS snap_at,
