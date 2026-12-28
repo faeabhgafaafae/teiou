@@ -20,7 +20,11 @@ final class AdminOpsTest extends TestCase
     public function test_issue_definitions_are_well_formed(): void
     {
         foreach (DATA_QUALITY_ISSUES as $i) {
-            $this->assertContains($i['type'], ['leak', 'gap', 'change', 'mislabel']);
+            $this->assertContains($i['type'], ['leak', 'gap', 'change', 'mislabel', 'rebuilt']);
+            if ($i['type'] === 'rebuilt') {
+                $this->assertSame(count(REBUILT_RACE_IDS), $i['races'], 'rebuilt の件数はレースの一覧と同じ');
+                $this->assertSame(1410, $i['races']);
+            }
             if ($i['type'] === 'mislabel') $this->assertNotEmpty($i['venues'] ?? [], 'mislabel は対象の場が必須');
             if ($i['type'] === 'change') {
                 $this->assertContains($i['strategy'] ?? null, array_keys(STRATEGY_MODEL_MAP), 'change は対象戦略名が必須');
@@ -35,16 +39,19 @@ final class AdminOpsTest extends TestCase
 
     public function test_issues_overlapping_period(): void
     {
-        $types = fn(array $xs) => array_column($xs, 'type');
+        // 'rebuilt'(締切前に作ったと確かめられない買い目のレース。06-29〜12-23 の 1,410R)は日ではなくレース単位の除外で、
+        // 期間が長くほぼすべての期間に重なるので、ここでは除いて見る(別に test_issue_definitions_are_well_formed で確かめる)
+        $types = fn(array $xs) => array_values(array_diff(array_column($xs, 'type'), ['rebuilt']));
+        $this->assertSame(['rebuilt'], array_column(data_quality_issues('2026-10-06', '2026-10-08', ['rebuilt']), 'type'));
         $this->assertSame(['leak', 'gap', 'gap', 'mislabel'], $types(data_quality_issues('2026-06-29', '2026-10-08')));   // gap は 08-08 と 10-05。mislabel は 06-18〜07-06
         $this->assertSame(['gap'], $types(data_quality_issues('2026-08-08', '2026-08-08', ['gap'])), '08-08(2026-12-06 の全日の検査で判明)');
         $this->assertSame(['gap'], $types(data_quality_issues('2026-09-09', '2026-10-08', ['gap'])));
         $this->assertSame(['leak'], $types(data_quality_issues('2026-09-28', '2026-09-28')), '期間の終端日を含む');
-        $this->assertSame([], data_quality_issues('2026-09-29', '2026-10-04'), 'リーク後・欠損前は該当なし');
-        $this->assertSame([], data_quality_issues('2026-10-06', '2026-10-08'), '欠損日の翌日以降は該当なし');
+        $this->assertSame([], $types(data_quality_issues('2026-09-29', '2026-10-04')), 'リーク後・欠損前は該当なし');
+        $this->assertSame([], $types(data_quality_issues('2026-10-06', '2026-10-08')), '欠損日の翌日以降は該当なし');
         $this->assertSame(['gap'], $types(data_quality_issues('2026-10-05', '2026-10-05')));
         $this->assertSame(['gap', 'gap'], $types(data_quality_issues('2026-09-09', '2026-11-03', ['gap'])), '10-05 と 10-22');
-        $this->assertSame([], data_quality_issues('2026-10-23', '2026-11-03'), '10-22 の翌日以降は該当なし');
+        $this->assertSame([], $types(data_quality_issues('2026-10-23', '2026-11-03')), '10-22 の翌日以降は該当なし');
         // 的中特化のロジック変更(2026-11-05〜 上位5艇15点)は、変更日をまたぐ期間でのみ該当
         $chg = data_quality_issues('2026-09-09', '2026-11-30', ['change']);
         $this->assertCount(1, $chg);
@@ -64,9 +71,10 @@ final class AdminOpsTest extends TestCase
     {
         $this->assertSame('gap', data_quality_issue_on('2026-10-05')['type']);
         $this->assertSame('leak', data_quality_issue_on('2026-08-19')['type']);
-        $this->assertNull(data_quality_issue_on('2026-10-06'));
+        $this->assertNull(data_quality_issue_on('2026-10-06', ['leak', 'gap', 'change', 'mislabel']));
+        $this->assertSame('rebuilt', data_quality_issue_on('2026-10-06')['type'], 'rebuilt は期間が長く、日の判定では種類を指定して使う');
         $this->assertSame('gap', data_quality_issue_on('2026-10-22')['type']);
-        $this->assertNull(data_quality_issue_on('2026-10-21'));
+        $this->assertNull(data_quality_issue_on('2026-10-21', ['leak', 'gap', 'change', 'mislabel']));
     }
 
     // ── 2. 集計ライブラリ ─────────────────────────────────────
@@ -237,7 +245,8 @@ final class AdminOpsTest extends TestCase
         $this->assertNotEmpty(data_quality_issues('2026-06-29', '2026-11-30'), '定義自体は残す(管理画面用)');
         $this->assertSame([['2026-08-19', '2026-09-28']], public_excluded_periods());
         $this->assertSame(" AND NOT (r.date BETWEEN '2026-08-19' AND '2026-09-28')"
-            . " AND NOT (r.date BETWEEN '2026-06-18' AND '2026-07-06' AND r.venue IN ('丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津'))",
+            . " AND NOT (r.date BETWEEN '2026-06-18' AND '2026-07-06' AND r.venue IN ('丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津'))"
+            . rebuilt_exclusion_sql('r.date'),
             public_exclusion_sql('r.date'));
     }
 

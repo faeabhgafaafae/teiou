@@ -25,6 +25,9 @@ const PUBLIC_SHOW_DATA_NOTES = false;
 const PUBLIC_EXCLUDE_LEAK_PERIODS = true;
 // 'mislabel'(場の取り違え)のレースを公開ページの集計から除外するか
 const PUBLIC_EXCLUDE_MISLABELED = true;
+// 'rebuilt'(締切前に作ったと確かめられない買い目のレース。2026-12-29〜)を公開ページの集計から除外するか
+const PUBLIC_EXCLUDE_REBUILT = true;
+require_once __DIR__ . '/data_quality_rebuilt.php';   // REBUILT_RACE_IDS
 
 const DATA_QUALITY_ISSUES = [
     [
@@ -53,6 +56,11 @@ const DATA_QUALITY_ISSUES = [
         'type' => 'mislabel', 'from' => '2026-06-18', 'to' => '2026-07-06',
         'venues' => ['丸亀', '児島', '宮島', '徳山', '下関', '若松', '芦屋', '福岡', '唐津'],
         'text' => '2026-06-18〜07-06 の丸亀・児島・宮島・徳山・下関・若松・芦屋・福岡・唐津は、出走表の取込みで会場コードが1つずれており、出走表・締切時刻が隣の場のものでした(07-06 15時に修正、commit 6d98807)。この期間のこれらの場の買い目(6/29〜7/6 の下関・児島・唐津・福岡・芦屋・若松の264件)は、隣の場の出走表から作ったものを本当の場の結果で清算していたため、成績から除いています。学習データ・実験にも使いません。',
+    ],
+    [
+        // 2026-12-29 に決定(docs/rebuild_time_20261229.md)。レースは data_quality_rebuilt.php の REBUILT_RACE_IDS
+        'type' => 'rebuilt', 'from' => '2026-06-29', 'to' => '2026-12-23', 'races' => 1410, 'strategies' => 5640,
+        'text' => '締切前に作ったと確かめられない買い目のレース(1,410R・買い目 5,640件)は成績から除いています。締切前に作った買い目を締切後(締切の時刻ちょうどを含む)に作り直して上書きしていたレース(2026-07-15〜11-04 は夜の一括取込みの作り直し 1,202R、11-05〜12-23 は締切の時刻ちょうどの作り直し 16R)と、作り直しの時刻が分からない 06-29〜07-14 で予想の保存が締切後だったレース(192R)です。除いたレースの多くは的中率の低かった7月(初期のモデル v1)のもので、全期間の的中率が上がって見えるのはそのためです(作り直しの影響ではありません)。',
     ],
     [
         'type' => 'change', 'from' => '2026-11-05', 'to' => '2026-11-05', 'strategy' => '的中特化',
@@ -109,7 +117,17 @@ function public_exclusion_sql(string $col = 'r.date'): string {
         $sql .= " AND NOT ($col BETWEEN '$f' AND '$t')";
     }
     if (PUBLIC_EXCLUDE_MISLABELED) $sql .= mislabel_exclusion_sql($col);
+    if (PUBLIC_EXCLUDE_REBUILT) $sql .= rebuilt_exclusion_sql($col);
     return $sql;
+}
+
+/**
+ * 'rebuilt'(締切前に作ったと確かめられない買い目のレース)を外す条件。$col は races の日付列(例 'r.date')で、
+ * 同じ別名の id 列(例 'r.id')を使う。レースは定数(整数だけ)なので埋め込む。
+ */
+function rebuilt_exclusion_sql(string $col = 'r.date'): string {
+    if (!preg_match('/^(\w+)\.date$/', $col, $m) || !REBUILT_RACE_IDS) return '';
+    return " AND {$m[1]}.id NOT IN (" . implode(',', array_map('intval', REBUILT_RACE_IDS)) . ')';
 }
 
 /**

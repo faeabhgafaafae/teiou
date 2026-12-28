@@ -201,7 +201,7 @@ function admin_merge_issue_rows(array $rows): array {
 
 // データ品質の注意(成績データの開始日〜本日に該当するもの)
 $dq_issues = data_quality_issues(ADMIN_DATA_FROM, $today);
-$DQ_LABELS = ['leak' => 'リーク込み', 'gap' => '欠損', 'change' => 'ロジック変更', 'mislabel' => '場の取り違え'];
+$DQ_LABELS = ['leak' => 'リーク込み', 'gap' => '欠損', 'change' => 'ロジック変更', 'mislabel' => '場の取り違え', 'rebuilt' => '締切後の作り直し'];
 
 // 買い目の初回生成時刻と締切: 期間別の集計と直近14日の日別(締切前に生成された割合)
 function timing_sum(array $days, string $from, string $to): array {
