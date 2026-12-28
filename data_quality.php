@@ -151,8 +151,9 @@ function race_is_mislabeled(string $date, string $venue): bool {
  * TIMESTAMP(date, 'HH:MM') は MySQL の関数(テストでは MysqlCompatPdo が SQLite の datetime() に読み替える)。
  */
 function pre_deadline_sql(string $sr = 'sr'): string {
+    // 2026-12-29〜 LAST_BUILT_FROM 以降のレースは、最後に作り直した時刻(updated_at)で判定する(strategy_built_at_sql)
     return " AND EXISTS (SELECT 1 FROM strategies s_pd JOIN races r_pd ON r_pd.id = s_pd.race_id"
-         . " WHERE s_pd.id = {$sr}.strategy_id AND s_pd.created_at < TIMESTAMP(r_pd.date, r_pd.scheduled_time))";
+         . " WHERE s_pd.id = {$sr}.strategy_id AND " . strategy_built_at_sql('s_pd', 'r_pd') . " < TIMESTAMP(r_pd.date, r_pd.scheduled_time))";
 }
 
 /**

@@ -20,12 +20,12 @@ final class PreDeadlineTest extends TestCase
         $pdo = new MysqlCompatPdo('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->exec('CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, scheduled_time TEXT)');
-        $pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INTEGER, strategy_type TEXT, created_at TEXT)');
+        $pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INTEGER, strategy_type TEXT, created_at TEXT, updated_at TEXT)');
         $pdo->exec('CREATE TABLE strategy_results (id INTEGER PRIMARY KEY, strategy_id INTEGER, race_id INTEGER,
             is_hit INTEGER, payout INTEGER, cost INTEGER)');
         $pdo->exec("INSERT INTO races VALUES (1, '2026-11-30', '10:30'), (2, '2026-11-30', '10:30'),
             (3, '2026-11-30', NULL), (4, '2026-11-30', '20:45'), (5, '2026-12-01', '08:52')");
-        $pdo->exec("INSERT INTO strategies VALUES
+        $pdo->exec("INSERT INTO strategies (id, race_id, strategy_type, created_at) VALUES
             (1, 1, '的中特化', '2026-11-30 10:05:00'),   -- 締切前
             (2, 1, 'バランス', '2026-11-30 10:30:00'),   -- 締切ちょうど(2026-12-27〜 含めない)
             (3, 2, '的中特化', '2026-11-30 10:30:01'),   -- 締切後
@@ -43,6 +43,42 @@ final class PreDeadlineTest extends TestCase
         // 別名を変えても使える(strategy_results の別名だけに依存する)
         $n = $pdo->query('SELECT COUNT(*) FROM strategy_results x WHERE 1=1' . pre_deadline_sql('x'))->fetchColumn();
         $this->assertSame(3, (int)$n);
+    }
+
+    /** 2026-12-29〜 LAST_BUILT_FROM 以降のレースは、最後に作り直した時刻(updated_at)で「締切前」を判定する */
+    public function test_last_built_time_is_used_from_last_built_from(): void
+    {
+        $this->assertSame('2026-12-29', LAST_BUILT_FROM);
+        $pdo = new MysqlCompatPdo('sqlite::memory:');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, scheduled_time TEXT)');
+        $pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INTEGER, strategy_type TEXT, created_at TEXT, updated_at TEXT)');
+        $pdo->exec('CREATE TABLE strategy_results (id INTEGER PRIMARY KEY, strategy_id INTEGER, race_id INTEGER, is_hit INTEGER, payout INTEGER, cost INTEGER)');
+        $pdo->exec("INSERT INTO races VALUES (1, '2026-12-28', '10:30'), (2, '2026-12-29', '10:30')");
+        $pdo->exec("INSERT INTO strategies (id, race_id, strategy_type, created_at, updated_at) VALUES
+            (1, 1, '的中特化', '2026-12-28 09:00:00', '2026-12-28 10:30:00'),   -- 12-28: 最初の時刻で判定(過去は変えない)→ 入る
+            (2, 2, '的中特化', '2026-12-29 09:00:00', '2026-12-29 10:29:59'),   -- 締切の1秒前に作り直し → 入る
+            (3, 2, 'バランス', '2026-12-29 09:00:00', '2026-12-29 10:30:00'),   -- 締切ちょうどに作り直し → 入らない
+            (4, 2, '一撃重視', '2026-12-29 09:00:00', NULL)");                  // 列を足す前の行 → 最初の時刻
+        foreach ([1, 2, 3, 4] as $id) {
+            $pdo->exec("INSERT INTO strategy_results VALUES ($id, $id, (SELECT race_id FROM strategies WHERE id = $id), 1, 1000, 600)");
+        }
+        $ids = $pdo->query('SELECT sr.strategy_id FROM strategy_results sr WHERE 1=1' . pre_deadline_sql('sr') . ' ORDER BY 1')->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame([1, 2, 4], array_map('intval', $ids));
+
+        // PHP の判定も同じ
+        $this->assertTrue(strategy_counted('2026-12-28 09:00:00', '2026-12-28', '10:30', '2026-12-28 10:30:00'));
+        $this->assertTrue(strategy_counted('2026-12-29 09:00:00', '2026-12-29', '10:30', '2026-12-29 10:29:59'));
+        $this->assertFalse(strategy_counted('2026-12-29 09:00:00', '2026-12-29', '10:30', '2026-12-29 10:30:00'));
+        $this->assertTrue(strategy_counted('2026-12-29 09:00:00', '2026-12-29', '10:30', null));
+
+        // 影運用の比較・日中の結果の的中・レース画面・締切時刻の直しも同じ判定を使う
+        foreach (['shadow_cal_lib.php' => 4, 'live_results_lib.php' => 1] as $f => $n) {
+            $this->assertSame($n, substr_count($this->src($f), 'strategy_built_at_sql('), $f);
+            $this->assertDoesNotMatchRegularExpression('/created_at\s*<\s*TIMESTAMP/', $this->src($f), $f);
+        }
+        $this->assertStringContainsString("\$s['updated_at'] ?? null)", $this->src('strategy_detail.php'));
+        $this->assertSame(2, substr_count($this->src('fix_schedule_time.php'), "\$s['updated_at'])"));
     }
 
     public function test_strategy_counted_matches_pre_deadline_sql(): void
@@ -80,7 +116,7 @@ final class PreDeadlineTest extends TestCase
     {
         $api = $this->src('strategy_detail.php');
         $this->assertStringContainsString("require_once __DIR__ . '/data_quality.php'", $api);
-        $this->assertStringContainsString("strategy_counted(\$s['created_at'] ?? null, \$date, \$race['scheduled_time'] ?? null)", $api);
+        $this->assertStringContainsString("strategy_counted(\$s['created_at'] ?? null, \$date, \$race['scheduled_time'] ?? null, \$s['updated_at'] ?? null)", $api);
         $this->assertStringContainsString("\$s['counted'] ? \$row : mark_uncounted_strategy(\$row)", $api);
         $this->assertStringContainsString('SELECT id, scheduled_time FROM races', $api);
         $this->assertSame(2, substr_count($api, 'stake_scheme, created_at'), 'stakes 列の有無どちらでも作成時刻を取る');

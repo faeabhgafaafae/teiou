@@ -81,7 +81,7 @@ final class AdminOpsTest extends TestCase
             'CREATE TABLE results (race_id INTEGER, lane INTEGER, player_id INTEGER, actual_rank INTEGER)',
             'CREATE TABLE predictions (race_id INTEGER, player_id INTEGER, predicted_rank INTEGER)',
             'CREATE TABLE predictions_v2 (race_id INTEGER, player_id INTEGER, predicted_rank INTEGER)',
-            'CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INTEGER, strategy_type TEXT, model_ref TEXT, combinations TEXT)',
+            'CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INTEGER, strategy_type TEXT, model_ref TEXT, combinations TEXT, updated_at TEXT)',
             'CREATE TABLE strategy_results (id INTEGER PRIMARY KEY, strategy_id INTEGER, race_id INTEGER,
                 is_hit INTEGER, cost INTEGER, payout INTEGER, model_ref TEXT)',
         ] as $ddl) {

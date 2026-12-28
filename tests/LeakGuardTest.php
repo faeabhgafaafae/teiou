@@ -33,7 +33,7 @@ final class LeakGuardTest extends TestCase
             predicted_rank INTEGER, score_total REAL, score_ability REAL, score_course REAL, score_today REAL,
             score_weather REAL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, player_id))');
         $this->pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, strategy_type TEXT,
-            combinations TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, strategy_type))');
+            combinations TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, UNIQUE (race_id, strategy_type))');
         $this->pdo->exec('CREATE TABLE odds_3t (race_id INTEGER, combo TEXT, odds REAL)');
     }
 

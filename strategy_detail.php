@@ -82,14 +82,14 @@ try {
 // このレースの戦略を取得
 if ($has_stakes) {
     $stmt = $pdo->prepare("
-        SELECT strategy_type, combinations, stakes, stake_scheme, created_at
+        SELECT strategy_type, combinations, stakes, stake_scheme, created_at, updated_at
         FROM strategies
         WHERE race_id = ?
         ORDER BY FIELD(strategy_type, '的中特化', 'バランス', '一撃重視', '絞り込み')
     ");
 } else {
     $stmt = $pdo->prepare("
-        SELECT strategy_type, combinations, NULL AS stakes, NULL AS stake_scheme, created_at
+        SELECT strategy_type, combinations, NULL AS stakes, NULL AS stake_scheme, created_at, NULL AS updated_at
         FROM strategies
         WHERE race_id = ?
         ORDER BY FIELD(strategy_type, '的中特化', 'バランス', '一撃重視', '絞り込み')
@@ -122,7 +122,7 @@ foreach ($strats as $s) {
         'stakes'       => $stakes,
         'stake_scheme' => $s['stake_scheme'] ?? null,
         // 締切前に作られた買い目だけが成績の対象(data_quality.php。公開の成績集計と同じ判定)
-        'counted'      => strategy_counted($s['created_at'] ?? null, $date, $race['scheduled_time'] ?? null),
+        'counted'      => strategy_counted($s['created_at'] ?? null, $date, $race['scheduled_time'] ?? null, $s['updated_at'] ?? null),
     ];
     foreach ($combos as $c) { $all_combos[$c] = null; } // キーによる重複排除(in_arrayより高速)
 }
