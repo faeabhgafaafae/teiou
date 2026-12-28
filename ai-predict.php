@@ -411,7 +411,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
   </div>
 
   <div id="strategySection">
-    <div class="note-box">各戦略の全期間実績と今レースの買い目を表示します。</div>
+    <div class="note-box">各戦略の成績と今レースの買い目を表示します。</div>
     <div class="pikaichi-bar" id="pikaichiBar" style="display:none">
       <button class="pikaichi-toggle" id="pikaichiToggle"><i class="fa-solid fa-star" style="color:var(--gold)" aria-hidden="true"></i> ピカイチのみを表示</button>
     </div>

@@ -124,22 +124,26 @@ final class ReplayCvTest extends TestCase
 
     public function test_pages_use_the_same_numbers_without_the_name(): void
     {
-        foreach (['get_performance_summary.php', 'get_performance_daily.php', 'get_performance_venue.php', 'get_dashboard_comparison.php', 'about.php'] as $f) {
+        foreach (['get_performance_summary.php', 'get_performance_daily.php', 'get_performance_venue.php', 'get_dashboard_comparison.php',
+                  'strategy_stats.php', 'about.php'] as $f) {
             $s = $this->src($f);
             $this->assertStringContainsString('replay_cv_rows(', $s, $f);
             $this->assertStringNotContainsString('strategy_results', $s, "$f は独自に集計しない");
             $this->assertStringNotContainsString("\$_GET['from']", $s, "$f は古い期間の指定を使わない");
         }
         // 公開ページに名前・説明を出さない(PHP のコメントは表示されないので除く)
-        foreach (['performance.php', 'about.php', 'get_performance_summary.php', 'ai-predict.php', 'strategy.php'] as $f) {
+        foreach (['performance.php', 'about.php', 'get_performance_summary.php', 'strategy_stats.php', 'ai-predict.php', 'strategy.php'] as $f) {
             $shown = '';
             foreach (token_get_all($this->src($f)) as $t) if (!is_array($t) || !in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true)) $shown .= is_array($t) ? $t[1] : $t;
             $this->assertStringNotContainsString('REPLAY_CV_NAME', $shown, $f);
             $this->assertStringNotContainsString(REPLAY_CV_NAME, $shown, $f);
         }
+        // レース画面の戦略カード・比較表示は strategy_stats.php の数字を期間を絞らずに使う
+        foreach (['ai-predict.php', 'strategy.php'] as $f) $this->assertStringContainsString("fetch('strategy_stats.php')", $this->src($f), $f);
+        foreach (['ai-predict.php', 'strategy.php'] as $f) $this->assertStringContainsString('各戦略の成績と今レースの買い目を表示します。', $this->src($f), $f);
         $this->assertStringContainsString('レース後は「結果」と「今日の的中」で、', $this->src('about.php'));
-        // 公開した買い目だけのまま(レース画面の戦略カード・比較表示は全期間の実績)
-        foreach (['strategy_stats.php', 'ai-predict.php', 'strategy.php', 'get_hits.php', 'hits_lib.php', 'get_performance_races.php', 'strategy_detail.php', 'get_user_picks_strategy_compare.php'] as $f) {
+        // 公開した買い目だけのまま
+        foreach (['get_hits.php', 'hits_lib.php', 'get_performance_races.php', 'strategy_detail.php', 'get_user_picks_strategy_compare.php'] as $f) {
             $this->assertStringNotContainsString('replay_cv', $this->src($f), $f);
         }
         // 影の一撃重視・v3w_blend は公開ページに出さない

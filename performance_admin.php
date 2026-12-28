@@ -54,7 +54,7 @@ function av_view_performance_admin(array $d): string {
     $p = fn(string $t) => '<p class="av-note">' . av_e($t) . '</p>';
     $r = $d['replay'];
     $h = av_section('公開ページの成績(' . REPLAY_CV_NAME . ')',
-        $r['range']['min_date'] . '〜' . $r['range']['max_date'] . '、' . av_int($r['range']['race_count']) . 'レース。成績・回収率ページと艇王についてに出ている数字(公開ページに「再現成績」の名前は出していない)。レース画面の戦略カードと比較表示は、下の「公開した買い目の成績: 全期間」。', pa_stats_table($r['stats']));
+        $r['range']['min_date'] . '〜' . $r['range']['max_date'] . '、' . av_int($r['range']['race_count']) . 'レース。成績・回収率ページ、艇王について、レース画面の戦略カードと比較表示に出ている数字(公開ページに「再現成績」の名前は出していない)。', pa_stats_table($r['stats']));
     $h .= av_section('再現成績 月別', '的中率 / 回収率。07 は 06-29〜07-31 ではなく暦の月(06 は 06-29・30)。', pa_monthly_table($r['monthly']));
     $h .= av_section('計算の方法', '詳しくは docs/replay_cv_20261229.md。',
         $p('06-29〜12-05: 月ごとの交差検証。計算する月(06-29〜07-31 は1つにまとめる)のレースを学習から外し、残りの期間(〜12-27)で学習したモデルで計算する。後の月のデータも学習に使う。')
