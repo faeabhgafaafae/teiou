@@ -114,6 +114,14 @@ final class ReplayCvTest extends TestCase
         $this->assertSame(['2026-12-28', '2026-12-29', '2026-12-29'], array_column(perf_group($rows, 'date', fn($x) => $x['date']), 'date'));
     }
 
+    public function test_trend_chart_starts_weekly_and_can_switch_to_daily(): void
+    {
+        $s = $this->src('performance.php');
+        $this->assertStringContainsString('<option value="weekly" selected>週次(月曜起点)</option>', $s);
+        $this->assertStringContainsString('<option value="daily">日次</option>', $s);
+        $this->assertStringContainsString("(s && s.value === 'daily') ? 'daily' : 'weekly'", $s);
+    }
+
     public function test_pages_use_the_same_numbers_and_name(): void
     {
         foreach (['get_performance_summary.php', 'get_performance_daily.php', 'get_performance_venue.php', 'get_dashboard_comparison.php',

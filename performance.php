@@ -93,7 +93,7 @@ require_once __DIR__ . '/replay_cv_lib.php';
         <label for="dailyBucketSelect">集計単位:</label>
         <select id="dailyBucketSelect">
           <option value="daily">日次</option>
-          <option value="weekly">週次(月曜起点)</option>
+          <option value="weekly" selected>週次(月曜起点)</option>
         </select>
       </div>
       <div id="dailyResult"><div class="loading">読み込み中...</div></div>
@@ -303,7 +303,7 @@ async function loadSummary() {
 
 function getDailyBucket() {
   var s = document.getElementById('dailyBucketSelect');
-  return (s && s.value === 'weekly') ? 'weekly' : 'daily';
+  return (s && s.value === 'daily') ? 'daily' : 'weekly';   // 最初の表示は週次
 }
 
 async function loadDaily() {
