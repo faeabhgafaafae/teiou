@@ -16,6 +16,12 @@
  *       2026-12-05 13:01〜)。1行 = 1レース × 種類で、オッズは {"1-2-3":12.3,...} の JSON のまま(回収率を上げる案の下調べ用。2026-12-17〜)
  *   ?api_key=xxx&from=...&to=...&mode=shadow_pred            影運用の保存(shadow_predictions)の時刻と的中特化の買い目。1行 = 1レース × 案
  *       (本番と影が同じ回の予想の作成から作られたかを、本番の買い目の作成時刻・締切前オッズの写しと比べる用。2026-12-27〜)
+ *   ?api_key=xxx&from=...&to=...&mode=build_times            1行 = 1レース。買い目を最後に作り直した時刻の手がかり(2026-12-29〜。
+ *       締切ちょうど以降に作り直された買い目の洗い出し用。docs/rebuild_time_20261229.md)。
+ *       strat_created_min/max = 買い目の最初の作成時刻、strat_updated_max = 最後に作り直した時刻(12-29〜の行だけ)、
+ *       pred_at = 予想(predictions。上書きのたびに時刻が変わる)の最後の保存、v3w_at = v3w の予想(predictions_v2)の最後の保存、
+ *       snap_at = 買い目を保存した時点のオッズの写し(odds_snapshots の pred。12-05 13:01〜。買い目の保存の直後に上書き)、
+ *       settled_at = 清算の最初の時刻
  *
  * オッズは行数が多い(約120組/レース)ため、非バッファクエリで1行ずつ
  * ストリーミング出力しPHPメモリを一定に保つ(共有ホスティング対策)。
@@ -31,10 +37,10 @@ $from = $_GET['from'] ?? '';
 $to   = $_GET['to']   ?? '';
 $mode = $_GET['mode'] ?? '';
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)
-    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies', 'v3w_pred', 'odds_snapshot', 'shadow_pred'], true)) {
+    || !in_array($mode, ['odds', 'payouts', 'finish', 'lane_status', 'strategies', 'v3w_pred', 'odds_snapshot', 'shadow_pred', 'build_times'], true)) {
     http_response_code(400);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies|v3w_pred|odds_snapshot|shadow_pred) は必須です'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'from/to/mode(odds|payouts|finish|lane_status|strategies|v3w_pred|odds_snapshot|shadow_pred|build_times) は必須です'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -179,6 +185,35 @@ if ($mode === 'odds') {
     while ($stmt && ($row = $stmt->fetch())) {
         fputcsv($out, [$row['race_id'], $row['model'], $row['created_at'], $row['updated_at'], $row['deadline'],
                        $row['total_cost'], $row['tokka_combos']]);
+    }
+} elseif ($mode === 'build_times') {
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['race_id', 'date', 'deadline', 'n_strat', 'strat_created_min', 'strat_created_max', 'strat_updated_max',
+                   'pred_at', 'v3w_at', 'snap_at', 'settled_at', 'public']);
+    // 列・表がまだ無い DB では、その項目を空にする
+    $part = function (string $sql) use ($pdo) { try { $pdo->query($sql . ' LIMIT 0'); return true; } catch (PDOException $e) { return false; } };
+    $has_upd  = $part('SELECT updated_at FROM strategies');
+    $has_snap = $part('SELECT saved_at FROM odds_snapshots');
+    $has_srat = $part('SELECT created_at FROM strategy_results');
+    $stmt = $pdo->prepare("
+        SELECT r.id, r.date, TIMESTAMP(r.date, r.scheduled_time) AS deadline,
+               (SELECT COUNT(*) FROM strategies s WHERE s.race_id = r.id) AS n_strat,
+               (SELECT MIN(s.created_at) FROM strategies s WHERE s.race_id = r.id) AS c_min,
+               (SELECT MAX(s.created_at) FROM strategies s WHERE s.race_id = r.id) AS c_max,
+               " . ($has_upd ? '(SELECT MAX(s.updated_at) FROM strategies s WHERE s.race_id = r.id)' : 'NULL') . " AS u_max,
+               (SELECT MAX(p.created_at) FROM predictions p WHERE p.race_id = r.id) AS pred_at,
+               (SELECT MAX(p.created_at) FROM predictions_v2 p WHERE p.race_id = r.id) AS v3w_at,
+               " . ($has_snap ? "(SELECT MAX(o.saved_at) FROM odds_snapshots o WHERE o.race_id = r.id AND o.kind = 'pred' AND o.bet_type = '3t')" : 'NULL') . " AS snap_at,
+               " . ($has_srat ? '(SELECT MIN(sr.created_at) FROM strategy_results sr WHERE sr.race_id = r.id)' : 'NULL') . " AS settled_at,
+               EXISTS (SELECT 1 FROM races r2 WHERE r2.id = r.id" . public_exclusion_sql('r2.date') . ") AS public
+        FROM races r
+        WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
+          AND EXISTS (SELECT 1 FROM strategies s WHERE s.race_id = r.id)
+    ");
+    $stmt->execute([$from, $to]);
+    while ($row = $stmt->fetch()) {
+        fputcsv($out, [$row['id'], $row['date'], $row['deadline'], $row['n_strat'], $row['c_min'], $row['c_max'], $row['u_max'],
+                       $row['pred_at'], $row['v3w_at'], $row['snap_at'], $row['settled_at'], (int)$row['public']]);
     }
 } else { // finish
     echo "race_id,rank,lane\n";
