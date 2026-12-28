@@ -190,7 +190,7 @@ final class ShadowBlendTest extends TestCase
         $lib = file_get_contents(dirname(__DIR__) . '/shadow_blend_lib.php');
         $this->assertStringContainsString('$days = shadow_judge_days($pdo, $from, $to, $model);', $lib);
         $st = file_get_contents(dirname(__DIR__) . '/shadow_status.php');
-        $this->assertStringContainsString('shadow_judge($pdo, date('Y-m-d'), $m, REBUILT_RACE_IDS, [SHADOW_JUDGE_PERIODS[0]])', $st);
+        $this->assertStringContainsString("shadow_judge(\$pdo, date('Y-m-d'), \$m, REBUILT_RACE_IDS, [SHADOW_JUDGE_PERIODS[0]])", $st);
         // 外すレースは 12-20 以降では 4R(12-20 1R・12-23 3R)
         $n = 0;
         foreach (REBUILT_RACE_IDS as $id) if ($id >= 209000) $n++;
