@@ -30,7 +30,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->pdo->exec('CREATE TABLE predictions_v2 (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, player_id INTEGER,
             predicted_rank INTEGER, win_probability REAL, created_at TEXT, UNIQUE (race_id, player_id))');
         $this->pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, strategy_type TEXT,
-            combinations TEXT NOT NULL, stakes TEXT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, strategy_type))');
+            combinations TEXT NOT NULL, stakes TEXT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE (race_id, strategy_type), updated_at TEXT)');
         $this->pdo->exec('CREATE TABLE strategy_results (id INTEGER PRIMARY KEY AUTOINCREMENT, strategy_id INTEGER, race_id INTEGER,
             is_hit INTEGER, payout INTEGER, cost INTEGER)');
         $this->pdo->exec('CREATE TABLE odds_3t (race_id INTEGER, combo TEXT, odds REAL)');

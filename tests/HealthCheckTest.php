@@ -24,7 +24,7 @@ final class HealthCheckTest extends TestCase
             'CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, venue TEXT, race_no INTEGER, scheduled_time TEXT)',
             'CREATE TABLE entries (race_id INTEGER, lane INTEGER, created_at TEXT)',
             'CREATE TABLE odds_3t (race_id INTEGER, combo TEXT, odds REAL)',
-            'CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INTEGER, strategy_type TEXT, combinations TEXT, created_at TEXT)',
+            'CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INTEGER, strategy_type TEXT, combinations TEXT, created_at TEXT, updated_at TEXT)',
             'CREATE TABLE results (race_id INTEGER, lane INTEGER, actual_rank INTEGER)',
         ] as $sql) {
             $pdo->exec($sql);

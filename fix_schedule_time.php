@@ -35,14 +35,14 @@ $race = $st->fetch(PDO::FETCH_ASSOC);
 if (!$race) json_response(['error' => 'レースが見つかりません'], 404);
 $old = $race['scheduled_time'] !== null ? substr($race['scheduled_time'], 0, 5) : null;
 
-$st = $pdo->prepare('SELECT s.id, s.strategy_type, s.created_at, sr.id AS sr_id
+$st = $pdo->prepare('SELECT s.id, s.strategy_type, s.created_at, s.updated_at, sr.id AS sr_id
                      FROM strategies s LEFT JOIN strategy_results sr ON sr.strategy_id = s.id WHERE s.race_id = ? ORDER BY s.id');
 $st->execute([(int)$race['id']]);
 $strategies = [];
 $changed = 0;
 foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $s) {
-    $before = strategy_counted($s['created_at'], $date, $old);
-    $after  = strategy_counted($s['created_at'], $date, $new);
+    $before = strategy_counted($s['created_at'], $date, $old, $s['updated_at']);
+    $after  = strategy_counted($s['created_at'], $date, $new, $s['updated_at']);
     if ($before !== $after && $s['sr_id'] !== null) $changed++;
     $strategies[] = ['strategy_type' => $s['strategy_type'], 'created_at' => $s['created_at'], 'settled' => $s['sr_id'] !== null,
                      'counted_before' => $before, 'counted_after' => $after];

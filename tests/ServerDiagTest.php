@@ -84,7 +84,7 @@ final class ServerDiagTest extends TestCase
         $pdo = new MysqlCompatPdo('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->exec('CREATE TABLE races (id INTEGER PRIMARY KEY, date TEXT, venue TEXT, race_no INT, scheduled_time TEXT)');
-        $pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INT, strategy_type TEXT, created_at TEXT)');
+        $pdo->exec('CREATE TABLE strategies (id INTEGER PRIMARY KEY, race_id INT, strategy_type TEXT, created_at TEXT, updated_at TEXT)');
         $pdo->exec('CREATE TABLE predictions (race_id INT, player_id INT, created_at TEXT)');
         $pdo->exec('CREATE TABLE predictions_v2 (race_id INT, player_id INT, created_at TEXT)');
         $pdo->exec('CREATE TABLE shadow_predictions (race_id INT, model TEXT, created_at TEXT)');

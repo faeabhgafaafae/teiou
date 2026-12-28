@@ -21,7 +21,7 @@ final class LiveResultsTest extends TestCase
             'CREATE TABLE results (race_id INTEGER, lane INTEGER, player_id INTEGER, actual_rank INTEGER, time TEXT,
                 start_timing REAL, course INTEGER, UNIQUE (race_id, lane))',
             'CREATE TABLE strategies (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER, strategy_type TEXT, combinations TEXT,
-                stakes TEXT, stake_scheme TEXT, model_ref TEXT, created_at TEXT, UNIQUE (race_id, strategy_type))',
+                stakes TEXT, stake_scheme TEXT, model_ref TEXT, created_at TEXT, UNIQUE (race_id, strategy_type), updated_at TEXT)',
             'CREATE TABLE strategy_results (id INTEGER PRIMARY KEY AUTOINCREMENT, strategy_id INTEGER UNIQUE, race_id INTEGER,
                 is_hit INTEGER, payout INTEGER, cost INTEGER, stake_scheme TEXT, model_ref TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)',
             'CREATE TABLE race_payouts (race_id INTEGER, bet_type TEXT, combo TEXT, amount INTEGER, popularity INTEGER,

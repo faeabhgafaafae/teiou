@@ -23,6 +23,7 @@
  */
 require_once __DIR__ . '/official_settlement_lib.php';
 require_once __DIR__ . '/player_master_lib.php';
+require_once __DIR__ . '/data_quality.php';   // 締切前の判定(strategy_built_at_sql。2026-12-29〜 最後に作り直した時刻)
 
 const LIVE_FIRST_TRY_MIN = 11;    // 締切からこの分数を過ぎたら取りに行く(2026-12-06: 4→11。公式に結果が出るのは締切の12分後以降だった。
                                   // 4分では1レース平均 8.2回取りに行き、ほとんど「まだ結果なし」だった。docs/live_results_20261206.md)
@@ -361,7 +362,7 @@ function live_results_report(PDO $pdo, string $date): array {
                                 l.last_not_yet_at, l.found_at, l.settle_status, l.settled_at, l.checked_at, l.diff,
                                 (SELECT x.time FROM results x WHERE x.race_id = r.id AND x.actual_rank = 1 LIMIT 1) AS win_time,
                                 (SELECT MAX(sr.is_hit) FROM strategy_results sr JOIN strategies s ON s.id = sr.strategy_id
-                                  WHERE sr.race_id = r.id AND s.created_at < TIMESTAMP(r.date, r.scheduled_time)) AS any_hit
+                                  WHERE sr.race_id = r.id AND " . strategy_built_at_sql('s', 'r') . " < TIMESTAMP(r.date, r.scheduled_time)) AS any_hit
                          FROM races r JOIN live_result_log l ON l.race_id = r.id
                          WHERE r.date = ? ORDER BY r.scheduled_time, r.id");
     $st->execute([$date]);
