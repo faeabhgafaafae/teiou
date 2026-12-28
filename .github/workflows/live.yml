@@ -283,6 +283,10 @@ jobs:
       - name: 締切直前の直前情報の取り直し
         env:
           API_KEY: ${{ secrets.API_KEY }}
+          # 403 で止まったら scrape_blocks に記録する(やり直さないジョブ。noretry。2026-12-29〜)
+          SCRAPE_JOB: prefinal_refetch
+          SCRAPE_BLOCK_REPORT: '1'
+          SCRAPE_NO_RETRY: '1'
           API_URL: ${{ secrets.API_URL_BEFOREINFO }}
           API_ODDS: ${{ secrets.API_URL_ODDS }}
           PYTHONUNBUFFERED: '1'

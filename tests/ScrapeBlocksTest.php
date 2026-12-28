@@ -40,7 +40,7 @@ final class ScrapeBlocksTest extends TestCase
         $s = scrape_blocks_summary($this->pdo, '2026-12-13');
         $this->assertSame([3, 1, 2, 1, 1], [$s['stopped'], $s['recovered'], $s['unrecovered'], $s['retry_blocked'], $s['skipped']]);
         $this->assertFalse($s['alert'], '取れなかった回はあるが、同じジョブで2回続けてではない');
-        $this->assertSame(['stopped' => 1, 'recovered' => 1, 'unrecovered' => 0, 'unreachable' => 0], $s['by_job']['scrape_live']);
+        $this->assertSame(['stopped' => 1, 'recovered' => 1, 'unrecovered' => 0, 'unreachable' => 0, 'no_retry' => 0], $s['by_job']['scrape_live']);
         $this->assertSame('09:45 scrape_live blocked(最初) us-east-1', $s['events'][0]);
         $this->assertSame('403 で止まった 3回 / やり直しで取れた 1回 / 取れなかった 2回(やり直しも403 1・やり直す時間なし 1)', scrape_blocks_detail($s));
         $this->assertSame([], scrape_blocks_summary($this->pdo, '2026-12-12')['by_job']);
@@ -114,7 +114,7 @@ final class ScrapeBlocksTest extends TestCase
         $s = scrape_blocks_summary($this->pdo, '2026-12-14');
         $this->assertSame([4, 3, 0], [$s['stopped'], $s['healthcheck'], $s['unrecovered']]);
         $this->assertFalse($s['alert'], 'ヘルスチェックの 403 は healthcheck.py が判定する');
-        $this->assertSame(['stopped' => 3, 'recovered' => 0, 'unrecovered' => 0, 'unreachable' => 0], $s['by_job']['healthcheck']);
+        $this->assertSame(['stopped' => 3, 'recovered' => 0, 'unrecovered' => 0, 'unreachable' => 0, 'no_retry' => 0], $s['by_job']['healthcheck']);
         $this->assertStringStartsWith('403 で止まった 4回(うちヘルスチェック 3回) / やり直しで取れた 0回', scrape_blocks_detail($s));
         $this->assertIsString($this->add('cleared', 'scrape_live', 1, '10:00:00'), 'cleared はヘルスチェックだけ');
     }
@@ -181,7 +181,7 @@ final class ScrapeBlocksTest extends TestCase
         $this->assertNull($this->add('recovered', 'scrape_live', 2, '12:29:30', 'westus', '2026-12-13 12:15:00'));
         $s = scrape_blocks_summary($this->pdo, '2026-12-13');
         $this->assertSame([0, 1, 0, 1], [$s['stopped'], $s['recovered'], $s['unrecovered'], $s['unreachable']]);
-        $this->assertSame(['stopped' => 0, 'recovered' => 1, 'unrecovered' => 0, 'unreachable' => 1], $s['by_job']['scrape_live']);
+        $this->assertSame(['stopped' => 0, 'recovered' => 1, 'unrecovered' => 0, 'unreachable' => 1, 'no_retry' => 0], $s['by_job']['scrape_live']);
         $this->assertFalse($s['alert']);
         $this->assertSame('403 で止まった回なし。こちらのサーバーに繋がらず止まった 1回(別のランナーでやり直した)', scrape_blocks_detail($s));
     }
@@ -222,5 +222,41 @@ final class ScrapeBlocksTest extends TestCase
         $this->assertNull(scrape_blocks_add($this->pdo, $in, '2026-12-15 10:00:00'));
         $this->assertNull(scrape_blocks_add($this->pdo, $in, '2026-12-15 10:00:20'));
         $this->assertSame(1, (int)$this->pdo->query('SELECT COUNT(*) FROM scrape_blocks')->fetchColumn());
+    }
+
+    /** やり直さないジョブの 403(2026-12-29〜。朝・夜のオッズ取得と締切直前の取り直し。12/27 に3回あったが記録されていなかった) */
+    public function test_no_retry_jobs_are_recorded(): void
+    {
+        foreach ([['scrape_odds_b', '2026-12-27 08:26:33'], ['scrape_odds_evening_c', '2026-12-27 14:01:17'],
+                  ['prefinal_refetch', '2026-12-27 16:03:01']] as [$job, $at]) {
+            $this->assertNull(scrape_blocks_add($this->pdo, ['kind' => 'noretry', 'job' => $job, 'attempt' => 1], $at));
+        }
+        $s = scrape_blocks_summary($this->pdo, '2026-12-27');
+        $this->assertSame(3, $s['stopped'], '403 で止まった回に数える');
+        $this->assertSame(3, $s['no_retry']);
+        $this->assertSame(0, $s['unrecovered']);
+        $this->assertFalse($s['alert'], '続く2回の起動の警告には入れない');
+        $this->assertSame(['stopped' => 1, 'recovered' => 0, 'unrecovered' => 0, 'unreachable' => 0, 'no_retry' => 1], $s['by_job']['prefinal_refetch']);
+        $d = scrape_blocks_detail($s);
+        $this->assertStringStartsWith('403 で止まった 3回(うちやり直しなしのジョブ 3回: scrape_odds_b・scrape_odds_evening_c・prefinal_refetch)', $d);
+        $this->assertStringContainsString('08:26 scrape_odds_b noretry(やり直しなし)', implode("
+", $s['events']));
+    }
+
+    public function test_no_retry_env_is_set_on_the_three_jobs(): void
+    {
+        $root = dirname(__DIR__);
+        $boat = file_get_contents($root . '/.github/workflows/boatrace.yml');
+        foreach (['scrape_odds_a', 'scrape_odds_b', 'scrape_odds_c', 'scrape_odds_evening_a', 'scrape_odds_evening_b', 'scrape_odds_evening_c'] as $job) {
+            $this->assertMatchesRegularExpression("/
+  {$job}:.*?SCRAPE_JOB: {$job}
+\s+SCRAPE_BLOCK_REPORT: '1'
+\s+SCRAPE_NO_RETRY: '1'/s", $boat, $job);
+        }
+        $live = file_get_contents($root . '/.github/workflows/live.yml');
+        $this->assertMatchesRegularExpression("/
+  prefinal_refetch:.*?SCRAPE_JOB: prefinal_refetch
+\s+SCRAPE_BLOCK_REPORT: '1'
+\s+SCRAPE_NO_RETRY: '1'/s", $live);
     }
 }

@@ -20,6 +20,10 @@ scrape_block_report.py — 公式サイトの 403 で止まった回の記録と
 (FIRST_CAUSE=unreachable)。やり直す時間が無かった回・やり直しのランナーも繋がらなかった回は、送る先に繋がらないので
 記録できない(ジョブの失敗として GitHub に残る)。
 
+[2026-12-29] やり直さないジョブ(朝・夜のオッズ取得 boatrace.yml scrape_odds_*、締切直前の取り直し live.yml prefinal_refetch)も、
+403 で止まったら記録する(SCRAPE_BLOCK_REPORT=1 と SCRAPE_NO_RETRY=1)。記録の種類は noretry(やり直しなし)。
+今までは記録されず、ヘルスチェックの「403 で止まった回なし」と食い違っていた(12/27 に3回)。
+
 コマンド:
   python scrape_block_report.py decide <job> [blocked|unreachable]
                                                … 最初のジョブが 403(終了コード 2)か繋がらない(3)で止まったあと。
@@ -51,6 +55,11 @@ SEND_RETRY_WAITS_SEC = (5, 15)
 
 def enabled() -> bool:
     return os.environ.get('SCRAPE_BLOCK_REPORT') == '1'
+
+
+def no_retry() -> bool:
+    """別のランナーでやり直さないジョブか(SCRAPE_NO_RETRY=1。2026-12-29〜)"""
+    return os.environ.get('SCRAPE_NO_RETRY') == '1'
 
 
 def attempt() -> int:
@@ -127,6 +136,10 @@ def on_blocked(url: str) -> None:
     if not enabled():
         return
     region = runner_region()
+    if no_retry():
+        print(f'[403] このランナーは公式サイトに拒否されている(場所 {region or "不明"})。このジョブはやり直さない(この回はここまで): {url}', flush=True)
+        send('noretry', att=1)
+        return
     nxt = '別のランナーでやり直す' if attempt() == 1 else 'やり直しのランナーも拒否された(この回はここまで)'
     print(f'[403] このランナーは公式サイトに拒否されている(場所 {region or "不明"})。すぐ終えて{nxt}: {url}', flush=True)
     send('blocked')

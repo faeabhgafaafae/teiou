@@ -189,3 +189,28 @@ class BudgetEnvTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class NoRetryJobTest(unittest.TestCase):
+    """やり直さないジョブ(朝・夜のオッズ取得・締切直前の取り直し)も 403 を記録する(2026-12-29〜)"""
+
+    def test_no_retry_job_sends_noretry(self):
+        with mock.patch.dict(os.environ, {'SCRAPE_BLOCK_REPORT': '1', 'SCRAPE_NO_RETRY': '1', 'SCRAPE_JOB': 'scrape_odds_b',
+                                          'LIVE_RETRY': ''}), \
+             mock.patch.object(sbr, 'runner_region', return_value=''), \
+             mock.patch.object(sbr, 'send') as send, mock.patch('builtins.print'):
+            sbr.on_blocked('https://www.boatrace.jp/owpc/pc/race/odds3t')
+        send.assert_called_once_with('noretry', att=1)
+
+    def test_retry_jobs_still_send_blocked(self):
+        with mock.patch.dict(os.environ, {'SCRAPE_BLOCK_REPORT': '1', 'SCRAPE_NO_RETRY': '', 'LIVE_RETRY': ''}), \
+             mock.patch.object(sbr, 'runner_region', return_value=''), \
+             mock.patch.object(sbr, 'send') as send, mock.patch('builtins.print'):
+            sbr.on_blocked('https://www.boatrace.jp/')
+        send.assert_called_once_with('blocked')
+
+    def test_no_retry_job_does_not_send_recovered(self):
+        with mock.patch.dict(os.environ, {'SCRAPE_BLOCK_REPORT': '1', 'SCRAPE_NO_RETRY': '1', 'LIVE_RETRY': ''}), \
+             mock.patch.object(sbr, 'send') as send:
+            sbr.on_exit(0, 100)
+        send.assert_not_called()
