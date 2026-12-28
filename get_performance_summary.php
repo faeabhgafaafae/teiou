@@ -8,4 +8,4 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/replay_cv_lib.php';
 
 $rows = replay_cv_rows(get_db());
-json_response(['name' => REPLAY_CV_NAME, 'date_range' => perf_range($rows), 'stats' => perf_totals($rows)]);
+json_response(['date_range' => perf_range($rows), 'stats' => perf_totals($rows)]);

@@ -74,7 +74,7 @@ $STRATS = [
   <div class="about-card">
     <h3>このサイトの目的</h3>
     <p>艇王は、ボートレースの出走表・直前情報・オッズ・レース結果を毎日自動で集め、統計モデルで各艇の1着確率を計算し、
-      3連単の予想と買い目を出すサイトです。今の予想のモデルでどれだけ当たり、どれだけ回収できるかを、成績ページで「<?= REPLAY_CV_NAME ?>」として公開しています。</p>
+      3連単の予想と買い目を出すサイトです。今の予想のモデルでどれだけ当たり、どれだけ回収できるかを、成績ページで公開しています。</p>
   </div>
 
   <div class="about-card">
@@ -82,7 +82,7 @@ $STRATS = [
     <ol>
       <li>トップページで日付とレース場を選び、レースを開きます。</li>
       <li>「予想」で予測順位を確認します(どなたでも見られます)。Standard 以上の会員は、1着確率・買い目・予想の根拠・AI解説も見られます。</li>
-      <li>レース後は「結果」と「今日の的中」、「成績・回収率」で、予想の答え合わせができます。</li>
+      <li>レース後は「結果」と「今日の的中」で、予想の答え合わせができます。</li>
     </ol>
   </div>
 
@@ -114,7 +114,7 @@ $STRATS = [
     <h3>成績の見方</h3>
     <p><b>回収率</b> = 払戻金 ÷ 投資額。100%なら収支はトントン、100%未満なら損をしていることを表します。</p>
     <?php if ($stats && $range): ?>
-    <p style="margin-top:8px;"><?= REPLAY_CV_NAME ?>(<?= htmlspecialchars(jd($range['min_date'])) ?>〜<?= htmlspecialchars(jd($range['max_date'])) ?>、<?= number_format((int)$range['race_count']) ?>レース):</p>
+    <p style="margin-top:8px;">成績(<?= htmlspecialchars(jd($range['min_date'])) ?>〜<?= htmlspecialchars(jd($range['max_date'])) ?>、<?= number_format((int)$range['race_count']) ?>レース):</p>
     <div class="table-wrap">
     <table class="about-table">
       <tr><th>戦略</th><th>的中率</th><th>回収率</th></tr>

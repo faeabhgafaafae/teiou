@@ -6,7 +6,7 @@ $plan = $user['plan'] ?? 'free';
 $isStandardPlus = ($plan === 'standard' || $plan === 'premium');
 $isPremium = ($plan === 'premium');
 
-// 2026-12-29〜: ページ全体を「現行モデルの再現成績」(2026-06-29〜)だけにした。期間の選択肢は無く、?from= などが付いた
+// 2026-12-29〜: ページ全体の数字を「現行モデルの再現成績」(2026-06-29〜)だけにした。期間の選択肢は無く、?from= などが付いた
 // 古い URL でも同じページを出す。計算の方法は docs/replay_cv_20261229.md、今までの成績は管理画面の performance_admin.php
 require_once __DIR__ . '/replay_cv_lib.php';
 ?>
@@ -15,7 +15,7 @@ require_once __DIR__ . '/replay_cv_lib.php';
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>艇王 - <?= REPLAY_CV_NAME ?></title>
+<title>艇王 - 成績・回収率</title>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <!-- 部品の見た目(期間の帯・戦略カード・表・推移のグラフ)は performance-parts.css(管理画面の再現成績と共通。2026-12-06〜) -->
@@ -75,7 +75,7 @@ require_once __DIR__ . '/replay_cv_lib.php';
 
   <div class="page-title-row">
     <a class="back-btn" href="index.php">&larr;</a>
-    <h2 class="section-title"><?= REPLAY_CV_NAME ?></h2>
+    <h2 class="section-title">成績・回収率</h2>
     <span class="perf-period"><?= date('Y年n月j日', strtotime(REPLAY_CV_FROM)) ?>〜</span>
   </div>
 

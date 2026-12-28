@@ -262,7 +262,7 @@ final class AdminOpsTest extends TestCase
     public function test_public_stats_endpoints_exclude_leak_period(): void
     {
         // 通算の成績の API は replay_cv_lib.php にまとめた(2026-12-29〜。tests/ReplayCvTest.php)
-        foreach (['replay_cv_lib.php', 'get_performance_races.php',
+        foreach (['replay_cv_lib.php', 'get_performance_races.php', 'strategy_stats.php',
                   'get_user_picks_strategy_compare.php', 'get_hits.php'] as $f) {
             $src = file_get_contents($this->root() . '/' . $f);
             $this->assertStringContainsString("require_once __DIR__ . '/data_quality.php'", $src, $f);
@@ -277,7 +277,7 @@ final class AdminOpsTest extends TestCase
         foreach (['PERIOD_', 'periodSelect', '$_GET', "'note'", 'class="note"', 'v3w 以降', '全期間', '現行(', 'period-desc'] as $x) {
             $this->assertStringNotContainsString($x, $perf);
         }
-        $this->assertStringContainsString('<h2 class="section-title"><?= REPLAY_CV_NAME ?></h2>', $perf);
+        $this->assertStringContainsString('<h2 class="section-title">成績・回収率</h2>', $perf);
     }
 
     // ── 3. 静的チェック ───────────────────────────────────────

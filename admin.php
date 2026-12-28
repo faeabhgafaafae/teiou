@@ -813,7 +813,7 @@ h2.sub { scroll-margin-top: 12px; }
     </a>
     <a class="tool-link" href="performance_admin.php">
       <strong>成績: 再現成績の作り方・今までの公開の成績(performance_admin.php)</strong>
-      <span>公開ページの「現行モデルの再現成績」の月別の数字・計算の方法と、公開した買い目の成績(12-28〜・v3w 以降・全期間)</span>
+      <span>成績・回収率ページの数字(06-29〜 の再現成績)の月別と計算の方法、、公開した買い目の成績(12-28〜・v3w 以降・全期間)</span>
     </a>
     <a class="tool-link" href="replay_status.php">
       <strong>再現成績(replay_status.php)</strong>
