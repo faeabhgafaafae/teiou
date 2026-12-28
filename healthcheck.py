@@ -37,6 +37,7 @@ from scrape_racelist import get_today_venues, VENUES, fetch
 
 API_KEY      = os.environ.get('API_KEY', '')
 HEALTH_URL   = os.environ.get('HEALTH_URL') or 'https://2410049.moo.jp/health_check.php'
+LIVE_URL     = os.environ.get('API_LIVE_RESULTS') or 'https://2410049.moo.jp/live_results.php'   # 中止と確かめたレースの記録
 REPO         = os.environ.get('GITHUB_REPOSITORY', 'faeabhgafaafae/teiou')
 DRY_RUN      = os.environ.get('HEALTH_DRY_RUN') == '1'   # 1 なら再実行・記録をせず判定だけ表示
 MAX_ATTEMPTS = 2
@@ -52,15 +53,32 @@ RETRY_UNTIL = time.monotonic() + RETRY_BUDGET_SEC
 JCD_OF = {name: jcd for jcd, name in VENUES.items()}
 
 
+def mark_cancelled(race_id: int) -> None:
+    """中止と確かめたレースを記録する(live_results.php mark。日中の結果取込みと同じ表 live_result_log)。
+    次の回は health_check.php が known_cancelled で返すので、確かめ直さない。送れなくても止めない(次の回に確かめ直すだけ)"""
+    if DRY_RUN:
+        return
+    try:
+        api_retry.request('POST', LIVE_URL, label=f'中止の記録 {race_id}', until=RETRY_UNTIL, timeout=30,
+                          json={'api_key': API_KEY, 'mode': 'mark', 'race_id': int(race_id), 'status': 'cancelled'}).raise_for_status()
+    except Exception as e:
+        print(f'  [中止の記録] {race_id} の記録に失敗: {e}')
+
+
 def cancelled_races(date: str, races: list, budget_sec: float = CANCEL_CHECK_BUDGET) -> set:
     """未清算レースのうち、boatrace.jp の結果ページが「レース中止」のもの(race_id の集合)。
     中止レースは結果が出ないため、未清算として再実行・警告の対象にしない(11-06 常滑の全レース中止で判明)
     [2026-12-05] 全体で budget_sec 秒を超えたら確認を打ち切る(未清算が多い日にこれだけでジョブの制限時間を
-    使い切り、再実行まで進まずキャンセルされた。#746・#747)。打ち切り後のレースは中止扱いにしない"""
-    out = set()
+    使い切り、再実行まで進まずキャンセルされた。#746・#747)。打ち切り後のレースは中止扱いにしない
+    [2026-12-29] 中止と分かっているレース(known_cancelled: 成績ファイル・前の回の確認)は確かめ直さずに数える。
+    確かめて中止だったレースは記録し(mark_cancelled)、次の回は続きから確かめる(12/26 三国の全レース中止で、
+    毎回 10/12R で時間切れになり「未清算」の警告が出続けた)"""
+    out = {r['race_id'] for r in races if r.get('known_cancelled')}
+    if out:
+        print(f'  中止と分かっているレース {len(out)}R(成績ファイル・前の回の確認)は確かめ直さない')
     hd = date.replace('-', '')
     deadline = time.monotonic() + budget_sec
-    targets = races[:40]
+    targets = [r for r in races if not r.get('known_cancelled')][:40]
     for i, r in enumerate(targets):
         left = deadline - time.monotonic()
         if left <= 0:
@@ -75,6 +93,7 @@ def cancelled_races(date: str, races: list, budget_sec: float = CANCEL_CHECK_BUD
             OFFICIAL['ok'] = True
             if 'レース中止' in html:
                 out.add(r['race_id'])
+                mark_cancelled(r['race_id'])
         except BlockedError as e:
             # 公式サイトに拒否された(2026-12-15〜): 中止かどうか確かめられない。残りも同じなので打ち切る
             raise OfficialBlocked(str(e)) from e

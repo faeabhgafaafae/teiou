@@ -25,6 +25,31 @@ function hc_deadline(string $date, ?string $hhmm): ?string {
     return sprintf('%s %02d:%02d:00', $date, (int)$m[1], (int)$m[2]);
 }
 
+/**
+ * その日のレースのうち、中止と分かっているもの(2026-12-29〜)。race_id => 分かった元。
+ *   official = 成績ファイルの払戻表で「中止」(official_race_status。夜の成績の取込み)
+ *   live     = 公式サイトの結果ページで「レース中止」(live_result_log。日中の結果取込み・ヘルスチェックの中止確認が記録する)
+ * ヘルスチェックの中止確認は、ここに入っているレースを確かめ直さない(時間切れで止まっても、次の回は続きから確かめる)。
+ * 表がまだ無い DB では、その元を空にする。
+ */
+function hc_known_cancelled(PDO $pdo, string $date): array {
+    $out = [];
+    try {
+        $st = $pdo->prepare("SELECT r.id FROM races r JOIN official_race_status o
+                             ON o.date = r.date AND o.venue = r.venue AND o.race_no = r.race_no
+                             WHERE r.date = ? AND o.status = 'cancelled'");
+        $st->execute([$date]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) $out[(int)$id] = 'official';
+    } catch (PDOException $e) {}
+    try {
+        $st = $pdo->prepare("SELECT r.id FROM races r JOIN live_result_log l ON l.race_id = r.id
+                             WHERE r.date = ? AND l.status = 'cancelled'");
+        $st->execute([$date]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) $out[(int)$id] = $out[(int)$id] ?? 'live';
+    } catch (PDOException $e) {}
+    return $out;
+}
+
 function hc_minus_minutes(string $dt, int $min): string {
     return date('Y-m-d H:i:s', strtotime($dt) - $min * 60);
 }
