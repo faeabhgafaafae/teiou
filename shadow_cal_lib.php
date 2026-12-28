@@ -580,20 +580,41 @@ function shadow_settled_counts(PDO $pdo, string $from, string $to): array {
  * §5 の判定期間ごとの結果。期間の最終日が $today より前なら確定(final)、それ以外は途中経過。
  * @return array [['from'=>, 'to'=>, 'final'=>bool, 'n_days'=>期間の日数] + shadow_judge_core(), ...]
  */
-function shadow_judge(PDO $pdo, string $today, string $model = SHADOW_CAL_MODEL): array {
+/**
+ * 締切の時刻ちょうど以降に本番・影が作り直されていたレースを比較から外し始める期間(2026-12-29 に、判定の前に決めた。
+ * docs/shadow_v3w_cal_20261205.md §7・docs/blend_odds_20261217.md §6 追記4)。この日以降に始まる期間(§5 の2回目 12-20〜01-02、
+ * 混ぜた確率の 12-28〜01-24)は REBUILT_RACE_IDS(data_quality_rebuilt.php)のレースを外す。12-29 以降のレースは
+ * 最後に作り直した時刻で締切前を判定する(strategy_built_at_sql)ので、新しく作り直されたレースは外さなくても入らない。
+ * 1回目(12-06〜12-19)は決める前に判定を終えていたので外さない(外したときの値は shadow_status.php の recheck で参考に出す)。
+ */
+const SHADOW_EXCLUDE_REBUILT_FROM = '2026-12-20';
+
+/** 期間 $from〜$to の判定のもとになる日ごとの比較。$exclude のレースは比較からも確定レースの数からも外す */
+function shadow_judge_days(PDO $pdo, string $from, string $to, string $model, ?array $exclude = null): array {
+    $exclude = $exclude ?? ($from >= SHADOW_EXCLUDE_REBUILT_FROM ? REBUILT_RACE_IDS : []);
+    $ex = array_fill_keys(array_map('intval', $exclude), true);
+    $days = [];
+    try {
+        $by = shadow_collect($pdo, $from, $to, $model);
+        foreach (shadow_settled_counts($pdo, $from, $to) as $d => $n) $days[$d] = ['settled' => $n, 'cmp' => []];
+        foreach ($by as $d => $races) {
+            $kept = array_values(array_filter($races, fn($r) => !isset($ex[(int)$r['race_id']])));
+            $settled = ($days[$d]['settled'] ?? count($races)) - (count($races) - count($kept));
+            $days[$d] = ['settled' => $settled, 'cmp' => array_map('shadow_compare_race', $kept)];
+        }
+    } catch (PDOException $e) { /* テーブル未作成 */ }
+    return $days;
+}
+
+/** $exclude: 外すレース(null = SHADOW_EXCLUDE_REBUILT_FROM の決まりどおり)。$periods は確かめ用 */
+function shadow_judge(PDO $pdo, string $today, string $model = SHADOW_CAL_MODEL, ?array $exclude = null,
+                      array $periods = SHADOW_JUDGE_PERIODS): array {
     $out = [];
-    foreach (SHADOW_JUDGE_PERIODS as [$from, $to]) {
+    foreach ($periods as [$from, $to]) {
         $row = ['from' => $from, 'to' => $to, 'final' => $to < $today, 'model' => $model,
                 'n_days' => (int)(new DateTime($from))->diff(new DateTime($to))->days + 1];
         if ($from > $today) { $out[] = $row + ['started' => false]; continue; }
-        $days = [];
-        try {
-            $by = shadow_collect($pdo, $from, $to, $model);
-            foreach (shadow_settled_counts($pdo, $from, $to) as $d => $n) $days[$d] = ['settled' => $n, 'cmp' => []];
-            foreach ($by as $d => $races) {
-                $days[$d] = ['settled' => $days[$d]['settled'] ?? count($races), 'cmp' => array_map('shadow_compare_race', $races)];
-            }
-        } catch (PDOException $e) { /* テーブル未作成 */ }
+        $days = shadow_judge_days($pdo, $from, $to, $model, $exclude);
         $out[] = $row + ['started' => true, 'model' => $model] + shadow_judge_core($days);
     }
     return $out;
