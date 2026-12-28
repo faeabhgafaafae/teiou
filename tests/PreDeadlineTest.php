@@ -116,7 +116,7 @@ final class PreDeadlineTest extends TestCase
     {
         $api = $this->src('strategy_detail.php');
         $this->assertStringContainsString("require_once __DIR__ . '/data_quality.php'", $api);
-        $this->assertStringContainsString("strategy_counted(\$s['created_at'] ?? null, \$date, \$race['scheduled_time'] ?? null)", $api);
+        $this->assertStringContainsString("strategy_counted(\$s['created_at'] ?? null, \$date, \$race['scheduled_time'] ?? null, \$s['updated_at'] ?? null)", $api);
         $this->assertStringContainsString("\$s['counted'] ? \$row : mark_uncounted_strategy(\$row)", $api);
         $this->assertStringContainsString('SELECT id, scheduled_time FROM races', $api);
         $this->assertSame(2, substr_count($api, 'stake_scheme, created_at'), 'stakes 列の有無どちらでも作成時刻を取る');
