@@ -95,26 +95,37 @@ if ($mode === 'odds') {
 ";
     }
 } elseif ($mode === 'strategies') {
+    // updated_at = 最後に作り直した時刻(2026-12-29〜。列を足す前の行・列がまだ無い DB では空)。
+    // pre_deadline は公開の成績と同じ判定(LAST_BUILT_FROM 以降のレースは最後に作り直した時刻。data_quality.php)
     $out = fopen('php://output', 'w');
     fputcsv($out, ['strategy_id', 'race_id', 'date', 'venue', 'race_no', 'scheduled_time', 'strategy_type', 'model_ref',
-                   'combinations', 'stakes', 'created_at', 'pre_deadline', 'public', 'settled', 'is_hit', 'cost', 'payout']);
-    $stmt = $pdo->prepare("
+                   'combinations', 'stakes', 'created_at', 'pre_deadline', 'public', 'settled', 'is_hit', 'cost', 'payout', 'updated_at']);
+    $sql = function (bool $upd) {
+        $built = $upd ? strategy_built_at_sql('s', 'r') : 's.created_at';
+        return "
         SELECT s.id, s.race_id, r.date, r.venue, r.race_no, r.scheduled_time, s.strategy_type, s.model_ref,
-               s.combinations, s.stakes, s.created_at,
-               (s.created_at < TIMESTAMP(r.date, r.scheduled_time)) AS pre_deadline,
+               s.combinations, s.stakes, s.created_at, " . ($upd ? 's.updated_at' : 'NULL') . " AS updated_at,
+               ($built < TIMESTAMP(r.date, r.scheduled_time)) AS pre_deadline,
                EXISTS (SELECT 1 FROM races r2 WHERE r2.id = r.id" . public_exclusion_sql('r2.date') . ") AS public,
                sr.id AS sr_id, sr.is_hit, sr.cost, sr.payout
         FROM strategies s
         JOIN races r ON s.race_id = r.id
         LEFT JOIN strategy_results sr ON sr.strategy_id = s.id
         WHERE r.date BETWEEN ? AND ?" . training_exclusion_sql('r.date') . "
-    ");
-    $stmt->execute([$from, $to]);
+    ";
+    };
+    try {
+        $stmt = $pdo->prepare($sql(true));
+        $stmt->execute([$from, $to]);
+    } catch (PDOException $e) {
+        $stmt = $pdo->prepare($sql(false));   // updated_at の列がまだ無い
+        $stmt->execute([$from, $to]);
+    }
     while ($row = $stmt->fetch()) {
         fputcsv($out, [$row['id'], $row['race_id'], $row['date'], $row['venue'], $row['race_no'], $row['scheduled_time'],
                        $row['strategy_type'], $row['model_ref'], $row['combinations'], $row['stakes'], $row['created_at'],
                        (int)$row['pre_deadline'], (int)$row['public'], $row['sr_id'] !== null ? 1 : 0,
-                       $row['is_hit'], $row['cost'], $row['payout']]);
+                       $row['is_hit'], $row['cost'], $row['payout'], $row['updated_at']]);
     }
 } elseif ($mode === 'v3w_pred') {
     echo "race_id,lane,prob,saved_at,deadline
