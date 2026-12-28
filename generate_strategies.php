@@ -462,14 +462,16 @@ function _load_model_predictions(PDO $pdo, int $race_id, string $model): ?array 
  * @param array $given モデル名 => ['lanes'=>, 'prob_map'=>, 'prob_ok'=>]。呼び出し元で計算済みの予測(api_predict.php が
  *                     較正済み v3w を渡す)。渡されたモデルは DB から読まない
  */
-function generate_and_save_strategies(PDO $pdo, int $race_id, array $given = []): array {
+function generate_and_save_strategies(PDO $pdo, int $race_id, array $given = [], ?string $now = null): array {
+    // 最後に作り直した時刻の列(2026-12-29〜)。早く返す回でも先に足す(読む側が列を使う前に、どの呼び出しでも足されるように)
+    $has_updated = strategies_ensure_updated_at($pdo);
     // 結果確定済みレースの買い目は再生成しない(空返し・書き込みなし)。
     // 再生成→import_results.php の再清算で strategy_results まで上書きされるのを防ぐ
     // (api_predict.php 経由・単独エンドポイント経由の両方に効かせるためここで判定)。
     if (race_is_settled($pdo, $race_id)) return [];
     // 締切後は、締切前に作った買い目を上書きしない(2026-11-05〜。夜バッチは締切前に作れなかった
     // レースの補完だけを行う。prediction_guard_lib.php の race_frozen_after_deadline)
-    if (race_frozen_after_deadline($pdo, $race_id, 'strategies')) return [];
+    if (race_frozen_after_deadline($pdo, $race_id, 'strategies', $now)) return [];
 
     // レース日(的中特化のロジック切り替え日 TOKKA_FROM_DATE・較正済み v3w の開始日 STRATEGY_CAL_A_FROM の判定用)
     $rd = $pdo->prepare('SELECT date FROM races WHERE id = ?');
@@ -517,6 +519,8 @@ function generate_and_save_strategies(PDO $pdo, int $race_id, array $given = [])
     $cols = ['race_id', 'strategy_type', 'combinations'];
     if ($has_stake_cols) { $cols[] = 'stakes'; $cols[] = 'stake_scheme'; }
     if ($has_model_col)  { $cols[] = 'model_ref'; }
+    if ($has_updated)    { $cols[] = 'updated_at'; }   // 作るたびに今の時刻(created_at は最初に作った時刻のまま)
+    $built_at = $now ?? (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s');
     $ph  = implode(', ', array_fill(0, count($cols), '?'));
     $upd = [];
     foreach ($cols as $c) {
@@ -541,6 +545,9 @@ function generate_and_save_strategies(PDO $pdo, int $race_id, array $given = [])
         if ($has_model_col) {
             $vals[] = $model_ref;
         }
+        if ($has_updated) {
+            $vals[] = $built_at;
+        }
         $upsert->execute($vals);
 
         $saved[] = [
@@ -560,6 +567,16 @@ function generate_and_save_strategies(PDO $pdo, int $race_id, array $given = [])
     }
 
     return $saved;
+}
+
+/**
+ * strategies に updated_at(最後に作り直した時刻。JST)を足す(2026-12-29〜)。あれば何もしない。
+ * created_at は最初に作った時刻で、upsert では変わらない。成績の「締切前」は、LAST_BUILT_FROM 以降のレースでは
+ * updated_at で判定する(data_quality.php の strategy_built_at_sql)。
+ */
+function strategies_ensure_updated_at(PDO $pdo): bool {
+    try { $pdo->exec('ALTER TABLE strategies ADD COLUMN updated_at DATETIME NULL DEFAULT NULL'); return true; }
+    catch (PDOException $e) { return ((int)($e->errorInfo[1] ?? 0) === 1060); }
 }
 
 // ─── 単独エンドポイントとして呼ばれた場合 ─────────────────────

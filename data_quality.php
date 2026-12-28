@@ -155,6 +155,27 @@ function pre_deadline_sql(string $sr = 'sr'): string {
          . " WHERE s_pd.id = {$sr}.strategy_id AND s_pd.created_at < TIMESTAMP(r_pd.date, r_pd.scheduled_time))";
 }
 
+/**
+ * 「締切前」を最後に作り直した時刻(買い目・影運用の保存の updated_at)で判定し始めるレース日(2026-12-29〜)。
+ * それより前のレースは、最初に作った時刻(created_at)のまま判定する(過去の成績を変えない。過去の分を外すかは、
+ * 締切ちょうど以降に作り直された件数と成績への効き方を見てから決める。docs/rebuild_time_20261229.md)。
+ * strategies.updated_at が無い行(列を足す前に作った行)は created_at で判定する。
+ */
+const LAST_BUILT_FROM = '2026-12-29';
+
+/**
+ * SQL 版の strategy_built_at。$s = 買い目(または影運用の保存)の表の別名、$r = races の別名。
+ * 列 updated_at があること(strategies は generate_strategies.php の strategies_ensure_updated_at で足す)。
+ */
+function strategy_built_at_sql(string $s, string $r): string {
+    return "(CASE WHEN {$r}.date >= '" . LAST_BUILT_FROM . "' AND {$s}.updated_at IS NOT NULL THEN {$s}.updated_at ELSE {$s}.created_at END)";
+}
+
+/** レース日 $race_date の買い目の「作った時刻」(締切前の判定に使う)。LAST_BUILT_FROM 以降は最後に作り直した時刻 */
+function strategy_built_at(?string $created_at, ?string $updated_at, string $race_date): ?string {
+    return ($race_date >= LAST_BUILT_FROM && $updated_at !== null && $updated_at !== '') ? $updated_at : $created_at;
+}
+
 /** レース画面で、締切後に作られた(成績に入らない)買い目に付ける表示 */
 const UNCOUNTED_STRATEGY_LABEL = '締切後に作成（成績対象外）';
 
@@ -163,7 +184,8 @@ const UNCOUNTED_STRATEGY_LABEL = '締切後に作成（成績対象外）';
  * 2026-12-27〜 締切の時刻ちょうどは含めない(締切より前。以前は <=。docs/after_20261220.md の 3)。
  * 作成時刻・締切時刻が不明なら false(成績に入れない)。
  */
-function strategy_counted(?string $created_at, string $race_date, ?string $hhmm): bool {
+function strategy_counted(?string $created_at, string $race_date, ?string $hhmm, ?string $updated_at = null): bool {
+    $created_at = strategy_built_at($created_at, $updated_at, $race_date);
     if ($created_at === null || $hhmm === null || !preg_match('/^(\d{1,2}):(\d{2})/', $hhmm, $m)) return false;
     return $created_at < sprintf('%s %02d:%02d:00', $race_date, (int)$m[1], (int)$m[2]);
 }
