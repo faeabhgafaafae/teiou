@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
-require_once __DIR__ . '/data_quality.php';
+require_once __DIR__ . '/replay_cv_lib.php';   // 通算の成績は「現行モデルの再現成績」(成績ページと同じ数字。2026-12-29〜)
 
 // 認証ガードなし: このエンドポイントは集計値のみを返し個人情報を含まないため意図的に公開
 header('Content-Type: application/json; charset=utf-8');
@@ -23,51 +23,11 @@ try {
     exit;
 }
 
-// リーク込み期間(data_quality.php)は公開の集計から除外する
-$where  = public_exclusion_sql('r.date') . pre_deadline_sql('sr');   // 締切前に作られた買い目だけ
-$params = [];
-if ($start_date) { $where .= ' AND r.date >= ?'; $params[] = $start_date; }
-if ($end_date)   { $where .= ' AND r.date <= ?'; $params[] = $end_date;   }
-
-$stmt = $pdo->prepare('
-    SELECT
-        s.strategy_type,
-        COUNT(sr.id)              AS total_races,
-        COALESCE(SUM(sr.is_hit), 0)   AS hits,
-        COALESCE(SUM(sr.cost), 0)     AS total_cost,
-        COALESCE(SUM(sr.payout), 0)   AS total_payout
-    FROM strategies s
-    JOIN strategy_results sr ON sr.strategy_id = s.id
-    JOIN races r ON r.id = s.race_id
-    WHERE 1=1' . $where . '
-    GROUP BY s.strategy_type
-    ORDER BY FIELD(s.strategy_type, \'的中特化\', \'バランス\', \'一撃重視\', \'絞り込み\') -- strategy_detail.phpと表示順を統一
-');
-$stmt->execute($params);
-$rows = $stmt->fetchAll();
-
-$stats = [];
-foreach ($rows as $row) {
-    $total   = (int)$row['total_races'];
-    $hits    = (int)$row['hits'];
-    $cost    = (int)$row['total_cost'];
-    $payout  = (int)$row['total_payout'];
-    $profit  = $payout - $cost;
-
-    $stats[] = [
-        'strategy_type' => $row['strategy_type'],
-        'total_races'   => $total,
-        'hits'          => $hits,
-        'hit_rate'      => $total > 0 ? round($hits / $total * 100, 1) : 0,
-        'total_cost'    => $cost,
-        'total_payout'  => $payout,
-        'profit'        => $profit,
-        'roi'           => $cost > 0 ? round($profit / $cost * 100, 1) : 0,
-    ];
-}
+$rows = array_filter(replay_cv_rows($pdo), fn($r) => (!$start_date || $r['date'] >= $start_date) && (!$end_date || $r['date'] <= $end_date));
 
 echo json_encode([
     'start_date' => $start_date,
     'end_date'   => $end_date,
-    'stats'      => $stats,
+    'name'       => REPLAY_CV_NAME,
+    'stats'      => perf_totals($rows),
 ], JSON_UNESCAPED_UNICODE);

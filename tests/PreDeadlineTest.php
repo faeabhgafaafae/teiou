@@ -137,15 +137,12 @@ final class PreDeadlineTest extends TestCase
 
     public function test_all_performance_aggregates_count_only_pre_deadline_strategies(): void
     {
-        foreach (['get_performance_summary.php', 'get_performance_daily.php', 'get_performance_venue.php',
-                  'get_performance_races.php', 'get_dashboard_comparison.php', 'get_hits.php', 'about.php',
-                  'strategy_stats.php', 'admin.php', 'model_status_lib.php'] as $f) {
+        foreach (['replay_cv_lib.php', 'get_performance_races.php', 'get_hits.php', 'admin.php', 'model_status_lib.php'] as $f) {
             $this->assertStringContainsString("pre_deadline_sql('sr')", $this->src($f), "$f: 締切前に作られた買い目だけを集計");
         }
         $this->assertSame(2, substr_count($this->src('get_user_picks_strategy_compare.php'), "pre_deadline_sql('sr')"),
                           '戦略側の成績と coverage の両方');
         $this->assertStringContainsString("require_once __DIR__ . '/data_quality.php'", $this->src('model_status_lib.php'));
-        $this->assertStringContainsString('締切前に作られた買い目だけを集計しています', $this->src('performance.php'));
         $this->assertStringNotContainsString('過去分は公開ページの成績から除外していません', $this->src('admin.php'));
 
         // 影響調査(読み取り専用): 修正前(all)と修正後(pre_deadline)を同じ期間で出す

@@ -261,8 +261,8 @@ final class AdminOpsTest extends TestCase
 
     public function test_public_stats_endpoints_exclude_leak_period(): void
     {
-        foreach (['get_performance_summary.php', 'get_performance_daily.php', 'get_performance_venue.php',
-                  'get_performance_races.php', 'get_dashboard_comparison.php', 'strategy_stats.php',
+        // 通算の成績の API は replay_cv_lib.php にまとめた(2026-12-29〜。tests/ReplayCvTest.php)
+        foreach (['replay_cv_lib.php', 'get_performance_races.php',
                   'get_user_picks_strategy_compare.php', 'get_hits.php'] as $f) {
             $src = file_get_contents($this->root() . '/' . $f);
             $this->assertStringContainsString("require_once __DIR__ . '/data_quality.php'", $src, $f);
@@ -270,28 +270,14 @@ final class AdminOpsTest extends TestCase
         }
     }
 
-    public function test_performance_period_options_match_exclusion(): void
+    /** 2026-12-29〜: 期間の選択肢・説明・注記は無く、古い ?from= の URL でも同じページ */
+    public function test_performance_has_no_period_options_or_notes(): void
     {
         $perf = file_get_contents($this->root() . '/performance.php');
-        preg_match('/\$PERIOD_OPTIONS = \[(.*?)\];/s', $perf, $m);
-        preg_match_all("/'(\d{4}-\d{2}-\d{2})' =>/", $m[1], $mm);
-        $this->assertSame(['2026-12-28', '2026-09-29', '2026-06-29'], $mm[1]);
-        $this->assertSame(STRATEGY_CAL_A_FROM, $mm[1][0], '現行 = 較正済み v3w に切り替えた日から');
-        foreach ($mm[1] as $from) {
-            // 選択肢の開始日が除外期間の中に入っていない(ラベルの期間と実際の集計範囲が食い違わない)
-            foreach (public_excluded_periods() as [$f, $t]) {
-                $this->assertFalse($from >= $f && $from <= $t, "$from が除外期間内");
-            }
-            $this->assertMatchesRegularExpression("/'" . $from . "': \{ text:/", $perf, "$from の説明文");
+        foreach (['PERIOD_', 'periodSelect', '$_GET', "'note'", 'class="note"', 'v3w 以降', '全期間', '現行(', 'period-desc'] as $x) {
+            $this->assertStringNotContainsString($x, $perf);
         }
-        // 現行の期間にまだ結果が無い日(切り替えの前日・当日)は、初めに1つ前の期間を表示し、いつから集計するかを書く(2026-12-27〜)
-        $this->assertStringContainsString('initPeriod();', $perf);
-        $this->assertStringContainsString('sel.value = FALLBACK_PERIOD_FROM;', $perf);
-        $this->assertStringContainsString('のレースから集計します', $perf);
-        $this->assertStringNotContainsString('600円)。(確率', $perf, '説明文の重複');
-        $this->assertStringNotContainsString("'2026-09-09'", $perf, '旧選択肢の値が残っていない');
-        $this->assertStringContainsString('public_data_notes(', $perf, '注記はフラグ経由');
-        $this->assertStringContainsString('08-19〜09-28', $perf, '全期間の説明に除外期間を明記');
+        $this->assertStringContainsString('<h2 class="section-title"><?= REPLAY_CV_NAME ?></h2>', $perf);
     }
 
     // ── 3. 静的チェック ───────────────────────────────────────
@@ -324,7 +310,6 @@ final class AdminOpsTest extends TestCase
         $this->assertStringNotContainsString('FROM predictions', $api, '集計SQLは model_status_lib.php のみ');
 
         $perf = file_get_contents($this->root() . '/performance.php');
-        $this->assertStringContainsString('public_data_notes(', $perf);
         $this->assertStringNotContainsString('DATA_GAPS', $perf, '欠損日をページ内に直書きしない');
         $this->assertStringNotContainsString('2026-10-05', $perf);
         $this->assertStringNotContainsString('`', $this->scripts($perf), 'WAF: テンプレートリテラル不可');

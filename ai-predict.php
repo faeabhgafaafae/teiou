@@ -178,7 +178,8 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .strat-name-wrap { flex: 1; min-width: 0; }
 .strat-name { font-size: 15px; font-weight: 800; }
 .strat-desc { font-size: 12px; color: var(--sub); margin-top: 2px; }
-.strat-stats-wrap { display: flex; gap: 14px; flex-shrink: 0; }
+.strat-stats-name { flex: 0 0 100%; font-size: 12px; color: var(--sub); text-align: right; white-space: nowrap; }
+.strat-stats-wrap { display: flex; flex-wrap: wrap; justify-content: flex-end; width: 126px; row-gap: 2px; column-gap: 14px; flex-shrink: 0; }
 .strat-stat { text-align: center; }
 .strat-stat-lbl { font-size: 12px; color: var(--sub); font-weight: 700; letter-spacing: 0.04em; display: block; }
 .strat-stat-val { font-size: 14px; font-weight: 900; display: block; font-variant-numeric: tabular-nums; line-height: 1.2; }
@@ -1155,6 +1156,8 @@ function renderStrategySection(strat, def, statRow, ctx) {
   hdr.appendChild(nameWrap);
 
   var statsWrap = document.createElement('div'); statsWrap.className = 'strat-stats-wrap';
+  var statsName = document.createElement('span'); statsName.className = 'strat-stats-name'; statsName.textContent = '現行モデルの再現成績';  // 成績ページと同じ数字・名前
+  statsWrap.appendChild(statsName);
 
   var hitRate = statRow && statRow.total_races > 0 ? Number(statRow.hit_rate) : null;
   var roi     = statRow && statRow.total_races > 0 ? Number(statRow.roi)      : null;
@@ -1467,7 +1470,8 @@ function renderComparisonView(comboData, statsMap) {
     colSub.className = 'comp-col-sub';
     var hrTxt = statRow && statRow.total_races > 0 ? Number(statRow.hit_rate).toFixed(1) + '%' : '---';
     var roiTxt = statRow && statRow.total_races > 0 ? (Number(statRow.roi) + 100).toFixed(1) + '%' : '---';
-    colSub.textContent = '的中 ' + hrTxt + ' 回収率 ' + roiTxt;
+    colSub.title = '現行モデルの再現成績';
+    colSub.textContent = '再現成績 的中 ' + hrTxt + ' 回収率 ' + roiTxt;
     colHdr.appendChild(colName);
     colHdr.appendChild(colSub);
     if (strat.uncounted) {

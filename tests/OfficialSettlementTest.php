@@ -121,7 +121,7 @@ final class OfficialSettlementTest extends TestCase
         $this->assertStringContainsString('if j < n and payout_label_pattern.match(lines[j]):', $this->src('download_results.py'),
             '払戻欄の空行の後の３連単も読む');
         $this->assertStringContainsString("public_exclusion_sql('r.date') . pre_deadline_sql('sr')", $re);
-        $this->assertStringContainsString('払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', $this->src('performance.php'));
+        $this->assertStringContainsString('払戻は公式の払戻金。返還・同着・中止', $this->src('performance_admin.php'));
     }
 
     public function test_scrapers_only_fetch_races_before_deadline(): void

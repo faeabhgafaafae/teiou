@@ -268,6 +268,7 @@ final class OddsSnapshotShadowTest extends TestCase
                     'server_diag_lib.php',      // API キーの読み取り専用(サーバーの 500 で影運用の予想が抜けたか数える)
                     'export_odds_payouts_v3.php',   // API キーの読み取り専用(影運用の保存の時刻を本番と比べる。mode=shadow_pred)
                     'shadow_blend_lib.php',     // 混ぜた確率の影運用(docs/blend_odds_20261217.md。shadow_cal_lib を使う)
+                    'replay_cv_lib.php',        // 公開の再現成績の 12-06〜12-27(v3w_cal_a で締切前に保存した3戦略だけ。tests/ReplayCvTest.php)
                     'generate_strategies.php']; // 2026-12-28〜 較正済み v3w は本番。単独エンドポイントだけ保存済みの v3w_cal_a の確率を読む
         foreach (glob(dirname(__DIR__) . '/*.{php,js,html}', GLOB_BRACE) as $p) {
             $f = basename($p);
