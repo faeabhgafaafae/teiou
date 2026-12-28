@@ -156,7 +156,7 @@ function pre_deadline_sql(string $sr = 'sr'): string {
 }
 
 /**
- * 「締切前」を最後に作り直した時刻(strategies.updated_at・shadow_predictions.updated_at)で判定し始めるレース日(2026-12-29〜)。
+ * 「締切前」を最後に作り直した時刻(買い目・影運用の保存の updated_at)で判定し始めるレース日(2026-12-29〜)。
  * それより前のレースは、最初に作った時刻(created_at)のまま判定する(過去の成績を変えない。過去の分を外すかは、
  * 締切ちょうど以降に作り直された件数と成績への効き方を見てから決める。docs/rebuild_time_20261229.md)。
  * strategies.updated_at が無い行(列を足す前に作った行)は created_at で判定する。
@@ -164,7 +164,7 @@ function pre_deadline_sql(string $sr = 'sr'): string {
 const LAST_BUILT_FROM = '2026-12-29';
 
 /**
- * SQL 版の strategy_built_at。$s = strategies(または shadow_predictions)の別名、$r = races の別名。
+ * SQL 版の strategy_built_at。$s = 買い目(または影運用の保存)の表の別名、$r = races の別名。
  * 列 updated_at があること(strategies は generate_strategies.php の strategies_ensure_updated_at で足す)。
  */
 function strategy_built_at_sql(string $s, string $r): string {
