@@ -6,28 +6,9 @@ $plan = $user['plan'] ?? 'free';
 $isStandardPlus = ($plan === 'standard' || $plan === 'premium');
 $isPremium = ($plan === 'premium');
 
-// 集計期間の選択肢(value=from日付)。
-// 2026-11-05〜: リーク込み期間(data_quality.php の 'leak'、08-19〜09-28)は各APIが集計から除外する
-// (PUBLIC_EXCLUDE_LEAK_PERIODS)ため、選択肢はその後の 09-29〜 と全期間の2つにした
-// (旧「09-09〜」「08-27〜」はどちらも除外後は 09-29〜 と同じ範囲になるため廃止)。
-// 欠損日・ロジック変更の注記は PUBLIC_SHOW_DATA_NOTES=false の間は表示しない(管理画面には常に表示)。
-require_once __DIR__ . '/data_quality.php';
-// 2026-12-28〜: 的中特化・バランス・絞り込みを較正済み v3w に切り替えた(model_switch.php)。
-// 公開の成績は切り替えた日から新しい方式として数えるため、「現行」を 12-28〜 にし、09-29〜 は v3w の期間として残した。
-$PERIOD_OPTIONS = [
-    '2026-12-28' => '現行(2026-12-28〜)',
-    '2026-09-29' => 'v3w 以降(2026-09-29〜)',
-    '2026-06-29' => '全期間(2026-06-29〜。08-19〜09-28 を除く)',
-];
-$period_gap_notes = [];
-$period_strategy_notes = [];  // from => 戦略名 => [注記](戦略の買い目ロジック変更。data_quality.php の type='change')
-foreach (array_keys($PERIOD_OPTIONS) as $from) {
-    $period_gap_notes[$from] = array_column(public_data_notes($from, date('Y-m-d'), ['gap', 'change']), 'text');
-    $period_strategy_notes[$from] = [];
-    foreach (public_data_notes($from, date('Y-m-d'), ['change']) as $i) {
-        $period_strategy_notes[$from][$i['strategy']][] = $i['text'];
-    }
-}
+// 2026-12-29〜: ページ全体の数字を「現行モデルの再現成績」(2026-06-29〜)だけにした。期間の選択肢は無く、?from= などが付いた
+// 古い URL でも同じページを出す。計算の方法は docs/replay_cv_20261229.md、今までの成績は管理画面の performance_admin.php
+require_once __DIR__ . '/replay_cv_lib.php';
 ?>
 <!DOCTYPE html>
 <html lang="ja">
@@ -41,6 +22,9 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
 <link rel="stylesheet" href="performance-parts.css?v=<?= filemtime(__DIR__ . '/performance-parts.css') ?>">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
+
+.page-title-row { flex-wrap: wrap; }
+.perf-period { font-size: 14px; font-weight: 700; color: var(--sub); }
 
 /* プレミアム限定バナー */
 .premium-lock { text-align: center; padding: 30px 16px; }
@@ -92,19 +76,7 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
   <div class="page-title-row">
     <a class="back-btn" href="index.php">&larr;</a>
     <h2 class="section-title">成績・回収率</h2>
-  </div>
-
-  <!-- 期間フィルタ: 全体サマリー/日別推移/会場別内訳/戦略比較表に連動 -->
-  <div class="period-filter">
-    <label for="periodSelect">集計期間</label>
-    <select id="periodSelect">
-      <?php foreach ($PERIOD_OPTIONS as $value => $label): ?>
-      <option value="<?= htmlspecialchars($value) ?>"><?= htmlspecialchars($label) ?></option>
-      <?php endforeach; ?>
-    </select>
-    <p class="period-desc" id="periodDesc"></p>
-    <p class="period-desc caution" id="periodGapNote" hidden></p>
-    <p class="period-desc" id="periodStartNote" hidden></p>
+    <span class="perf-period"><?= date('Y年n月j日', strtotime(REPLAY_CV_FROM)) ?>〜</span>
   </div>
 
   <!-- 1. 全体サマリー(無料) -->
@@ -121,7 +93,7 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
         <label for="dailyBucketSelect">集計単位:</label>
         <select id="dailyBucketSelect">
           <option value="daily">日次</option>
-          <option value="weekly">週次(月曜起点)</option>
+          <option value="weekly" selected>週次(月曜起点)</option>
         </select>
       </div>
       <div id="dailyResult"><div class="loading">読み込み中...</div></div>
@@ -180,7 +152,6 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
   <div class="card" id="venueCmpCard">
     <h2>会場横断比較</h2>
     <?php if ($isPremium): ?>
-      <div class="note">全会場・全期間の的中率をランキング形式で比較できます。会場ごとの詳しい数値(投資額・払戻額・回収率)は上の「会場別 内訳」で確認できます。</div>
       <div class="filter-row">
         <label>戦略:</label>
         <select id="venueCmpFilterStrategy">
@@ -203,7 +174,7 @@ foreach (array_keys($PERIOD_OPTIONS) as $from) {
 
   <!-- 6. 個別レース詳細(予想の根拠、Standard 以上。plan_access.php) -->
   <div class="card">
-    <h2>個別レース詳細(予想の根拠)</h2>
+    <h2>公開した買い目の個別レース詳細(予想の根拠)</h2>
     <?php if ($isStandardPlus): ?>
       <div id="raceDetailResult"><div class="loading">読み込み中...</div></div>
     <?php else: ?>
@@ -240,48 +211,6 @@ function formatDateJP(iso) {
   return parts[0] + '年' + Number(parts[1]) + '月' + Number(parts[2]) + '日';
 }
 
-// ============================================================
-// 期間フィルタ: セレクタの値(from日付)を各APIに渡し、4セクションを連動させる
-// ============================================================
-var PERIOD_DESC = {
-  '2026-12-28': { text: '現在の予測モデルと買い方の成績です(確率傾斜配分、1点平均600円)。2026-12-28 のレースから、的中特化・バランス・絞り込みの買い目は、v3w の1着確率を実際の着順の傾向に合わせて補正した確率(較正済み v3w)で作っています。一撃重視は v2 ロジスティック回帰、予想の順位・確率の表示は v3w のままです。成績は締切前に作られた買い目だけを集計しています。払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', caution: false },
-  '2026-09-29': { text: 'v3w 以降の成績です(確率傾斜配分、1点平均600円)。予測モデルは 2026-09-29 のレースまでv2ロジスティック回帰、2026-09-30 のレースから重み付き学習モデル v3w です(一撃重視は 2026-10-08 から v2)。2026-12-28 のレースから、的中特化・バランス・絞り込みは較正済み v3w のため、この期間の成績は新旧の方式が混ざっています。成績は締切前に作られた買い目だけを集計しています。締切前に作ったと確かめられない買い目のレース(締切後に作り直して上書きしていたもの。この期間では 512R)も除いています。10月〜11-03 の締切前の買い目はすべて夜の一括取込みで作り直されていたため、実際に集計しているのは 2026-11-04 のレースからです。払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', caution: false },
-  '2026-06-29': { text: '全期間の成績です。v1(手動スコア、〜8/18)と 2026-09-29 以降の成績の合算で、2026-08-19〜09-28 は集計対象外です。06-29〜07-06 の下関・児島・唐津・福岡・芦屋・若松のレースも、出走表の取込みで場を取り違えていたため集計から除いています。買い方(1点100円均等・傾斜配分)が期間内で異なるため、投資額・払戻額の絶対値より的中率・回収率(比率)を参考にしてください。成績は締切前に作られた買い目だけを集計しています。締切前に作ったと確かめられない買い目のレース(締切後に作り直して上書きしていたもの・06-29〜07-14 で作り直しの時刻が分からないもの。1,410R)も除いています。除いたレースの多くは的中率の低かった7月(初期のモデル v1)のもので、2026-12-29 にこの除外を入れたとき全期間の的中率が上がったのはそのためです(作り直しの影響ではありません)。払戻は公式の払戻金(3連単、同着・返還も公式どおり)で計算しています。', caution: false }
-};
-// 期間ごとの欠損日の注記(data_quality.php の DATA_QUALITY_ISSUES から期間該当分をサーバー側で判定)
-var PERIOD_GAP_NOTES = <?= json_encode($period_gap_notes, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-// 期間ごと・戦略ごとの買い目ロジック変更の注記(戦略カード・戦略比較表に表示)
-var PERIOD_STRATEGY_NOTES = <?= json_encode((object)array_map(fn($m) => (object)$m, $period_strategy_notes), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-function strategyNotes(type) {
-  var m = PERIOD_STRATEGY_NOTES[getPeriodFrom()] || {};
-  return m[type] || [];
-}
-// 現行の期間(選択肢の先頭)。始まった日はまだ結果が無いので、初めに開いたときは結果が入るまで1つ前の期間を表示する(2026-12-27〜)
-var CURRENT_PERIOD_FROM = <?= json_encode(array_key_first($PERIOD_OPTIONS)) ?>;
-var FALLBACK_PERIOD_FROM = <?= json_encode(array_keys($PERIOD_OPTIONS)[1]) ?>;
-var FALLBACK_PERIOD_LABEL = <?= json_encode($PERIOD_OPTIONS[array_keys($PERIOD_OPTIONS)[1]], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-function getPeriodFrom() {
-  var sel = document.getElementById('periodSelect');
-  return sel ? sel.value : CURRENT_PERIOD_FROM;
-}
-function withPeriod(url) {
-  var from = getPeriodFrom();
-  return url + (url.indexOf('?') === -1 ? '?' : '&') + 'from=' + encodeURIComponent(from);
-}
-function updatePeriodDesc() {
-  var el = document.getElementById('periodDesc');
-  if (!el) return;
-  var d = PERIOD_DESC[getPeriodFrom()] || { text: '', caution: false };
-  el.textContent = d.text;
-  el.className = 'period-desc' + (d.caution ? ' caution' : '');
-
-  var gapEl = document.getElementById('periodGapNote');
-  if (!gapEl) return;
-  var notes = (PERIOD_GAP_NOTES[getPeriodFrom()] || []).map(function(t) { return '※ ' + t; });
-  gapEl.textContent = notes.join(' ');
-  gapEl.hidden = notes.length === 0;
-}
-
 function makeLoading(text) {
   var d = document.createElement('div');
   d.className = 'loading';
@@ -311,25 +240,13 @@ async function loadSummary() {
   el.appendChild(makeLoading('読み込み中...'));
 
   try {
-    var res = await fetch(withPeriod('get_performance_summary.php'));
+    var res = await fetch('get_performance_summary.php');
     var data = await res.json();
     if (data.error) throw new Error(data.error);
 
     el.textContent = '';
 
-    var note = document.createElement('div');
-    note.className = 'note';
-    var rc = (data.date_range && data.date_range.race_count) ? Number(data.date_range.race_count) : 0;
-    var rangeText = rc > 0
-      ? ('集計期間: ' + formatDateJP(data.date_range.min_date) + ' 〜 ' + formatDateJP(data.date_range.max_date) + '(対象 ' + rc.toLocaleString() + 'レース)。')
-      : (getPeriodFrom() === CURRENT_PERIOD_FROM
-          ? (formatDateJP(CURRENT_PERIOD_FROM) + 'のレースから集計します。結果が入るまでは「' + FALLBACK_PERIOD_LABEL + '」で、これまでの成績をご覧いただけます。')
-          : 'この期間の対象レースはまだありません。');
-    note.textContent = rangeText + (rc > 0 && rc < 300 ? ' サンプル数が少ないため、数値は今後変動しやすい点にご留意ください。' : '');
-    el.appendChild(note);
-
     if (!data.stats || data.stats.length === 0) {
-      if (rc === 0) return;   // 上の注記(まだレースが無い・いつから集計するか)だけを出す
       el.appendChild(makeError('集計対象データがありません'));
       return;
     }
@@ -344,13 +261,6 @@ async function loadSummary() {
       name.className = 'strategy-card-name';
       name.textContent = s.strategy_type;
       card.appendChild(name);
-      strategyNotes(s.strategy_type).forEach(function(t) {
-        var sn = document.createElement('div');
-        sn.className = 'note';
-        sn.textContent = '※ ' + t;
-        card.appendChild(sn);
-      });
-
       var rows = [
         ['対象レース数', s.total_races + '件'],
         ['的中率', s.hit_rate.toFixed(1) + '%'],
@@ -393,7 +303,7 @@ async function loadSummary() {
 
 function getDailyBucket() {
   var s = document.getElementById('dailyBucketSelect');
-  return (s && s.value === 'weekly') ? 'weekly' : 'daily';
+  return (s && s.value === 'daily') ? 'daily' : 'weekly';   // 最初の表示は週次
 }
 
 async function loadDaily() {
@@ -404,7 +314,7 @@ async function loadDaily() {
 
   var bucket = getDailyBucket();
   try {
-    var res = await fetch(withPeriod('get_performance_daily.php') + '&bucket=' + bucket);
+    var res = await fetch('get_performance_daily.php?bucket=' + bucket);
     var data = await res.json();
     if (data.error) throw new Error(data.message || data.error);
 
@@ -416,13 +326,6 @@ async function loadDaily() {
 
     var types = [];
     data.daily.forEach(function(d) { if (types.indexOf(d.strategy_type) === -1) types.push(d.strategy_type); });
-
-    var note = document.createElement('div');
-    note.className = 'note';
-    note.textContent = bucket === 'weekly'
-      ? '各週(月曜起点)の合算値で集計しています。x軸のラベルはその週の月曜日の日付です。'
-      : '運用開始から日が浅いため、日別の変動が大きく出る場合があります。長期の傾向は「週次」表示が見やすくなります。';
-    el.appendChild(note);
 
     var titleR1 = document.createElement('div');
     titleR1.style.fontSize = '12px'; titleR1.style.fontWeight = '700'; titleR1.style.color = 'var(--sub)'; titleR1.style.margin = '8px 0 4px';
@@ -464,11 +367,6 @@ function renderVenueBreakdownTable() {
     if (strategyFilter && r.strategy_type !== strategyFilter) return false;
     return true;
   });
-
-  var note = document.createElement('div');
-  note.className = 'note';
-  note.textContent = '賭式別(3連単/2連単等)の内訳は、現在すべての戦略が3連単のみを対象としているため区別できるデータがなく、非表示にしています。';
-  el.appendChild(note);
 
   if (filtered.length === 0) {
     el.appendChild(makeError('該当するデータがありません'));
@@ -512,19 +410,19 @@ async function loadVenue() {
   el.appendChild(makeLoading('読み込み中...'));
 
   try {
-    var res = await fetch(withPeriod('get_performance_venue.php'));
+    var res = await fetch('get_performance_venue.php');
     var data = await res.json();
     if (data.error) throw new Error(data.message || data.error);
 
     if (!data.by_venue || data.by_venue.length === 0) {
       venueBreakdownAllRows = [];
       el.textContent = '';
-      el.appendChild(makeError('この期間の対象データがありません'));
+      el.appendChild(makeError('対象データがありません'));
       return;
     }
     venueBreakdownAllRows = data.by_venue;
 
-    // 会場プルダウンの生成とイベント登録は初回のみ(期間変更での再描画時は重複させない)
+    // 会場プルダウンの生成とイベント登録は初回のみ
     if (!venueFiltersInitialized) {
       var venueSelEl = document.getElementById('venueBreakdownFilterVenue');
       ALL_VENUES.forEach(function(v) {
@@ -556,13 +454,13 @@ async function loadCompare() {
   el.appendChild(makeLoading('読み込み中...'));
 
   try {
-    var res = await fetch(withPeriod('get_performance_summary.php'));
+    var res = await fetch('get_performance_summary.php');
     var data = await res.json();
     if (data.error) throw new Error(data.error);
 
     el.textContent = '';
     if (!data.stats || data.stats.length === 0) {
-      el.appendChild(makeError('この期間の対象データがありません'));
+      el.appendChild(makeError('対象データがありません'));
       return;
     }
 
@@ -608,57 +506,18 @@ async function loadCompare() {
     table.appendChild(tbody);
     wrap.appendChild(table);
     el.appendChild(wrap);
-    data.stats.forEach(function(s) {
-      strategyNotes(s.strategy_type).forEach(function(t) {
-        var sn = document.createElement('div');
-        sn.className = 'note';
-        sn.textContent = '※ ' + t;
-        el.appendChild(sn);
-      });
-    });
   } catch (e) {
     el.textContent = '';
     el.appendChild(makeError('データの取得に失敗しました'));
   }
 }
 
-// ============================================================
-// 期間フィルタ連動: 初回ロード + セレクタ変更で4セクションを再取得
-// ============================================================
-function reloadPeriodSections() {
-  updatePeriodDesc();
-  loadSummary();
-  loadDaily();
-  loadVenue();
-  loadCompare();
-}
-document.getElementById('periodSelect').addEventListener('change', function() {
-  var sn = document.getElementById('periodStartNote');
-  if (sn) sn.hidden = true;
-  reloadPeriodSections();
-});
 var dailyBucketSel = document.getElementById('dailyBucketSelect');
 if (dailyBucketSel) dailyBucketSel.addEventListener('change', loadDaily);
-// 初めに開いたとき: 現行の期間にまだ結果のあるレースが無ければ(切り替えた日の前・当日)、1つ前の期間を表示し、そう書く
-async function initPeriod() {
-  var sel = document.getElementById('periodSelect');
-  try {
-    var res = await fetch('get_performance_summary.php?from=' + encodeURIComponent(CURRENT_PERIOD_FROM));
-    var data = await res.json();
-    var rc = (data && data.date_range && data.date_range.race_count) ? Number(data.date_range.race_count) : 0;
-    if (sel && !data.error && rc === 0) {
-      sel.value = FALLBACK_PERIOD_FROM;
-      var sn = document.getElementById('periodStartNote');
-      if (sn) {
-        sn.textContent = '「' + sel.options[0].textContent + '」は' + formatDateJP(CURRENT_PERIOD_FROM)
-          + 'のレースの結果が入りしだい集計します。それまでは「' + FALLBACK_PERIOD_LABEL + '」の成績を表示しています。';
-        sn.hidden = false;
-      }
-    }
-  } catch (e) { /* 取れなければ現行のまま開く */ }
-  reloadPeriodSections();
-}
-initPeriod();
+loadSummary();
+loadDaily();
+loadVenue();
+loadCompare();
 
 // ============================================================
 // 5. 会場横断比較(premium限定、旧premium_dashboard.phpから統合)
@@ -713,12 +572,6 @@ function renderVenueCmpChart() {
     return;
   }
 
-  var note = document.createElement('div');
-  note.className = 'note';
-  note.textContent = strategyFilter
-    ? ('戦略「' + strategyFilter + '」の会場別的中率ランキングです。')
-    : '全戦略を合算した会場別的中率ランキングです。';
-  el.appendChild(note);
   el.appendChild(buildVenueCmpBarChart(venueRows));
 }
 
@@ -864,11 +717,6 @@ async function loadRaceDetails() {
       el.appendChild(makeError('データがありません'));
       return;
     }
-    var note = document.createElement('div');
-    note.className = 'note';
-    note.textContent = '直近30件の戦略買い目を表示しています。「予想の根拠を見る」で、統計モデルの計算で各艇の評価を上げた・下げた主な要因を確認できます。';
-    el.appendChild(note);
-
     data.races.forEach(function(race) {
       el.appendChild(renderRaceDetailRow(race));
     });

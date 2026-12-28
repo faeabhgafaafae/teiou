@@ -165,7 +165,7 @@ final class PublicScopeAndExplainTest extends TestCase
     {
         $about = $this->src('about.php');
         $this->assertStringContainsString('生成AIを使っているのは、予想をもとにした解説文(AI解説)だけです', $about);
-        $this->assertStringContainsString('public_exclusion_sql(', $about, 'リーク込み期間を除いた本番の成績');
+        $this->assertStringContainsString('replay_cv_rows(', $about, '成績ページと同じ再現成績');
         $this->assertStringContainsString('回収率は100%を下回っています', $about);
         $this->assertStringContainsString('ms_top1_daily(', $about);
         $side = $this->src('sidebar.php');

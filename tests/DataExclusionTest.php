@@ -97,9 +97,8 @@ final class DataExclusionTest extends TestCase
         $this->assertTrue(strategy_counted('2026-08-14 21:43:10', '2026-08-14', '21:44'));
     }
 
-    public function test_performance_page_explains_exclusion(): void
+    public function test_admin_labels_mislabel(): void
     {
-        $this->assertStringContainsString('06-29〜07-06 の下関・児島・唐津・福岡・芦屋・若松のレースも', $this->src('performance.php'));
         $this->assertStringContainsString("'mislabel' => '場の取り違え'", $this->src('admin.php'));
     }
 }

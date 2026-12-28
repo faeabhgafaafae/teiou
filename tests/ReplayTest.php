@@ -153,7 +153,8 @@ final class ReplayTest extends TestCase
         $allowed = ['admin.php', 'admin_views.php', 'replay_lib.php', 'replay_save.php', 'replay_status.php'];
         foreach (glob("$root/*.{php,js,html}", GLOB_BRACE) as $p) {
             if (in_array(basename($p), $allowed, true)) continue;
-            $this->assertStringNotContainsString('replay', strtolower(file_get_contents($p)), basename($p) . ' に再現成績を載せない');
+            // 公開ページに載せるのは「現行モデルの再現成績」(replay_cv_lib.php。2026-12-29〜)だけ。ここの再現(12-06 の参考値)は載せない
+            $this->assertDoesNotMatchRegularExpression('/replay_(lib|save|status|daily|meta)\b/', file_get_contents($p), basename($p) . ' に 12-06 の再現成績を載せない');
         }
     }
 

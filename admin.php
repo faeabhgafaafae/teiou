@@ -811,6 +811,10 @@ h2.sub { scroll-margin-top: 12px; }
       <strong>影運用・締切前オッズ(shadow_status.php)</strong>
       <span>較正済み v3w の影運用と本番の日別比較、締切前オッズ(買い目時・締切前最終)の保存件数、DB のテーブル別容量</span>
     </a>
+    <a class="tool-link" href="performance_admin.php">
+      <strong>成績: 再現成績の作り方・今までの公開の成績(performance_admin.php)</strong>
+      <span>成績・回収率ページの数字(06-29〜 の再現成績)の月別と計算の方法、、公開した買い目の成績(12-28〜・v3w 以降・全期間)</span>
+    </a>
     <a class="tool-link" href="replay_status.php">
       <strong>再現成績(replay_status.php)</strong>
       <span>現行の予想方式(v3w の作り方)で 6/29 から計算し直した参考値。月別の的中率・回収率と累積の回収率のグラフ、本番の実績との比べ合わせ(公開ページには載せない)</span>

@@ -1,35 +1,23 @@
 <?php
 /**
  * about.php — 艇王について(サイトの目的・使い方・予想の仕組み・4戦略・成績の見方)(2026-11-07〜)
- * 数値は本番の DB から表示時に集計する(公開ページと同じく 2026-08-19〜09-28 のリーク込み期間は除外。data_quality.php)。
+ * 数値は本番の DB から表示時に集計する(成績は成績・回収率ページと同じ「現行モデルの再現成績」。replay_cv_lib.php)。
  */
 require_once __DIR__ . '/auth.php';
-require_once __DIR__ . '/data_quality.php';
+require_once __DIR__ . '/replay_cv_lib.php';
 require_once __DIR__ . '/model_switch.php';
 require_once __DIR__ . '/model_status_lib.php';
 require_once __DIR__ . '/generate_strategies.php';   // 戦略の定数(TOKKA_POINTS 等)
 
-const ABOUT_FROM = '2026-09-29';   // performance.php の「v3w 以降」と同じ集計開始日(12-28〜 の「現行」はまだ日が浅いため)
 $today = date('Y-m-d');
 $stats = [];
 $range = null;
 $top1  = null;
 try {
     $pdo = get_db();
-    $where = ' WHERE r.date >= ?' . public_exclusion_sql('r.date') . pre_deadline_sql('sr');
-    $st = $pdo->prepare("
-        SELECT s.strategy_type, COUNT(sr.id) AS races, COALESCE(SUM(sr.is_hit), 0) AS hits,
-               COALESCE(SUM(sr.cost), 0) AS cost, COALESCE(SUM(sr.payout), 0) AS payout
-        FROM strategy_results sr
-        JOIN strategies s ON s.id = sr.strategy_id
-        JOIN races r ON r.id = sr.race_id" . $where . "
-        GROUP BY s.strategy_type");
-    $st->execute([ABOUT_FROM]);
-    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $stats[$r['strategy_type']] = $r;
-    $st = $pdo->prepare("SELECT MIN(r.date) AS min_d, MAX(r.date) AS max_d, COUNT(DISTINCT sr.race_id) AS n
-        FROM strategy_results sr JOIN races r ON r.id = sr.race_id" . $where);
-    $st->execute([ABOUT_FROM]);
-    $range = $st->fetch(PDO::FETCH_ASSOC);
+    $perf = replay_cv_rows($pdo);
+    foreach (perf_totals($perf) as $r) $stats[$r['strategy_type']] = $r;
+    $range = perf_range($perf);
     $top1 = ms_sum_top1(ms_top1_daily($pdo, V3W_PRODUCTION_FROM, $today));
 } catch (Exception $e) {
     $stats = [];
@@ -86,7 +74,7 @@ $STRATS = [
   <div class="about-card">
     <h3>このサイトの目的</h3>
     <p>艇王は、ボートレースの出走表・直前情報・オッズ・レース結果を毎日自動で集め、統計モデルで各艇の1着確率を計算し、
-      3連単の予想と買い目を出すサイトです。予想がどれだけ当たり、どれだけ回収できたかを、成績ページですべて公開しています。</p>
+      3連単の予想と買い目を出すサイトです。今の予想のモデルでどれだけ当たり、どれだけ回収できるかを、成績ページで公開しています。</p>
   </div>
 
   <div class="about-card">
@@ -94,7 +82,7 @@ $STRATS = [
     <ol>
       <li>トップページで日付とレース場を選び、レースを開きます。</li>
       <li>「予想」で予測順位を確認します(どなたでも見られます)。Standard 以上の会員は、1着確率・買い目・予想の根拠・AI解説も見られます。</li>
-      <li>レース後は「結果」と「今日の的中」、「成績・回収率」で、予想の答え合わせができます。</li>
+      <li>レース後は「結果」と「今日の的中」で、予想の答え合わせができます。</li>
     </ol>
   </div>
 
@@ -126,14 +114,14 @@ $STRATS = [
     <h3>成績の見方</h3>
     <p><b>回収率</b> = 払戻金 ÷ 投資額。100%なら収支はトントン、100%未満なら損をしていることを表します。</p>
     <?php if ($stats && $range): ?>
-    <p style="margin-top:8px;">本番の成績(<?= htmlspecialchars(jd($range['min_d'])) ?>〜<?= htmlspecialchars(jd($range['max_d'])) ?>、<?= number_format((int)$range['n']) ?>レース):</p>
+    <p style="margin-top:8px;">成績(<?= htmlspecialchars(jd($range['min_date'])) ?>〜<?= htmlspecialchars(jd($range['max_date'])) ?>、<?= number_format((int)$range['race_count']) ?>レース):</p>
     <div class="table-wrap">
     <table class="about-table">
       <tr><th>戦略</th><th>的中率</th><th>回収率</th></tr>
       <?php foreach (array_keys($STRATS) as $name): $r = $stats[$name] ?? null; if (!$r) continue; ?>
       <tr><td class="strat-name"><?= htmlspecialchars($name) ?></td>
-          <td class="num"><?= pct1((int)$r['hits'], (int)$r['races']) ?></td>
-          <td class="num"><?= pct1((int)$r['payout'], (int)$r['cost']) ?></td></tr>
+          <td class="num"><?= pct1((int)$r['hits'], (int)$r['total_races']) ?></td>
+          <td class="num"><?= pct1((int)$r['total_payout'], (int)$r['total_cost']) ?></td></tr>
       <?php endforeach; ?>
     </table>
     </div>
