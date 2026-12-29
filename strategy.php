@@ -70,12 +70,19 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .banner-win-payout { font-size: 12px; color: var(--sub); margin-left: 2px; }
 
 /* ─── フィルターバー ───────────────────────────────── */
-.filter-bar { display: flex; gap: 6px; padding: 7px 12px; background: var(--bg); border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
-.filter-group { display: flex; align-items: center; gap: 3px; }
+.filter-bar { display: flex; gap: 6px; padding: 7px 12px; background: var(--bg); border-bottom: 1px solid var(--line); flex-direction: column; align-items: flex-start; }
+.filter-group { display: flex; align-items: center; gap: 3px; max-width: 100%; }
 .filter-pos-lbl { font-size: 12px; font-weight: 700; color: var(--sub); margin-right: 2px; white-space: nowrap; }
-.filter-btn { width: 44px; height: 44px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); color: var(--sub); font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0; }
+.filter-btn { width: 44px; height: 44px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); color: var(--sub); font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 1; min-width: 24px; }
 .filter-btn:hover { border-color: var(--line); }
 .filter-divider { width: 1px; height: 18px; background: var(--line); margin: 0 2px; flex-shrink: 0; }
+/* 1着・2着・3着は、幅が足りるときは横一列、足りないときは3つとも縦に並べる(3着だけが次の行に落ちないように) */
+@media (max-width: 1099px) { .filter-divider { display: none; } }
+@media (min-width: 1100px) {
+  .filter-bar { flex-direction: row; align-items: center; }
+  .filter-group { flex: 1 1 0; min-width: 0; }
+  .filter-btn { flex: 1 1 0; width: auto; min-width: 24px; max-width: 44px; }
+}
 
 /* ─── 買い目テーブル ───────────────────────────────── */
 .ct-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -132,6 +139,7 @@ footer { text-align: center; padding: 28px 16px; color: var(--sub); font-size: 1
 .premium-lock a:hover { background: var(--gold); }
 </style>
 <script src="venue-display.js?v=<?= filemtime(__DIR__ . '/venue-display.js') ?>"></script>
+<script src="race-result.js?v=<?php echo (int)@filemtime(__DIR__ . '/race-result.js'); ?>"></script>
 <script src="strategy-colors.js?v=<?php echo (int)@filemtime(__DIR__ . '/strategy-colors.js'); ?>"></script>
 </head>
 <body>
@@ -250,59 +258,7 @@ function makeTh(cls, text) {
   return el;
 }
 
-// ─── 結果バナー ────────────────────────────────────────
-function makeBanner(stratIsHit, hitCombo, hitOdds, hitPayout) {
-  var banner = document.createElement('div');
-  banner.className = 'result-banner ' + (stratIsHit ? 'banner-hit' : 'banner-miss');
-
-  // 的中の時は下の大きな「的中」だけにする(小ラベル「的中！」と二重にしない)
-  if (!stratIsHit) {
-    var lbl = document.createElement('div'); lbl.className = 'banner-label';
-    lbl.textContent = '今回の結果';
-    banner.appendChild(lbl);
-  }
-
-  var row = document.createElement('div'); row.className = 'banner-row';
-
-  var title = document.createElement('div'); title.className = 'banner-title';
-  title.textContent = stratIsHit ? '的中' : '不的中';
-  row.appendChild(title);
-
-  if (hitCombo) {
-    var comboRow = document.createElement('div'); comboRow.className = 'banner-combo-row';
-    var parts = hitCombo.split('-');
-    for (var j = 0; j < parts.length; j++) {
-      comboRow.appendChild(makeWakuBadge(Number(parts[j])));
-      if (j < parts.length - 1) {
-        var sep = document.createElement('span'); sep.className = 'ct-sep'; sep.textContent = '-';
-        comboRow.appendChild(sep);
-      }
-    }
-    row.appendChild(comboRow);
-  }
-
-  if (stratIsHit) {
-    if (hitOdds !== null && hitOdds !== undefined) {
-      var oddsEl = document.createElement('div'); oddsEl.className = 'banner-odds-txt';
-      oddsEl.textContent = Number(hitOdds).toFixed(1) + '倍';
-      row.appendChild(oddsEl);
-    }
-    if (hitPayout !== null && hitPayout !== undefined) {
-      var payEl = document.createElement('div'); payEl.className = 'banner-payout-txt';
-      payEl.textContent = Number(hitPayout).toLocaleString() + '円';
-      row.appendChild(payEl);
-    }
-  } else {
-    if (hitPayout !== null && hitPayout !== undefined) {
-      var missPayEl = document.createElement('div'); missPayEl.className = 'banner-win-payout';
-      missPayEl.textContent = Number(hitPayout).toLocaleString() + '円';
-      row.appendChild(missPayEl);
-    }
-  }
-
-  banner.appendChild(row);
-  return banner;
-}
+// 的中・不的中のバナー(makeBanner)と払戻の表示は race-result.js
 
 // ─── 締切後に作られた買い目(成績対象外)のバナー ───────────────
 // 結果と一致しても通常の「的中」表示にしない(strategy_detail.php が is_hit を立てず matched_result で返す)
@@ -369,10 +325,11 @@ function makeComboRow(item, maxOdds, isFinished) {
   }
 
   var oddsCell = document.createElement('div'); oddsCell.className = 'ct-col-odds';
-  if (item.odds !== null) {
+  var multiple = comboMultiple(item, isFinished);   // 結果の組は公式の払戻から
+  if (multiple !== null) {
     var oddsVal = document.createElement('span');
     oddsVal.className = 'ct-odds-val' + (isMax && !isHit ? ' ct-max' : '');
-    oddsVal.textContent = Number(item.odds).toFixed(1) + '倍';
+    oddsVal.textContent = Number(multiple).toFixed(1) + '倍';
     oddsCell.appendChild(oddsVal);
     if (isMax && !isHit) {
       var icon = document.createElement('span'); icon.className = 'ct-icon'; icon.innerHTML = '<i class="fa-solid fa-star" aria-hidden="true"></i>';
@@ -388,9 +345,10 @@ function makeComboRow(item, maxOdds, isFinished) {
   costCell.appendChild(costVal);
 
   var payoutCell = document.createElement('div'); payoutCell.className = 'ct-col-payout';
-  if (item.odds !== null) {
+  var payoutTxt = comboPayoutText(item, isFinished, true);
+  if (payoutTxt !== null) {
     var payoutVal = document.createElement('span'); payoutVal.className = 'ct-payout-val';
-    payoutVal.textContent = Math.floor(item.odds * 100).toLocaleString() + '円';
+    payoutVal.textContent = payoutTxt;
     payoutCell.appendChild(payoutVal);
   } else {
     var payoutNone = document.createElement('span'); payoutNone.className = 'ct-odds-none'; payoutNone.textContent = '-';
@@ -417,8 +375,6 @@ function makeComboRow(item, maxOdds, isFinished) {
 function renderStrategySection(strat, def, statRow, ctx) {
   var isFinished     = ctx ? ctx.isFinished     : false;
   var hitCombination = ctx ? ctx.hitCombination : null;
-  var hitOdds        = ctx ? ctx.hitOdds        : null;
-  var hitPayout      = ctx ? ctx.hitPayout      : null;
   var color          = def ? def.color : 'var(--sub)';
 
   var section = document.createElement('div'); section.className = 'strat-section';
@@ -483,7 +439,7 @@ function renderStrategySection(strat, def, statRow, ctx) {
   var combos = strat.combinations || [];
   if (!combos.length) {
     var empty = document.createElement('div'); empty.className = 'strat-empty';
-    empty.textContent = '買い目が生成されていません（予想画面を開くと生成されます）';
+    empty.textContent = noBetsText(ctx ? ctx.deadlinePassed : false);
     body.appendChild(empty);
     section.appendChild(body);
     return section;
@@ -494,7 +450,7 @@ function renderStrategySection(strat, def, statRow, ctx) {
     // 締切後に作られた買い目: 結果の前後にかかわらず「成績対象外」と表示し、的中バナーは出さない
     body.appendChild(makeUncountedBanner(strat, isFinished, hitCombination));
   } else if (isFinished) {
-    body.appendChild(makeBanner(strat.is_hit, hitCombination, hitOdds, hitPayout));
+    body.appendChild(makeBanner(strat, ctx, true));
   }
 
   // 最大オッズ
@@ -627,8 +583,9 @@ function renderSections(comboData, statsMap) {
     ctx = {
       isFinished:     comboData.is_finished     || false,
       hitCombination: comboData.hit_combination || null,
-      hitOdds:        comboData.hit_odds        || null,
-      hitPayout:      comboData.hit_payout      || null,
+      hits:           comboData.hits            || [],
+      payoutStatus:   comboData.payout_status   || null,
+      deadlinePassed: comboData.deadline_passed || false,
     };
     var strats = comboData.strategies || [];
     for (var i = 0; i < strats.length; i++) { comboMap[strats[i].strategy_type] = strats[i]; }

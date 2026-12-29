@@ -17,3 +17,11 @@ RewriteRule ^(docs|research)(/|$) - [F,L]
 
 # サーバーの 5xx・PHP エラーの記録(error_capture.php が書く。server_diag.php が API キー付きで読む)は公開しない(2026-12-15〜)
 RewriteRule ^logs(/|$) - [F,L]
+
+# .html は開くたびにサーバーに変わっていないか確かめさせる(2026-12-29〜)。
+# これが無いと、直したあとも、前に開いたブラウザが手元の古い画面を出し続けることがあった(login.html)。
+<IfModule mod_headers.c>
+<FilesMatch "\.html$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>

@@ -3,6 +3,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/model_switch.php';
 require_once __DIR__ . '/plan_access.php';
 require_once __DIR__ . '/model_explain_lib.php';
+require_once __DIR__ . '/explain_guard_lib.php';   // 1号艇以外を「インコース」と書いた文を出さない(2026-12-29〜)
 
 // 解説文のプロンプトの版。2 = 統計モデルの寄与(評価を上げた/下げた要因)を渡す版(2026-11-07〜)。
 // キャッシュ(explanation / explanation_personal)は同じ版のものだけ使い、古い版(旧 v1 のスコア内訳で
@@ -90,7 +91,7 @@ const EXPLAIN_GLOSSARY =
     . "・展示タイム: レース前の展示航走のタイム(秒。小さいほど速い)\n"
     . "・展示のスタート(ST): 展示でのスタートタイミング(秒。F はフライング)\n"
     . "・平均着順: 直近10走の着順の平均(小さいほど良い)\n"
-    . "・枠番・進入コース: 1号艇〜6号艇(1号艇がインコース)\n"
+    . "・枠番・進入コース: 1号艇〜6号艇(「インコース」「イン」は1号艇だけに使う。2〜6号艇の選手には決して使わない)\n"
     . "・級別: A1・A2・B1・B2(A1が最上位)\n\n";
 
 // プロンプト共通の説明(旧 v1 の「選手能力・コース補正・当日情報・気象」の配点は使わない)
@@ -104,8 +105,25 @@ const EXPLAIN_MODEL_NOTE =
     . "数値は1人の選手につき2つまで。スタートでの逆転・展開など、データにない予想は書かない。\n\n"
     . EXPLAIN_GLOSSARY;
 
+// 枠番 => 選手名、選手 => 枠番(解説文の確認用)
+function explain_race_names(PDO $pdo, int $race_id): array {
+    $st = $pdo->prepare('SELECT e.lane, e.player_id, pl.name FROM entries e JOIN players pl ON pl.id = e.player_id WHERE e.race_id = ?');
+    $st->execute([$race_id]);
+    $names = []; $lanes = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $names[(int)$r['lane']] = (string)$r['name'];
+        $lanes[(int)$r['player_id']] = (int)$r['lane'];
+    }
+    return [$names, $lanes];
+}
+
+// 確認で誤りが見つかったときに、作り直しのプロンプトへ足す指示
+const EXPLAIN_RETRY_NOTE = "\n\n【重要】前回の回答では、1号艇ではない選手を「インコース」と書く誤りがありました。"
+    . "「インコース」「イン」という言葉を使わずに書き直してください。";
+
 // ── Groq API呼び出し（共通） ──
-function call_groq(string $prompt): string {
+// $required = false(作り直し)のときは、失敗しても応答を終えずに null を返す(1回目の文から誤りを除いて使う)
+function call_groq(string $prompt, bool $required = true): ?string {
     $url = 'https://api.groq.com/openai/v1/chat/completions';
     $payload = json_encode([
         'model' => 'openai/gpt-oss-20b',
@@ -132,6 +150,10 @@ function call_groq(string $prompt): string {
     $curlError = curl_error($ch);
     curl_close($ch);
 
+    if (!$required && ($curlError || $httpCode !== 200)) {
+        error_log('Groq API 作り直しの失敗: ' . ($curlError ?: 'HTTP ' . $httpCode));
+        return null;
+    }
     if ($curlError) {
         error_log('Groq API通信エラー: ' . $curlError);
         json_response(['error' => 'Groq API通信エラー: ' . $curlError], 500);
@@ -147,10 +169,21 @@ function call_groq(string $prompt): string {
     $result = json_decode($response, true);
     $text = $result['choices'][0]['message']['content'] ?? null;
     if (!$text) {
+        if (!$required) return null;
         json_response(['error' => 'Groq APIから解説を取得できませんでした'], 500);
     }
     return $text;
 }
+
+// 選手別の解説の応答(JSON)を読む。読めなければ null
+function parse_personals(?string $text): ?array {
+    if ($text === null) return null;
+    // ```json ... ``` で囲まれている場合に対応
+    $d = json_decode(preg_match('/\[[\s\S]*\]/', $text, $m) ? $m[0] : $text, true);
+    return is_array($d) ? $d : null;
+}
+
+[$laneNames, $laneByPlayer] = explain_race_names($pdo, (int)$race_id);
 
 // ══════════════════════════════════════════
 // type=personal: 個別選手解説
@@ -179,7 +212,10 @@ if ($type === 'personal') {
                 'explanation' => $r['explanation_personal'],
             ];
         }
-        json_response(['personals' => $personals, 'cached' => true]);
+        // 保存済みの文も出す前に確かめる。誤りがあれば、下で作り直す
+        if (explain_guard_personals($personals, $laneNames, $laneByPlayer)['ok']) {
+            json_response(['personals' => $personals, 'cached' => true]);
+        }
     }
 
     $players = fetch_players($pdo, (int)$race_id, $display, $displayModel);
@@ -199,17 +235,24 @@ if ($type === 'personal') {
             . "【予想データ】\n"
             . json_encode($players, JSON_UNESCAPED_UNICODE);
 
-    $text = call_groq($prompt);
-
-    // JSONパース（```json ... ``` で囲まれている場合に対応）
-    $jsonText = $text;
-    if (preg_match('/\[[\s\S]*\]/', $text, $m)) {
-        $jsonText = $m[0];
-    }
-    $personals = json_decode($jsonText, true);
+    $personals = parse_personals(call_groq($prompt));
 
     if (!is_array($personals)) {
         json_response(['error' => 'Groq APIのレスポンスをパースできませんでした'], 500);
+    }
+
+    // 1号艇以外を「インコース」と書いた文が無いか確かめる。あれば1回だけ作り直し、それでも残る文は除く
+    $guard = explain_guard_personals($personals, $laneNames, $laneByPlayer);
+    $texts = array_filter(array_column($guard['personals'], 'explanation', 'player_id'));   // 誤った文を除いた残り
+    if (!$guard['ok']) {
+        $retry = parse_personals(call_groq($prompt . EXPLAIN_RETRY_NOTE, false));
+        if ($retry) $texts = array_filter(array_column(explain_guard_personals($retry, $laneNames, $laneByPlayer)['personals'], 'explanation', 'player_id')) + $texts;
+    }
+    $personals = [];
+    foreach ($players as $pl) {   // 文が残らなかった選手・応答に無い選手にも、前の(誤った)文を残さない
+        $pid = $pl['player_id'];
+        $personals[] = ['player_id' => $pid, 'explanation' => $texts[$pid]
+            ?? explain_fallback($pl['枠番'], $pl['選手名'], $pl['予測順位'])];
     }
 
     // DB保存
@@ -253,7 +296,8 @@ if (!$row) {
     json_response(['error' => '予想データが見つかりません'], 404);
 }
 
-if ($row['explanation'] !== null && (int)$row['explanation_ver'] === EXPLAIN_PROMPT_VERSION) {
+if ($row['explanation'] !== null && (int)$row['explanation_ver'] === EXPLAIN_PROMPT_VERSION
+    && explain_guard($row['explanation'], $laneNames)['ok']) {   // 保存済みの文も出す前に確かめる。誤りがあれば作り直す
     json_response(['explanation' => $row['explanation'], 'cached' => true]);
 }
 
@@ -272,7 +316,7 @@ $prompt = "ボートレースの予想結果を以下に示します。\n"
         . "・確率の数字は使わず、高い・低い・優位・不利などの表現を使う\n"
         . "・選手名+「選手」と呼ぶ\n"
         . "・選手名の間にスペースは入れない（例: 菊地敬介選手）\n"
-        . "・ボートレース用語を使う（インコース・アウトコース・スタートタイミング等）\n"
+        . "・ボートレース用語を使う（スタートタイミング・展示タイム等。「インコース」は1号艇の選手だけに使う）\n"
         . "・「〜でしょう」「〜可能です」など曖昧な表現を避ける\n"
         . "・1位の理由を1文、注目選手を1文、計2文程度でまとめる\n"
         . "・「ボートレース解説者として」「予想結果を分析すると」などの導入文は不要\n"
@@ -281,6 +325,14 @@ $prompt = "ボートレースの予想結果を以下に示します。\n"
         . json_encode($players, JSON_UNESCAPED_UNICODE);
 
 $text = call_groq($prompt);
+
+// 1号艇以外を「インコース」と書いた文が無いか確かめる。あれば1回だけ作り直し、それでも残る文は除く
+$guard = explain_guard($text, $laneNames);
+if (!$guard['ok']) {
+    $retry = call_groq($prompt . EXPLAIN_RETRY_NOTE, false);
+    if ($retry !== null) $guard = explain_guard($retry, $laneNames);
+}
+$text = $guard['text'] !== '' ? $guard['text'] : explain_fallback($players[0]['枠番'], $players[0]['選手名'], $players[0]['予測順位']);
 
 $stmt = $pdo->prepare("UPDATE {$expTable} SET explanation = ?, explanation_ver = ? WHERE race_id = ?");
 $stmt->execute([$text, EXPLAIN_PROMPT_VERSION, (int)$race_id]);
