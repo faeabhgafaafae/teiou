@@ -93,5 +93,8 @@ if (($_GET['detail'] ?? '') === '1') {
                    'reason' => $reason, 'balance_without_odds' => $r['balance_without_odds']];
     }
     $out['late_races'] = $late;
+    // その日の締切時刻の変更の記録(締切の変更・中止で「締切後に生成」に見えるレースを確かめるため。2026-12-29〜)
+    require_once __DIR__ . '/schedule_sync_lib.php';
+    try { $out['schedule_changes'] = schedule_sync_changes($pdo, $date, $date); } catch (PDOException $e) { $out['schedule_changes'] = null; }
 }
 json_response($out);
