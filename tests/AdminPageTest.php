@@ -24,6 +24,14 @@ final class AdminPageTest extends TestCase
         $this->assertLessThan(strpos($s, '<nav class="toc"'), strpos($s, 'id="sec-now"'), '「いまの状態」がページの一番上');
     }
 
+    public function test_waiting_jobs_are_shown_as_waiting(): void
+    {
+        $src = str_replace("\r\n", "\n", file_get_contents(__DIR__ . '/../admin.php'));
+        $this->assertStringContainsString("return status === 'pending' || status === 'waiting' || status === 'requested';", $src);
+        $this->assertStringContainsString("if (isWaiting(status)) return '<span class=\"job-badge waiting\">待機中</span>';", $src);
+        $this->assertStringContainsString("var t = isWaiting(r.status) ? '待機中' :", $src);
+    }
+
     public function test_strategy_names_do_not_wrap(): void
     {
         $s = $this->src();
