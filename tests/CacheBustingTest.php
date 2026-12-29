@@ -58,8 +58,11 @@ final class CacheBustingTest extends TestCase
         foreach (['ai-predict.php', 'strategy.php'] as $f) {
             $s = file_get_contents($this->root() . '/' . $f);
             $this->assertStringNotContainsString("'的中！'", $s, "$f: 小ラベルの「的中！」は出さない");
-            $this->assertStringContainsString("title.textContent = stratIsHit ? '的中' : '不的中';", $s);
+            $this->assertStringContainsString('makeBanner(strat, ctx,', $s, "$f: バナーは race-result.js(2026-12-29〜)");
         }
+        $js = file_get_contents($this->root() . '/race-result.js');
+        $this->assertStringNotContainsString("'的中！'", $js);
+        $this->assertStringContainsString("isHit ? '的中' : '不的中'", $js);
         foreach (['analysis.php', 'mypage.php', 'sidebar.php'] as $f) {
             $this->assertDoesNotMatchRegularExpression('/>[^<>;=]*(PREMIUM|STANDARD)[^<>;=]*</', file_get_contents($this->root() . '/' . $f), "$f: プラン名を大文字で出さない");
         }

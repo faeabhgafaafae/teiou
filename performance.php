@@ -262,7 +262,7 @@ async function loadSummary() {
       name.textContent = s.strategy_type;
       card.appendChild(name);
       var rows = [
-        ['対象レース数', s.total_races + '件'],
+        ['対象レース数', s.total_races.toLocaleString() + '件'],
         ['的中率', s.hit_rate.toFixed(1) + '%'],
         ['投資額', s.total_cost.toLocaleString() + '円'],
         ['払戻額', s.total_payout.toLocaleString() + '円'],
@@ -481,7 +481,7 @@ async function loadCompare() {
 
     var tbody = document.createElement('tbody');
     var metricRows = [
-      ['対象レース数', function(s) { return s.total_races + '件'; }],
+      ['対象レース数', function(s) { return s.total_races.toLocaleString() + '件'; }],
       ['的中率', function(s) { return s.hit_rate.toFixed(1) + '%'; }],
       ['投資額', function(s) { return s.total_cost.toLocaleString() + '円'; }],
       ['払戻額', function(s) { return s.total_payout.toLocaleString() + '円'; }],
