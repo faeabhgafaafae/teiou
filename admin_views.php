@@ -10,6 +10,7 @@
  */
 require_once __DIR__ . '/model_status_lib.php';
 require_once __DIR__ . '/data_quality.php';
+require_once __DIR__ . '/model_switch.php';   // model_label(モデルの名前を日本語で出す)
 
 // ── 出力の切り替え ───────────────────────────────────────────────────
 
@@ -77,6 +78,8 @@ table.av tr.alert td { background: var(--minus-weak); }
 .av-badge.v2 { background: var(--gold-weak); color: var(--gold); }
 .av-note { font-size: 12px; color: var(--sub); line-height: 1.6; margin-top: 6px; }
 .av-warn { font-size: 12px; color: var(--gold); background: var(--gold-weak); border: 1px solid var(--gold); border-radius: 4px; padding: 8px 12px; margin: 8px 0; line-height: 1.6; }
+details.av-more { margin: 4px 0 14px; }
+details.av-more > summary { font-size: 12px; color: var(--navy); cursor: pointer; }
 .av-good { color: var(--navy); font-weight: 700; }
 .av-bad { color: var(--minus); font-weight: 700; }
 .av-tabs a { display: inline-block; font-size: 12px; margin: 0 6px 6px 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; color: var(--navy); background: var(--surface); }
@@ -134,7 +137,7 @@ function av_diff($v): string {
 }
 function av_badge(string $model): string {
     $cls = in_array($model, ['v3w', 'v2'], true) ? $model : '';
-    return '<span class="av-badge ' . $cls . '">' . av_e($model === 'NULL' ? '記録なし' : $model) . '</span>';
+    return '<span class="av-badge ' . $cls . '">' . av_e(model_label($model)) . '</span>';
 }
 /** 'Y-m-d H:i:s' → 'm/d H:i' */
 function av_time($ts): string { return $ts ? date('m/d H:i', strtotime($ts)) : '-'; }
@@ -498,14 +501,14 @@ function av_shadow_rows(array $t, ?array $eq = null): array {
     };
     $rows = [
         ['本番 v3w', av_int($p['races']), av_pct($p['top1']), av_pct($p['hit']), av_pct($p['roi']), av_num($p['ll'], 4)],
-        ['影 較正済み v3w(案A)', av_int($s['races']), av_pct($s['top1']), av_pct($s['hit']), av_pct($s['roi']), av_num($s['ll'], 4)],
+        ['影 補正版 v3w(確率比例)', av_int($s['races']), av_pct($s['top1']), av_pct($s['hit']), av_pct($s['roi']), av_num($s['ll'], 4)],
         ['class' => 'total', 'cells' => ['差(影 − 本番)', '', $d($s['top1'], $p['top1']), $d($s['hit'], $p['hit']),
                                           $d($s['roi'], $p['roi']), $d($s['ll'], $p['ll'], 4, '')]],
     ];
-    // 均等配分案(v3w_cal_a_eq。§5 追記2)。差はこの案と同じレースの本番と比べる
+    // 均等配分案(v3w_cal_a_eq)。差はこの案と同じレースの本番と比べる
     if ($eq !== null) {
         $ep = $eq['prod']; $es = $eq['shadow'];
-        $rows[] = ['影 均等配分(v3w_cal_a_eq)', av_int($es['races']), av_pct($es['top1']), av_pct($es['hit']), av_pct($es['roi']), av_num($es['ll'], 4)];
+        $rows[] = ['影 補正版 v3w(均等配分)', av_int($es['races']), av_pct($es['top1']), av_pct($es['hit']), av_pct($es['roi']), av_num($es['ll'], 4)];
         $rows[] = ['class' => 'total', 'cells' => ['差(均等配分 − 本番)', '', $d($es['top1'], $ep['top1']), $d($es['hit'], $ep['hit']),
                                                    $d($es['roi'], $ep['roi']), $d($es['ll'], $ep['ll'], 4, '')]];
     }
@@ -539,36 +542,37 @@ function av_shadow_ref_cells(array $p, array $s): array {
 }
 const AV_SHADOW_REF_COLS = [['参考: 平均オッズ 本番'], ['参考: 平均オッズ 影'], ['参考: 最多の1点の割合 本番'], ['参考: 最多の1点の割合 影'],
                             ['参考: 的中時の払戻倍率 本番'], ['参考: 的中時の払戻倍率 影']];
-const AV_SHADOW_REF_NOTE = '参考の列は判定(§5)には使わない。平均オッズ = 賭け金で重みをつけた買い目のオッズの平均(odds_3t)/ 最多の1点の割合 = 1レースの賭け金のうち一番多く賭けた1点が占める割合の平均 / 的中時の払戻倍率 = 的中したレースの払戻 ÷ そのレースの賭け金の平均。';
+const AV_SHADOW_REF_NOTE = '参考の列は判定には使わない。平均オッズ = 賭け金で重みをつけた買い目のオッズの平均/ 最多の1点の割合 = 1レースの賭け金のうち一番多く賭けた1点が占める割合の平均 / 的中時の払戻倍率 = 的中したレースの払戻 ÷ そのレースの賭け金の平均。';
 const AV_SHADOW_STRAT_COLS = [['戦略', 'l'], ['レース数'], ['的中率 本番'], ['的中率 影'], ['的中率 差'], ['回収率 本番'], ['回収率 影'], ['回収率 差'],
                               ['参考: 平均オッズ 本番'], ['参考: 平均オッズ 影'], ['参考: 最多の1点の割合 本番'], ['参考: 最多の1点の割合 影'],
                               ['参考: 的中時の払戻倍率 本番'], ['参考: 的中時の払戻倍率 影']];
 
-/** 切り替えの判定(shadow_judge() の1期間)の行と、見出し用の一文 */
-function av_shadow_judge_rows(array $j): array {
+/** 切り替えの判定(shadow_judge() の1期間)の行。$ichigeki_only = 一撃重視だけの判定(2回目)に使う条件だけ */
+function av_shadow_judge_rows(array $j, bool $ichigeki_only = false): array {
     $f = function ($v, int $dec, string $unit) { return $v === null ? '-' : av_e(sprintf('%+.' . $dec . 'f', $v) . $unit); };
     $ci = function ($m, int $dec, string $unit) use ($f) { return $m['lo'] === null ? '-' : $f($m['lo'], $dec, $unit) . ' 〜 ' . $f($m['hi'], $dec, $unit); };
     $ok = function ($v) { return $v === null ? '-' : ($v ? '満たす' : '満たさない'); };
     $m = $j['metrics'];
     $rows = [
-        [av_e('a. 1着確率の log loss(小さいほど良い)'), $f($m['ll']['point'], 4, ''), $ci($m['ll'], 4, ''), av_e('差 < 0 かつ区間の上端 < 0'), $ok($j['conditions']['a'])],
-        ['b. 的中特化の的中率', $f($m['hit']['point'], 1, 'pt'), $ci($m['hit'], 1, 'pt'), av_e('差 > 0 かつ区間の下端 > 0'), $ok($j['conditions']['b'])],
+        [av_e('1着確率の正確さ(log loss。小さいほど良い)'), $f($m['ll']['point'], 4, ''), $ci($m['ll'], 4, ''), av_e('差 < 0 かつ区間の上端 < 0'), $ok($j['conditions']['a'])],
+        ['的中特化の的中率', $f($m['hit']['point'], 1, 'pt'), $ci($m['hit'], 1, 'pt'), av_e('差 > 0 かつ区間の下端 > 0'), $ok($j['conditions']['b'])],
     ];
-    foreach (SHADOW_STRATEGIES as $i => $t) {
+    if ($ichigeki_only) $rows = [$rows[0]];
+    foreach ($ichigeki_only ? [] : SHADOW_STRATEGIES as $t) {
         $x = $m['roi.' . $t];
         $pass = $j['roi_pass'][$t] ?? null;
-        $rows[] = [($i === 0 ? 'c. ' : '　 ') . av_e($t) . 'の回収率', $f($x['point'], 1, 'pt'), $ci($x, 1, 'pt') . '(参考)',
+        $rows[] = [av_e($t) . 'の回収率', $f($x['point'], 1, 'pt'), $ci($x, 1, 'pt') . '(参考)',
                    av_e('点推定 ≥ ' . sprintf('%+.1f', SHADOW_JUDGE_ROI_MIN) . 'pt'), $ok($pass)];
     }
-    // 一撃重視(§5 追記。他の3戦略とは別の判定。本番は v2)
+    // 一撃重視(他の3戦略とは別の判定。本番は v2)
     $x = $m['roi.' . SHADOW_ICHIGEKI] ?? ['point' => null, 'lo' => null, 'hi' => null];
-    $rows[] = [av_e('追記. 一撃重視の回収率(影 − 本番 v2)'), $f($x['point'], 1, 'pt'), $ci($x, 1, 'pt'),
-               av_e('条件 a を満たし、かつ点推定 ≥ ' . sprintf('%+.1f', SHADOW_JUDGE_ROI_MIN) . 'pt'), $ok($j['ichigeki_met'] ?? null)];
+    $rows[] = [av_e('一撃重視の回収率(影 − 本番 v2)'), $f($x['point'], 1, 'pt'), $ci($x, 1, 'pt'),
+               av_e('1着確率の正確さの条件を満たし、かつ点推定 ≥ ' . sprintf('%+.1f', SHADOW_JUDGE_ROI_MIN) . 'pt'), $ok($j['ichigeki_met'] ?? null)];
     return $rows;
 }
 const AV_SHADOW_JUDGE_COLS = [['条件', 'l'], ['差(影 − 本番)'], ['95%区間(日単位ブートストラップ)'], ['基準', 'l'], ['判定']];
 
-function av_shadow_judge_title(array $j): string {
+function av_shadow_judge_title(array $j, bool $ichigeki_only = false): string {
     $t = (isset($j['model']) ? (SHADOW_MODEL_LABELS[$j['model']] ?? $j['model']) . ' ' : '') . $j['from'] . '〜' . $j['to'];
     if (empty($j['started'])) return $t . ': 未開始';
     $state = $j['final'] ? '期間終了' : '途中経過(判定は期間終了後)';
@@ -577,10 +581,10 @@ function av_shadow_judge_title(array $j): string {
     $im = $j['ichigeki_met'] ?? null;
     $ri = $im === null ? '判定できない' : ($im ? 'この案に切り替えられる' : 'v2 のまま');
     return $t . '(' . $state . '): 使った日 ' . count($j['days_used']) . '/' . $j['n_days'] . '日・' . number_format($j['races']) . 'R' . $ex
-        . ' — 3戦略: ' . $res . ' / 一撃重視: ' . $ri;
+        . ' — ' . ($ichigeki_only ? '' : '3戦略: ' . $res . ' / ') . '一撃重視: ' . $ri;
 }
 
-/** 公式の払戻金で比べたときに外したレース・返還の印が未取込みの日(§5 追記3) */
+/** 公式の払戻金で比べたときに外したレース・返還の印が未取込みの日 */
 function av_shadow_payout_note(array $r): string {
     $t = '';
     if (!empty($r['excluded_no_official_payout'])) $t .= ' 公式の3連単の払戻が無く比較から外したレース: ' . (int)$r['excluded_no_official_payout'] . 'R。';
@@ -588,37 +592,46 @@ function av_shadow_payout_note(array $r): string {
     return $t;
 }
 
-/** 案の選択(§5 追記2)の一文。$c = shadow_judge_choose() の結果 */
+/** 案の選択の一文。$c = shadow_judge_choose() の結果 */
 function av_shadow_choice_text(array $c, bool $final): string {
     $name = fn($m) => $m === null ? '本番のまま' : (SHADOW_MODEL_LABELS[$m] ?? $m) . ' に切り替え';
     return ($final ? '' : '(途中経過・参考)') . '案の選択: 3戦略 → ' . $name($c['three']) . ' / 一撃重視 → ' . $name($c['ichigeki'])
         . '(両方が条件を満たしたら回収率の点推定が高い方)';
 }
 
-function av_view_shadow_status(array $d): string {
-    $r = $d['shadow'];
-    $out = '<p class="av-desc">影運用の開始: ' . av_e($r['started_at'] ?? '未開始') . '(モデル名 ' . av_e($r['model'])
-        . ')。本番の的中特化と影運用の両方が締切前に作られ、結果が確定したレースだけを比べます。'
-        . '賭け金はどちらも本番と同じ関数の配分。払戻は本番・影とも公式の払戻金(3連単)× 賭け金 ÷ 100 で計算し直す(同着・返還も公式どおり。§5 追記3)。log loss は小さいほど良い。'
-        . av_e(av_shadow_payout_note($r)) . '</p>';
-    $out .= av_section('期間合計', '数日〜数週間の差は誤差の範囲です(実験では4日分で 1着率 ±5pt・回収率 ±19pt 程度の幅)。',
-        av_table(AV_SHADOW_COLS, av_shadow_rows($r['total'], $d['shadow_eq']['total'] ?? null)));
-    if (isset($r['total']['strategies'])) {
-        $out .= av_section('戦略別(期間合計)', 'v3w を使う3戦略と一撃重視(本番は v2)。戦略ごとに、本番と影の両方の買い目が締切前に作られ結果が確定したレースで比べます。影運用のバランス・絞り込みは 2026-12-05 14時台から、一撃重視は 12-05 夜から。',
-            av_table(AV_SHADOW_STRAT_COLS, av_shadow_strat_rows($r['total']['strategies'], $d['shadow_eq']['total']['strategies'] ?? null))
-            . '<p class="av-desc">' . av_e(AV_SHADOW_REF_NOTE . '「均等配分」の行は v3w_cal_a_eq(買い目は同じで、賭け金を各点に均等。2026-12-06〜)。') . '</p>');
+/** 判定前の期間の表: 期間・集まったレース数・判定日だけ(成績・差・判定の途中経過は出さない)。$plans = admin_judge_plans() の done でないものに races・days を足したもの */
+function av_shadow_pending_table(array $plans): string {
+    return av_table([['判定', 'l'], ['対象の期間'], ['集まったレース'], ['判定日']], array_map(fn($p) => [
+        av_e($p['title']), av_e(av_md($p['from']) . '〜' . av_md($p['to'])),
+        $p['races'] === null ? '-' : av_int($p['races']) . 'R(' . av_int($p['days']) . '日分)', av_e(av_md($p['judge_on']) . ' 以降')], $plans));
+}
+/** 'Y-m-d' → 'n/j' */
+function av_md(string $date): string { return date('n/j', strtotime($date)); }
+
+/** 1回目の判定(12-06〜12-19)の比べた成績と判定の表。$r = admin_judge_result('first') */
+function av_shadow_first_tables(array $r): string {
+    $h = av_section('比べた成績(期間合計)', '本番と影の両方が締切前に作られ、結果が確定した同じレースだけで比べた。払戻は公式の払戻金(同着・返還も公式どおり)。' . av_shadow_payout_note($r['report']),
+        av_table(AV_SHADOW_COLS, av_shadow_rows($r['report']['total'], $r['report_eq']['total'] ?? null)));
+    if (isset($r['report']['total']['strategies'])) {
+        $h .= av_section('戦略別(期間合計)', '戦略ごとに、本番と影の両方の買い目がそろったレースで比べた。' . AV_SHADOW_REF_NOTE,
+            av_table(AV_SHADOW_STRAT_COLS, av_shadow_strat_rows($r['report']['total']['strategies'], $r['report_eq']['total']['strategies'] ?? null)));
     }
-    foreach ($d['judge'] ?? [] as $i => $j) {
-        $out .= av_section('切り替えの判定 ' . av_shadow_judge_title($j),
-            '条件は 2026-12-05 に結果を見る前に固定(docs/shadow_v3w_cal_20261205.md §5・§5 追記・§5 追記2)。全部満たせば切り替え。1回目で満たさなければ2回目の期間だけで同じ条件をもう1回見る。',
-            empty($j['started']) ? '' : av_table(AV_SHADOW_JUDGE_COLS, av_shadow_judge_rows($j)));
-        $je = $d['judge_eq'][$i] ?? null;
-        if ($je !== null && !empty($je['started'])) {
-            $out .= av_section('切り替えの判定 ' . av_shadow_judge_title($je), 'a・b は確率比例と同じ値(買い目と確率が同じため)。違うのは回収率だけ。',
-                av_table(AV_SHADOW_JUDGE_COLS, av_shadow_judge_rows($je))
-                . '<p class="av-desc"><b>' . av_e(av_shadow_choice_text(shadow_judge_choose($j, $je), !empty($j['final']))) . '</b></p>');
-        }
+    return $h . av_shadow_judge_tables($r);
+}
+
+/** 期間が終わった判定(shadow_judge)の表。2つの案と、案の選択 */
+function av_shadow_judge_tables(array $r, bool $ichigeki_only = false): string {
+    $h = '';
+    foreach ([$r['j'], $r['je']] as $j) {
+        $h .= av_section('判定 ' . av_shadow_judge_title($j, $ichigeki_only), '条件は 12/5 に、結果を見る前に決めたもの。',
+            empty($j['started']) ? '' : av_table(AV_SHADOW_JUDGE_COLS, av_shadow_judge_rows($j, $ichigeki_only)));
     }
+    return $h . ($ichigeki_only ? '' : '<p class="av-desc"><b>' . av_e(av_shadow_choice_text($r['choice'], true)) . '</b></p>');
+}
+
+/** 日別・日別×戦略別の表(期間が終わった1回目だけ) */
+function av_shadow_daily_tables(array $r, ?array $eq): string {
+    $out = '';
     $rows = [];
     foreach ($r['daily'] as $date => $t) {
         $p = $t['prod']; $s = $t['shadow'];
@@ -635,7 +648,7 @@ function av_view_shadow_status(array $d): string {
             $p = $x['prod']; $s = $x['shadow'];
             $rows[] = array_merge([av_e($date), av_e($type === SHADOW_ICHIGEKI ? $type . '(本番は v2)' : $type), av_int($x['races']),
                 av_pct($p['hit']), av_pct($s['hit']), av_pct($p['roi']), av_pct($s['roi'])], av_shadow_ref_cells($p, $s));
-            $y = $d['shadow_eq']['daily'][$date]['strategies'][$type] ?? null;
+            $y = $eq['daily'][$date]['strategies'][$type] ?? null;
             if ($y !== null && $y['races']) {
                 $rows[] = array_merge([av_e($date), av_e(($type === SHADOW_ICHIGEKI ? $type . '(本番は v2)' : $type) . ' 均等配分'), av_int($y['races']),
                     av_pct($y['prod']['hit']), av_pct($y['shadow']['hit']), av_pct($y['prod']['roi']), av_pct($y['shadow']['roi'])],
@@ -645,11 +658,26 @@ function av_view_shadow_status(array $d): string {
     }
     $out .= av_section('日別・戦略別', AV_SHADOW_REF_NOTE, av_table(array_merge([['日付', 'l'], ['戦略', 'l'], ['レース数'],
         ['的中率 本番'], ['的中率 影'], ['回収率 本番'], ['回収率 影']], AV_SHADOW_REF_COLS), $rows, true));
+    return $out;
+}
 
-    if (isset($d['blend']) && function_exists('av_view_shadow_blend')) $out .= av_view_shadow_blend($d['blend']);
+function av_view_shadow_status(array $d): string {
+    $out = '';
+    $pending = array_values(array_filter($d['plans'], fn($p) => !$p['done']));
+    if ($pending) {
+        $out .= av_section('これからの判定', '判定日までは、的中率・回収率・差・判定の途中経過を計算も表示もしない。', av_shadow_pending_table($pending));
+    }
+    foreach ($d['plans'] as $p) {
+        if (!$p['done']) continue;
+        $out .= av_section('結果: ' . $p['title'] . '(' . av_md($p['from']) . '〜' . av_md($p['to']) . ')', '', '<p class="av-desc"><b>' . av_e($p['text']) . '</b></p>');
+        $r = $p['data'];
+        $body = $p['key'] === 'first' ? av_shadow_first_tables($r) . av_shadow_daily_tables($r['report'], $r['report_eq'])
+              : ($p['key'] === 'ichigeki' ? av_shadow_judge_tables($r, true) : av_view_shadow_blend($r));
+        $out .= '<details class="av-more"><summary>詳しく(比べた成績と判定の表)</summary>' . $body . '</details>';
+    }
     $rows = [];
     foreach ($d['odds_snapshots_daily'] as $date => $c) {
-        $sv = $r['saved'][$date] ?? null;
+        $sv = $d['saved'][$date] ?? null;
         $rows[] = [av_e($date), av_int($c['races']), av_int($c['pred']), av_int($c['pred_with_odds']), av_int($c['last']), av_int($c['last_120']),
                    $sv ? av_int($sv['saved']) : '-', $sv ? av_int($sv['pre_deadline']) : '-', $sv ? av_int($sv['with_strategies'] ?? 0) : '-'];
     }

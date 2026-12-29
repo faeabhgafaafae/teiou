@@ -1,31 +1,21 @@
 <?php
 /**
- * admin.php  管理画面トップ(ステータスダッシュボード+ツールリンク一覧)
+ * admin.php  管理画面トップ
  *
- * 2026-09-14: リンク一覧のみ→ダッシュボード化。
- *   1. 本日のデータ取得状況(races/entries/odds_updated_atの軽量集計のみ)
- *   2. ジョブ実行状況(GitHub Actions API・公開リポジトリのため未認証。
- *      ページ表示をブロックしないようクライアント側fetchで遅延取得)
- *   3. モデル運用状況(2026-10-08: v3wシャドウ進捗から置き換え)
- *      参照モデル(model_switch.php)・切り替え履歴(設計メモへのリンク付き)と、v3w 本番化以降の
- *      v3w / v2(並行保存)/ 1号艇決め打ちの1着的中率。集計は model_status_lib.php
- *      (model_switch_status.php と共用)。2026-11-05: 次回再集計のカウントダウンを撤去
- *   3b. 戦略ロジック(2026-11-05 追加): 各戦略の現行の買い目ロジック(generate_strategies.php の定数から表示)と、
- *      本日分の買い目点数(ms_strategy_points。model_switch_status.php の strategy_points と同じ)
- *   4. 4戦略の直近7日成績 vs 全期間(7日分は model_ref 別)
- *   5. データ品質の注意(data_quality.php。公開ページの注記は PUBLIC_SHOW_DATA_NOTES で非表示にしているが、ここは常に全件表示)
+ * 1. いまの状態(2026-12-29〜。要対応・今使っている方式・次の判定の予定と終わった判定の結果)
+ * 2. 本日のデータ取得(展示・オッズの取得率は締切を過ぎたレースだけ) / ジョブの実行状況(GitHub Actions API・画面側で取得)
+ * 3. モデル運用(参照モデル・切り替え履歴・1着的中率) / 影運用(判定前の期間は成績を出さない) / 戦略ロジック
+ * 4. 直近7日と全期間の成績(成績・回収率ページと同じ replay_cv_rows)
+ * 5. データ品質・毎時ヘルスチェック / 管理ツール
+ * データは admin_status_lib.php の admin_page_data。重い集計は置いた結果を使う(毎時 admin_refresh.php が計算し直す)。
  * WAF 制約: CSS はページ内 <style> のみ、JS はテンプレートリテラル(バッククォート)を使わない。
  */
+$page_t0 = microtime(true);
 require_once __DIR__ . '/auth.php';
-require_once __DIR__ . '/db_retry.php';   // DB の接続が断られたら繋ぎ直す(2026-12-15〜)
-require_once __DIR__ . '/model_switch.php';
-require_once __DIR__ . '/model_status_lib.php';
 require_once __DIR__ . '/data_quality.php';
 require_once __DIR__ . '/generate_strategies.php';  // 戦略ロジックの定数(TOKKA_POINTS 等)の表示用。関数定義のみ
-require_once __DIR__ . '/health_lib.php';           // 毎時ヘルスチェックの記録(healthcheck.py)
-require_once __DIR__ . '/day_completeness_lib.php'; // 日ごとのデータのそろい具合(2026-12-06〜)
-require_once __DIR__ . '/shadow_cal_lib.php';       // 較正済み v3w の影運用(2026-12-05〜)
-require_once __DIR__ . '/admin_views.php';           // 影運用の比較表(av_shadow_rows)
+require_once __DIR__ . '/admin_status_lib.php';     // 管理画面のデータ
+require_once __DIR__ . '/admin_views.php';          // 影運用の表(av_shadow_first_tables など)
 $user = current_user();
 if (!$user || !$user['is_admin']) {
     http_response_code(403);
@@ -33,87 +23,28 @@ if (!$user || !$user['is_admin']) {
     exit;
 }
 
-$today = date('Y-m-d');
-$from7 = date('Y-m-d', strtotime('-6 days'));
+session_write_close();   // 集計のあいだ、同じ人の別の画面を待たせない
+$now   = (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s');
+$today = substr($now, 0, 10);
 
-// データ品質欄の対象期間の起点(成績データの開始日)
-const ADMIN_DATA_FROM = '2026-06-29';
+// ヘルスチェックの項目の名前
+$HC_NAMES  = ['racelist' => '出走表', 'odds' => 'オッズ', 'strategies' => '買い目', 'results' => '成績・買い目', 'schedule' => '締切時刻', 'completeness' => 'データのそろい具合', 'blocked' => '公式サイトの403で止まった回'];
+$HC_STATUS = ['ok' => '正常', 'retrying' => '自動再実行中', 'alert' => '要対応', 'pending' => '判定前'];
 
 $db_error = null;
-$data = [
-    'races' => 0, 'venues' => 0,
-    'exhibit_total' => 0, 'exhibit_filled' => 0,
-    'odds_races' => 0, 'before_last' => null, 'odds_last' => null,
-    'top1_daily' => [], 'strat_7d' => [], 'strat_all' => [], 'strat_points' => [], 'strat_timing' => [],
-    'health' => [], 'hc_stale' => null, 'completeness' => [], 'shadow' => null, 'shadow_judge' => [], 'shadow_eq' => null, 'shadow_judge_eq' => [],
-];
-
+$data = null;
 try {
-    $pdo = teiou_pdo("mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=utf8mb4", DB_USER, DB_PASS,
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-
-    // ── 1. 本日のデータ取得状況(すべてrace単位の軽量集計) ──────────────
-    $stmt = $pdo->prepare("
-        SELECT COUNT(*) AS races, COUNT(DISTINCT venue) AS venues,
-               SUM(odds_updated_at IS NOT NULL) AS odds_races,
-               MAX(before_updated_at) AS before_last,
-               MAX(odds_updated_at)   AS odds_last
-        FROM races WHERE date = ?");
-    $stmt->execute([$today]);
-    $r = $stmt->fetch();
-    $data['races']       = (int)$r['races'];
-    $data['venues']      = (int)$r['venues'];
-    $data['odds_races']  = (int)$r['odds_races'];
-    $data['before_last'] = $r['before_last'];
-    $data['odds_last']   = $r['odds_last'];
-
-    $stmt = $pdo->prepare("
-        SELECT COUNT(*) AS total, SUM(e.exhibit_time IS NOT NULL) AS filled
-        FROM entries e JOIN races r ON r.id = e.race_id
-        WHERE r.date = ?");
-    $stmt->execute([$today]);
-    $r = $stmt->fetch();
-    $data['exhibit_total']  = (int)$r['total'];
-    $data['exhibit_filled'] = (int)$r['filled'];
-
-    // ── 3. モデル運用状況: 保存済み予測の1着的中(model_status_lib.php) ────────
-    $data['top1_daily'] = ms_top1_daily($pdo, V3W_PRODUCTION_FROM, $today);
-
-    // ── 5a. 毎時ヘルスチェックの記録(直近3日。health_lib.php) ────────
-    $data['health'] = hc_list($pdo, date('Y-m-d', strtotime('-3 days')));
-    $data['hc_stale'] = hc_stale(hc_last_recorded($pdo), (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s'));   // 一番上に出す(2026-12-14〜)
-    // ── 5a'. 日ごとのデータのそろい具合(成績データの開始日〜本日。day_completeness_lib.php) ────────
-    $data['completeness'] = dc_days($pdo, ADMIN_DATA_FROM, $today, $today);
-
-    // ── 5b. データ品質: 買い目の初回生成時刻と締切の比較(model_status_lib.php) ────────
-    $data['strat_timing'] = ms_strategy_timing($pdo, ADMIN_DATA_FROM, $today);
-
-    // ── 3b. 戦略ロジック: 本日分の買い目点数(model_status_lib.php) ────────
-    $data['strat_points'] = ms_strategy_points($pdo, $today, $today)[$today] ?? [];
-
-    // ── 4. 4戦略の直近7日(model_ref 別。model_status_lib.php)vs 全期間 ────────
-    // ── 3c. 較正済み v3w(案A)の影運用 vs 本番(shadow_cal_lib.php。2026-12-05〜) ────────
-    $data['shadow'] = shadow_report($pdo, SHADOW_CAL_FROM, $today);
-    $data['shadow_judge'] = shadow_judge($pdo, $today);   // 切り替えの判定(docs/shadow_v3w_cal_20261205.md §5)
-    // 均等配分案(v3w_cal_a_eq。§5 追記2)
-    $data['shadow_eq'] = shadow_report($pdo, SHADOW_CAL_FROM, $today, SHADOW_CAL_EQ_MODEL);
-    $data['shadow_judge_eq'] = shadow_judge($pdo, $today, SHADOW_CAL_EQ_MODEL);
-
-    $data['strat_7d'] = ms_sum_strategy_results(ms_strategy_results($pdo, $from7, $today));
-    $stmt = $pdo->query("
-        SELECT s.strategy_type,
-               COUNT(sr.id) AS races, COALESCE(SUM(sr.is_hit),0) AS hits,
-               COALESCE(SUM(sr.cost),0) AS cost, COALESCE(SUM(sr.payout),0) AS payout
-        FROM strategy_results sr
-        JOIN strategies s ON s.id = sr.strategy_id
-        WHERE 1=1" . pre_deadline_sql('sr') . "
-        GROUP BY s.strategy_type");
-    foreach ($stmt->fetchAll() as $row) {
-        $data['strat_all'][$row['strategy_type']] = $row;
-    }
+    $data = admin_page_data(get_db(), $now);
 } catch (Exception $e) {
     $db_error = $e->getMessage();
 }
+if ($data === null) {   // 集計できないときも画面は出す(要対応に理由を出す)
+    $data = ['today' => ['races' => 0, 'venues' => 0, 'closed' => 0, 'cancelled' => 0, 'exhibit_total' => 0, 'exhibit_filled' => 0, 'odds_races' => 0, 'before_last' => null, 'odds_last' => null],
+             'health' => [], 'hc_stale' => null, 'strat_points' => [], 'recent' => null, 'top1_daily' => [], 'completeness' => [], 'strat_timing' => [],
+             'judges' => [], 'cached_at' => null, 'sec' => []];
+}
+$alerts = admin_alerts($data, $HC_NAMES);
+if ($db_error !== null) array_unshift($alerts, 'DB の集計に失敗しました: ' . $db_error);
 
 // ── 表示用ヘルパ ─────────────────────────────────────────────────────
 function rate_pct($num, $den) { return $den > 0 ? round($num / $den * 100, 1) : null; }
@@ -124,33 +55,19 @@ function rate_class($pct) {
 // 割合の表示(小数1桁固定。null は '-')
 function pct($p) { return $p !== null ? sprintf('%.1f%%', $p) : '-'; }
 function hhmm($ts) { return $ts ? date('H:i', strtotime($ts)) : '-'; }
-function strat_kpi(array $rows, string $type): array {
-    $r = $rows[$type] ?? null;
-    if (!$r || $r['races'] == 0) return ['races' => 0, 'hit' => null, 'roi' => null];
-    return [
-        'races' => (int)$r['races'],
-        'hit'   => round($r['hits'] / $r['races'] * 100, 1),
-        'roi'   => $r['cost'] > 0 ? round($r['payout'] / $r['cost'] * 100, 1) : null,
-    ];
-}
-// 7日分の model_ref 別集計を戦略単位にまとめる(的中率・回収率は全 model_ref 合算)
-function strat_7d_kpi(array $by_ref): array {
-    $n = $h = $c = $p = 0;
-    foreach ($by_ref as $k) { $n += $k['n']; $h += $k['hits']; $c += $k['cost']; $p += $k['payout']; }
-    $kpi = ms_result_kpi($n, $h, $c, $p);
-    return ['races' => $n, 'hit' => $kpi['hit_rate'], 'roi' => $kpi['roi']];
-}
 function model_badge(string $model): string {
-    $cls = $model === 'v3w' ? 'v3w' : ($model === 'v2' ? 'v2' : 'other');
-    return '<span class="model-badge ' . $cls . '">' . htmlspecialchars($model) . '</span>';
+    $cls = strpos($model, 'v3w') === 0 ? 'v3w' : ($model === 'v2' ? 'v2' : 'other');
+    return '<span class="model-badge ' . $cls . '">' . htmlspecialchars(model_label($model)) . '</span>';
 }
 function signed_class($a, $b) {
     if ($a === null || $b === null) return '';
     return $a > $b ? 'better' : ($a < $b ? 'worse' : '');
 }
 
-$exhibit_pct = rate_pct($data['exhibit_filled'], $data['exhibit_total']);
-$odds_pct    = rate_pct($data['odds_races'], $data['races']);
+$td = $data['today'];
+// 取得率は締切を過ぎたレース(中止を除く)だけ。色もそれで決める
+$exhibit_pct = rate_pct($td['exhibit_filled'], $td['exhibit_total']);
+$odds_pct    = rate_pct($td['odds_races'], $td['closed']);
 
 // モデル運用状況(累計)
 $top1_sum    = ms_sum_top1($data['top1_daily']);
@@ -173,11 +90,12 @@ for ($d = $today; $d >= V3W_PRODUCTION_FROM; $d = date('Y-m-d', strtotime($d . '
 $top1_rows = admin_merge_issue_rows($top1_rows);
 
 /**
- * 画面に出す文から内部の名前を外す(2026-12-06〜): モデル名の括弧書き「(v3w_cal_a_eq)」「(v3w_cal_a)」と、
- * ファイル名の括弧書き「(design_….md)」「(docs/….md)」。値・判定は変えない。元の文は「詳しく」・各ツールのページにある
+ * 画面に出す文から内部の名前を外す(2026-12-06〜): ファイル名の括弧書き「(design_….md)」「(docs/….md)」と、
+ * モデルの内部の名前(「補正版 v3w」にそろえる)。値・判定は変えない。元の文は「詳しく」・各ツールのページにある
  */
 function admin_plain(string $s): string {
-    return preg_replace(['/[((]v3w_cal_a(?:_eq)?[))]/u', '/[((][^()()]*\.md[^()()]*[))]/u'], '', $s);
+    $s = preg_replace(['/[((]v3w_cal_a(?:_eq)?[))]/u', '/[((][^()()]*\.md[^()()]*[))]/u'], '', $s);
+    return str_replace('較正済み v3w', '補正版 v3w', $s);
 }
 
 /** 1着的中率の日別表で、注意(欠損など)だけの日が続く部分を1行にまとめる。行は新しい日付から並ぶ。'date' は「始め〜終わり」 */
@@ -201,6 +119,8 @@ function admin_merge_issue_rows(array $rows): array {
 
 // データ品質の注意(成績データの開始日〜本日に該当するもの)
 $dq_issues = data_quality_issues(ADMIN_DATA_FROM, $today);
+$dq_open = array_values(array_filter($dq_issues, fn($i) => $i['to'] >= date('Y-m-d', strtotime($today . ' -30 day'))));   // 直近30日にかかるもの(開いておく)
+$dq_old  = array_values(array_filter($dq_issues, fn($i) => $i['to'] < date('Y-m-d', strtotime($today . ' -30 day'))));
 $DQ_LABELS = ['leak' => 'リーク込み', 'gap' => '欠損', 'change' => 'ロジック変更', 'mislabel' => '場の取り違え', 'rebuilt' => '締切後の作り直し'];
 
 // 買い目の初回生成時刻と締切: 期間別の集計と直近14日の日別(締切前に生成された割合)
@@ -212,15 +132,16 @@ function timing_sum(array $days, string $from, string $to): array {
     }
     return $s;
 }
-$timing_periods = [
-    '全期間(' . ADMIN_DATA_FROM . '〜)'          => timing_sum($data['strat_timing'], ADMIN_DATA_FROM, $today),
-    '公開の集計対象(2026-09-29〜)'               => timing_sum($data['strat_timing'], '2026-09-29', $today),
-    '締切前生成の導入後(2026-11-05〜)'           => timing_sum($data['strat_timing'], '2026-11-05', $today),
+$timing_open = [
+    '締切前に作る仕組みの導入後(2026-11-05〜)' => timing_sum($data['strat_timing'], '2026-11-05', $today),
+    'うち、保存した買い目を成績に使う期間(' . REPLAY_CV_SAVED_FROM . '〜)' => timing_sum($data['strat_timing'], REPLAY_CV_SAVED_FROM, $today),
+];
+$timing_old = [
+    '導入前(' . ADMIN_DATA_FROM . '〜2026-11-04)' => timing_sum($data['strat_timing'], ADMIN_DATA_FROM, '2026-11-04'),
+    '全期間(' . ADMIN_DATA_FROM . '〜)'           => timing_sum($data['strat_timing'], ADMIN_DATA_FROM, $today),
 ];
 $timing_recent = array_slice($data['strat_timing'], -14, null, true);
 krsort($timing_recent);
-
-$STRAT_NAMES = ['的中特化' => '的中特化', 'バランス' => 'バランス', '一撃重視' => '一撃重視', '絞り込み' => '絞り込み'];
 
 // 戦略ロジックの表示(generate_strategies.php の定数から組み立てる。exact=全レースこの点数になるはずの戦略)
 $STRATEGY_LOGIC = [
@@ -296,7 +217,7 @@ table.dash tr.issue-row td { color: var(--sub); background: var(--bg); font-size
 .job-badge.running { background: var(--navy-weak); color: var(--navy); }
 .job-badge.unknown { background: var(--bg); color: var(--sub); }
 
-.model-badge { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; }
+.model-badge { white-space: nowrap; display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; }
 .model-badge.v3w { background: var(--navy-weak); color: var(--navy); }
 .model-badge.v2  { background: var(--gold-weak); color: var(--gold); }
 .model-badge.other { background: var(--bg); color: var(--sub); }
@@ -334,11 +255,36 @@ details.more summary { font-size: 12px; color: var(--navy); cursor: pointer; }
 details.more .note { margin-top: 4px; }
 td.name, th.name { white-space: nowrap; text-align: left; }
 table.dash.fit { min-width: 0; }
-table.dash.judge td:first-child { min-width: 13em; text-align: left; }
-table.dash.judge td:nth-child(4) { min-width: 11em; }
-table.dash.judge td:last-child { white-space: nowrap; }
 table.dash th.grp { border-bottom: 1px solid var(--line); }
 h2.sub { scroll-margin-top: 12px; }
+table.dash td:first-child, td.nw { white-space: nowrap; }
+.note a, .cache-line a { color: var(--navy); }
+details.more + .dash-grid { margin-top: 10px; }
+/* 2026-12-29〜 いまの状態 */
+.now-box { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 14px 16px; margin-bottom: 16px; }
+.now-box h2.sub { margin: 0 0 8px; }
+.now-box h3 { font-size: 12px; font-weight: 700; color: var(--sub); margin: 14px 0 6px; }
+.now-ok { font-size: 14px; font-weight: 700; color: var(--navy); background: var(--navy-weak); border-radius: 4px; padding: 8px 12px; }
+.now-box .error-box { margin-bottom: 8px; line-height: 1.7; overflow-wrap: anywhere; }
+.now-box .error-box ul { margin: 4px 0 0 18px; }
+.now-models { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; font-size: 13px; }
+.now-models div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; }
+.now-list { list-style: none; font-size: 13px; line-height: 1.7; }
+.now-list li { padding: 6px 0; border-top: 1px solid var(--line); }
+.now-list li:first-child { border-top: none; }
+.now-list .when { color: var(--sub); font-size: 12px; display: block; }
+.cache-line { font-size: 12px; color: var(--sub); margin: 0 0 12px; }
+.cache-line button { font-size: 12px; color: var(--navy); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 3px 10px; margin-left: 6px; cursor: pointer; }
+/* 影運用の表(admin_views.php の av_table)をこの画面でも使う */
+h2.av-h { font-size: 13px; font-weight: 700; margin: 14px 0 4px; color: var(--ink); }
+.av-desc { font-size: 12px; color: var(--sub); line-height: 1.6; margin-bottom: 6px; }
+.av-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 8px; }
+table.av { width: 100%; border-collapse: collapse; background: var(--surface); }
+table.av th { background: var(--bg); font-size: 12px; font-weight: 700; color: var(--sub); padding: 7px 10px; border-bottom: 2px solid var(--line); white-space: nowrap; text-align: center; }
+table.av td { padding: 6px 10px; font-size: 13px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.av td.l { text-align: left; white-space: normal; min-width: 11em; }
+table.av td.c { text-align: center; }
+table.av tr.total td { font-weight: 700; background: var(--bg); }
 </style>
 </head>
 <body>
@@ -358,46 +304,81 @@ h2.sub { scroll-margin-top: 12px; }
     <h2 class="section-title">管理画面</h2>
   </div>
 
-  <?php if (!empty($data['hc_stale'])): $hs = $data['hc_stale']; ?>
-  <div class="error-box" id="hc-stale">
-    <b>毎時のヘルスチェックが止まっている可能性があります</b>:
-    <?php if ($hs['last'] === null): ?>記録がありません。
-    <?php else: ?>最後の記録は <?= htmlspecialchars(substr($hs['last'], 5, 11)) ?>(<?= floor($hs['minutes'] / 60) ?>時間<?= $hs['minutes'] % 60 ?>分前)。<?php endif; ?>
-    いつもは毎時 :20 ごろに記録されます。cron-job.org の起動と、Actions の「ヘルスチェック(毎時)」の実行・ログの [RECORD ERROR] を確かめてください(<?= HC_STALE_MIN / 60 ?>時間以上空いたら表示。夜間 <?= HC_STALE_DAY_FROM ?> までは判定しない)。
-  </div>
-  <?php endif; ?>
+  <section class="now-box" id="sec-now">
+    <h2 class="sub">いまの状態(<?= htmlspecialchars(date('n/j H:i', strtotime($now))) ?>)</h2>
+    <?php if (!empty($data['hc_stale'])): $hs = $data['hc_stale']; ?>
+    <div class="error-box" id="hc-stale">
+      <b>毎時のヘルスチェックが止まっている可能性があります</b>:
+      <?php if ($hs['last'] === null): ?>記録がありません。
+      <?php else: ?>最後の記録は <?= htmlspecialchars(substr($hs['last'], 5, 11)) ?>(<?= floor($hs['minutes'] / 60) ?>時間<?= $hs['minutes'] % 60 ?>分前)。<?php endif; ?>
+      いつもは毎時 :20 ごろに記録されます。cron-job.org の起動と、Actions の「ヘルスチェック(毎時)」の実行・ログの [RECORD ERROR] を確かめてください(<?= HC_STALE_MIN / 60 ?>時間以上空いたら表示。夜間 <?= HC_STALE_DAY_FROM ?> までは判定しない)。
+    </div>
+    <?php endif; ?>
+    <?php if ($alerts): ?>
+    <div class="error-box"><b>要対応 <?= count($alerts) ?>件</b>
+      <ul><?php foreach ($alerts as $a): ?><li><?= htmlspecialchars($a) ?></li><?php endforeach; ?></ul>
+    </div>
+    <?php elseif (empty($data['hc_stale'])): ?>
+    <p class="now-ok">問題なし</p>
+    <?php endif; ?>
+
+    <h3>今使っている方式</h3>
+    <div class="now-models">
+      <?php foreach (STRATEGY_MODEL_MAP as $type => $m): ?><div><?= htmlspecialchars($type) ?> <?= model_badge($m) ?></div><?php endforeach; ?>
+      <div>予測の表示 <?= model_badge(PREDICTION_DISPLAY_MODEL) ?></div>
+    </div>
+
+    <?php $j_next = array_filter($data['judges'], fn($j) => !$j['done']); $j_done = array_reverse(array_filter($data['judges'], fn($j) => $j['done'])); ?>
+    <?php if ($j_next): ?>
+    <h3>次の判定の予定</h3>
+    <ul class="now-list">
+      <?php foreach ($j_next as $j): ?>
+      <li><b><?= av_md($j['judge_on']) ?> 以降</b>: <?= htmlspecialchars($j['title']) ?><span class="when">対象 <?= av_md($j['from']) ?>〜<?= av_md($j['to']) ?>・いま <?= number_format($j['races']) ?>レース</span></li>
+      <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
+    <?php if ($j_done): ?>
+    <h3>終わった判定</h3>
+    <ul class="now-list">
+      <?php foreach ($j_done as $j): ?>
+      <li><?= htmlspecialchars($j['title']) ?>: <?= htmlspecialchars($j['text']) ?><span class="when">対象 <?= av_md($j['from']) ?>〜<?= av_md($j['to']) ?></span></li>
+      <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
+  </section>
 
   <nav class="toc" aria-label="目次">
-    <a href="#sec-today">本日のデータ取得</a><a href="#sec-jobs">ジョブ実行状況</a><a href="#sec-model">モデル運用</a>
+    <a href="#sec-now">いまの状態</a><a href="#sec-today">本日のデータ取得</a><a href="#sec-jobs">ジョブ実行状況</a><a href="#sec-model">モデル運用</a>
     <a href="#sec-shadow">影運用</a><a href="#sec-logic">戦略ロジック</a><a href="#sec-recent">直近7日の成績</a>
     <a href="#sec-dq">データ品質</a><a href="#sec-tools">管理ツール</a>
-    <a class="ext" href="shadow_status.php">影運用の詳細 &rarr;</a><a class="ext" href="replay_status.php">再現成績 &rarr;</a>
+    <a class="ext" href="shadow_status.php">影運用の詳細 &rarr;</a><a class="ext" href="performance_admin.php">成績の内訳 &rarr;</a>
   </nav>
 
-  <?php if ($db_error): ?>
-  <div class="error-box">DB集計に失敗しました: <?= htmlspecialchars($db_error) ?></div>
-  <?php endif; ?>
+  <p class="cache-line" id="cacheLine"<?= $data['cached_at'] ? ' data-at="' . htmlspecialchars($data['cached_at']) . '"' : '' ?>>
+    1着的中率・影運用のレース数・データのそろい具合・生成時刻は <?= $data['cached_at'] ? htmlspecialchars(date('n/j H:i', strtotime($data['cached_at']))) : '-' ?> の集計(毎時、自動で集計し直します)
+    <button type="button" id="refreshBtn">集計し直す</button> <span id="refreshMsg"></span>
+  </p>
 
   <!-- ── 1. 本日のデータ取得状況 ─────────────────────────────── -->
   <h2 class="sub" id="sec-today">本日のデータ取得状況(<?= htmlspecialchars($today) ?>)</h2>
   <div class="dash-grid">
     <div class="dcard">
       <div class="dcard-label">開催</div>
-      <div class="dcard-val"><?= $data['venues'] ?>会場</div>
-      <div class="dcard-sub"><?= $data['races'] ?>レース</div>
+      <div class="dcard-val"><?= $td['venues'] ?>会場</div>
+      <div class="dcard-sub"><?= $td['races'] ?>レース(締切済み <?= $td['closed'] ?><?= $td['cancelled'] ? '・中止 ' . $td['cancelled'] : '' ?>)</div>
     </div>
     <div class="dcard <?= rate_class($exhibit_pct) ?>">
       <div class="dcard-label">直前情報(展示タイム)取得率</div>
       <div class="dcard-val"><?= pct($exhibit_pct) ?></div>
-      <div class="dcard-sub"><?= $data['exhibit_filled'] ?>/<?= $data['exhibit_total'] ?>艇 ・ 最終 <?= hhmm($data['before_last']) ?></div>
+      <div class="dcard-sub">締切済み <?= number_format($td['exhibit_filled']) ?>/<?= number_format($td['exhibit_total']) ?>艇 ・ 最終 <?= hhmm($td['before_last']) ?></div>
     </div>
     <div class="dcard <?= rate_class($odds_pct) ?>">
       <div class="dcard-label">オッズ取得率</div>
       <div class="dcard-val"><?= pct($odds_pct) ?></div>
-      <div class="dcard-sub"><?= $data['odds_races'] ?>/<?= $data['races'] ?>レース ・ 最終 <?= hhmm($data['odds_last']) ?></div>
+      <div class="dcard-sub">締切済み <?= $td['odds_races'] ?>/<?= $td['closed'] ?>レース ・ 最終 <?= hhmm($td['odds_last']) ?></div>
     </div>
   </div>
-  <p class="note">※ 直前情報・オッズはレース直前に埋まるため、開催中の時間帯は100%未満が正常です。夜間に80%を切っている場合は取得ジョブの失敗を疑ってください。</p>
+  <p class="note">※ 締切を過ぎたレース(中止を除く)だけで計算しています。欠場の艇は展示タイムが無いので、100%にならない日があります。80%を切ったら取得ジョブの失敗を疑ってください。</p>
 
   <!-- ── 2. ジョブ実行状況(GitHub Actions・クライアント側で遅延取得) ── -->
   <h2 class="sub" id="sec-jobs">直近のジョブ実行状況</h2>
@@ -522,85 +503,21 @@ h2.sub { scroll-margin-top: 12px; }
   <p class="note">※ 結果の取り込み前に保存された予測と着順の突き合わせ(v2・v3w とも予測があり、結果が確定したレース)。数日〜数週間の差は誤差の範囲です。</p>
   <details class="more"><summary>詳しく</summary><p class="note">v3w = predictions_v2、v2 = predictions。11/04 の再集計(09-30〜11-03、本番 5,043R)では v3w − 1号艇決め打ち = +0.7pt で、有意差はありませんでした(<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'design_v3w_postswitch_20261104.md') ?>" target="_blank" rel="noopener">design_v3w_postswitch_20261104.md</a>)。</p></details>
 
-  <!-- ── 3c. 影運用(較正済み v3w・案A)と本番の比較(shadow_cal_lib.php) ────────────── -->
-  <h2 class="sub" id="sec-shadow">影運用: 較正済み v3w(案A)vs 本番</h2>
-  <?php if ($data['shadow'] === null): ?>
-  <p class="note">集計できませんでした</p>
-  <?php else: ?>
-  <div class="table-wrap">
-    <table class="dash">
-      <thead><tr><?php foreach (AV_SHADOW_COLS as $c): ?><th><?= htmlspecialchars($c[0]) ?></th><?php endforeach; ?></tr></thead>
-      <tbody>
-      <?php foreach (av_shadow_rows($data['shadow']['total'], $data['shadow_eq']['total'] ?? null) as $row):
-          $cells = $row['cells'] ?? $row; ?>
-        <tr<?= isset($row['class']) ? ' class="total-row"' : '' ?>><?php foreach ($cells as $i => $cell): ?><td<?= $i === 0 ? ' class="name"' : '' ?>><?= admin_plain($cell) ?></td><?php endforeach; ?></tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-  <?php if (isset($data['shadow']['total']['strategies'])): ?>
-  <?php $strat_rows = av_shadow_strat_rows($data['shadow']['total']['strategies'], $data['shadow_eq']['total']['strategies'] ?? null); ?>
-  <div class="table-wrap" style="margin-top: 10px;">
-    <table class="dash fit">
-      <thead>
-        <tr><th class="name" rowspan="2">戦略</th><th rowspan="2">レース数</th><th class="grp" colspan="3">的中率</th><th class="grp" colspan="3">回収率</th></tr>
-        <tr><th>本番</th><th>影</th><th>差</th><th>本番</th><th>影</th><th>差</th></tr>
-      </thead>
-      <tbody>
-      <?php foreach ($strat_rows as $cells): ?>
-        <tr><td class="name"><?= admin_plain($cells[0]) ?></td><?php foreach (array_slice($cells, 1, 7) as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-  <details class="more"><summary>参考の列(判定には使わない): 平均オッズ・最多の1点の割合・的中時の払戻倍率</summary>
-  <div class="table-wrap" style="margin-top: 6px;">
-    <table class="dash fit">
-      <thead>
-        <tr><th class="name" rowspan="2">戦略</th><th class="grp" colspan="2">平均オッズ</th><th class="grp" colspan="2">最多の1点の割合</th><th class="grp" colspan="2">的中時の払戻倍率</th></tr>
-        <tr><th>本番</th><th>影</th><th>本番</th><th>影</th><th>本番</th><th>影</th></tr>
-      </thead>
-      <tbody>
-      <?php foreach ($strat_rows as $cells): ?>
-        <tr><td class="name"><?= admin_plain($cells[0]) ?></td><?php foreach (array_slice($cells, 8) as $cell): ?><td><?= $cell ?></td><?php endforeach; ?></tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-  <p class="note"><?= htmlspecialchars(AV_SHADOW_REF_NOTE) ?></p>
+  <!-- ── 3c. 影運用(admin_status_lib.php の admin_judge_plans。判定前の期間は成績を出さない) ────────────── -->
+  <h2 class="sub" id="sec-shadow">影運用(公開せずに試している買い方)</h2>
+  <?php if ($j_next): ?>
+  <?= av_shadow_pending_table(array_values($j_next)) ?>
+  <p class="note">※ 判定日までは、的中率・回収率・差・判定の途中経過を計算も表示もしません。条件は始める前に決めたもので、変えません。</p>
+  <?php endif; ?>
+  <?php foreach ($j_done as $j): ?>
+  <h3 class="dq-sub">終わった判定: <?= htmlspecialchars($j['title']) ?>(<?= av_md($j['from']) ?>〜<?= av_md($j['to']) ?>)</h3>
+  <p class="note" style="margin-top: 0;"><b><?= htmlspecialchars($j['text']) ?></b></p>
+  <details class="more"><summary>詳しく</summary>
+    <?= $j['key'] === 'first' ? av_shadow_first_tables($j['data']) : ($j['key'] === 'ichigeki' ? av_shadow_judge_tables($j['data'], true) : av_view_shadow_blend($j['data'])) ?>
   </details>
-  <?php endif; ?>
-  <?php foreach ($data['shadow_judge'] ?? [] as $ji => $j0):
-        $je0 = $data['shadow_judge_eq'][$ji] ?? null;
-        foreach (array_filter([$j0, $je0]) as $j): ?>
-  <p class="note"><strong>切り替えの判定 <?= htmlspecialchars(admin_plain(av_shadow_judge_title($j))) ?></strong></p>
-  <?php if (!empty($j['started'])): ?>
-  <div class="table-wrap">
-    <table class="dash judge">
-      <thead><tr><?php foreach (AV_SHADOW_JUDGE_COLS as $c): ?><th><?= htmlspecialchars($c[0]) ?></th><?php endforeach; ?></tr></thead>
-      <tbody>
-      <?php foreach (av_shadow_judge_rows($j) as $cells): ?>
-        <tr><?php foreach ($cells as $cell): ?><td><?= admin_plain($cell) ?></td><?php endforeach; ?></tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-  <?php endif; ?>
   <?php endforeach; ?>
-  <?php if (!empty($j0['started']) && !empty($je0['started'])): ?>
-  <p class="note"><strong><?= htmlspecialchars(admin_plain(av_shadow_choice_text(shadow_judge_choose($j0, $je0), !empty($j0['final'])))) ?></strong></p>
-  <?php endif; ?>
-  <?php endforeach; ?>
-  <p class="note">※ <?= htmlspecialchars(SHADOW_CAL_FROM) ?>〜本日、本番と影運用の両方が締切前に作られ、結果が確定した同じレースだけを比べています。影運用は公開ページ・成績・本番の買い目には使っていません。日別は <a href="shadow_status.php">影運用の詳細</a>。</p>
-  <details class="more"><summary>詳しく</summary><p class="note">※ <?= htmlspecialchars(SHADOW_CAL_FROM) ?>〜本日、本番の的中特化と影運用の両方が締切前に作られ、結果が確定した同じレースだけを比較
-    (影運用の開始 <?= htmlspecialchars($data['shadow']['started_at'] ?? '未開始') ?>)。影運用は v3w の1着確率を p^γ×枠別係数で較正したもの
-    (<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/predict_experiment_20261205.md') ?>" target="_blank" rel="noopener">比較実験の案A</a>)で、
-    公開ページ・成績・会員の表示・本番の買い目には使っていません。的中特化・バランス・絞り込み・一撃重視とも本番と同じ関数・同じ賭け金配分で作り(バランス・絞り込みは 12-05 14時台、一撃重視は 12-05 夜から。一撃重視の比べる相手は本番の v2)、戦略別の表は戦略ごとに両方がそろうレースで比較。log loss は小さいほど良い。
-    「均等配分」の行は v3w_cal_a_eq(買い目は確率比例と同じ、1レースの合計額も同じで各点に均等。12-06〜、判定は§5 追記2)。戦略別の表の「参考」の列は判定には使いません(平均オッズ = 賭け金で重みをつけた買い目のオッズの平均 / 最多の1点の割合 = 1レースの賭け金のうち一番多く賭けた1点の割合の平均 / 的中時の払戻倍率 = 的中したレースの払戻 ÷ そのレースの賭け金の平均。日別は shadow_status.php)。
-    切り替えの判定条件は 12-05 に結果を見る前に固定(<a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/shadow_v3w_cal_20261205.md') ?>" target="_blank" rel="noopener">shadow_v3w_cal_20261205.md §5</a>)。
-    払戻は本番・影とも公式の払戻金(3連単)× 賭け金 ÷ 100 で計算し直しています(同着・返還も公式どおり。§5 追記3)。<?= htmlspecialchars(av_shadow_payout_note($data['shadow'])) ?>
-    日別・締切前オッズの保存件数・DB 容量は <a href="shadow_status.php">shadow_status.php</a>。</p></details>
-  <?php endif; ?>
+  <p class="note">※ 補正版 v3w は、v3w の1着確率を実際の着順の傾向に合わせて補正したもの。<?= av_md(STRATEGY_CAL_A_FROM) ?> から的中特化・バランス・絞り込みの本番の買い目に使っているので、この3戦略の本番と影の比較はやめました。一撃重視の2回目と混ぜた確率の買い目は、本番には使っていません。</p>
+  <details class="more"><summary>詳しく(記録)</summary><p class="note">条件と判定の記録: <a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/shadow_v3w_cal_20261205.md') ?>" target="_blank" rel="noopener">補正版 v3w</a> / <a href="<?= htmlspecialchars(REPO_DOC_BASE_URL . 'docs/blend_odds_20261217.md') ?>" target="_blank" rel="noopener">混ぜた確率</a>。日別の表・保存件数・DB の容量は <a href="shadow_status.php">影運用の詳細</a>。</p></details>
 
   <!-- ── 3b. 戦略ロジック(generate_strategies.php の定数)と本日分の買い目点数 ────────────── -->
   <h2 class="sub" id="sec-logic">戦略ロジック</h2>
@@ -632,96 +549,94 @@ h2.sub { scroll-margin-top: 12px; }
       </tbody>
     </table>
   </div>
-  <p class="note">※ 賭け金はすべて確率比例の傾斜配分(1点平均<?= number_format(STAKE_UNIT) ?>円・最低<?= STAKE_MIN ?>円)。的中特化は全レース <?= TOKKA_POINTS ?>点なら緑、外れるレースがあれば赤。</p>
+  <p class="note">※ 賭け金はすべて確率比例の傾斜配分(1点平均<?= number_format(STAKE_UNIT) ?>円・最低<?= STAKE_MIN ?>円)。的中特化は全レース <?= TOKKA_POINTS ?>点なら青、外れるレースがあれば赤。</p>
   <details class="more"><summary>詳しく</summary><p class="note">※ ロジックの文言は generate_strategies.php の定数から組み立てています。賭け金はすべて確率比例の傾斜配分(1点平均<?= number_format(STAKE_UNIT) ?>円・最低<?= STAKE_MIN ?>円)。
     本日の点数は strategies に保存済みの買い目(<?= htmlspecialchars($today) ?>、出走表取込み後に生成)で、
     <a href="model_switch_status.php?from=<?= htmlspecialchars($today) ?>&to=<?= htmlspecialchars($today) ?>">model_switch_status.php</a> の strategy_points と同じ集計です。
-    的中特化は全レース <?= TOKKA_POINTS ?>点なら緑、外れるレースがあれば赤で表示します。</p></details>
+    的中特化は全レース <?= TOKKA_POINTS ?>点なら青、外れるレースがあれば赤で表示します。</p></details>
 
-  <!-- ── 4. 4戦略の直近成績 ──────────────────────────────────── -->
-  <h2 class="sub" id="sec-recent">4戦略の直近7日成績(vs 全期間)</h2>
+  <!-- ── 4. 4戦略の直近成績(成績・回収率ページと同じ replay_cv_rows) ──────────────────── -->
+  <h2 class="sub" id="sec-recent">直近7日の成績と全期間</h2>
+  <?php $rc = $data['recent']; ?>
+  <?php if ($rc === null): ?>
+  <p class="note">集計できませんでした</p>
+  <?php else: ?>
   <div class="table-wrap">
-    <table class="dash">
+    <table class="dash fit">
       <thead>
-        <tr><th class="name">戦略</th><th>現在の参照</th><th>7日のモデル別</th><th>7日 的中率</th><th>7日 回収率</th><th>全期間 回収率</th><th>差</th></tr>
+        <tr><th class="name" rowspan="2">戦略</th><th class="grp" colspan="3">直近7日</th><th class="grp" colspan="3">全期間</th><th rowspan="2">回収率の差</th></tr>
+        <tr><th>レース</th><th>的中率</th><th>回収率</th><th>レース</th><th>的中率</th><th>回収率</th></tr>
       </thead>
       <tbody>
-      <?php foreach ($STRAT_NAMES as $type => $label):
-          $refs7 = $data['strat_7d'][$type] ?? [];
-          $s7 = strat_7d_kpi($refs7);
-          $sa = strat_kpi($data['strat_all'], $type);
-          $diff = ($s7['roi'] !== null && $sa['roi'] !== null) ? $s7['roi'] - $sa['roi'] : null;
+      <?php foreach (REPLAY_CV_TYPES as $type):
+          $k7 = $rc['d7'][$type] ?? null; $ka = $rc['all'][$type] ?? null;
+          $diff = $k7 && $ka ? $k7['roi'] - $ka['roi'] : null;
       ?>
         <tr>
-          <td class="name"><?= htmlspecialchars($label) ?></td>
-          <td><?= model_badge(STRATEGY_MODEL_MAP[$type] ?? '-') ?></td>
-          <td class="ref-list">
-            <?php if (!$refs7): ?><span class="no-data">-</span><?php endif; ?>
-            <?php foreach ($refs7 as $ref => $k): ?><?= model_badge($ref) ?> <?= $k['n'] ?>R<br><?php endforeach; ?>
-          </td>
-          <td><?= $s7['hit'] !== null ? pct($s7['hit']) : '<span class="no-data">-</span>' ?></td>
-          <td><?= $s7['roi'] !== null ? pct($s7['roi']) : '<span class="no-data">-</span>' ?></td>
-          <td><?= $sa['roi'] !== null ? pct($sa['roi']) : '<span class="no-data">-</span>' ?></td>
-          <td class="<?= $diff !== null ? ($diff > 0 ? 'better' : ($diff < 0 ? 'worse' : '')) : '' ?>">
-            <?= $diff !== null ? sprintf('%+.1f pt', $diff) : '<span class="no-data">-</span>' ?>
-          </td>
+          <td class="name"><?= htmlspecialchars($type) ?></td>
+          <?php foreach ([$k7, $ka] as $k): ?>
+          <td><?= $k ? number_format($k['total_races']) : '-' ?></td><td><?= $k ? pct($k['hit_rate']) : '-' ?></td><td><?= $k ? pct($k['roi'] + 100) : '-' ?></td>
+          <?php endforeach; ?>
+          <td class="<?= $diff !== null ? ($diff > 0 ? 'better' : ($diff < 0 ? 'worse' : '')) : '' ?>"><?= $diff !== null ? sprintf('%+.1fpt', $diff) : '-' ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>
     </table>
   </div>
-  <p class="note">※ 7日 = <?= date('m/d', strtotime($from7)) ?>〜本日(清算済み分)。「7日のモデル別」は実際に買い目を作ったモデル別のレース数で、切り替え直後は2つが混在します。
-    回収率は7日分のブレが大きいため、差が±10pt程度はノイズ範囲です。全期間はリーク込み期間を含みます(下記)。</p>
+  <p class="note">※ 直近7日 = <?= av_md($rc['from7']) ?>〜今日の清算済み分、全期間 = <?= htmlspecialchars((string)$rc['range']['min_date']) ?>〜(<?= number_format($rc['range']['race_count']) ?>レース)。どちらも<a href="performance.php">成績・回収率ページ</a>と同じ元データで、全期間はそのページの数字と同じです。7日分の回収率はブレが大きく、±10pt 程度の差は誤差の範囲です。</p>
+  <details class="more"><summary>詳しく</summary><p class="note">6/29〜12/5 は今の方式で計算し直した成績、12/6〜12/27 の的中特化・バランス・絞り込みは影運用で締切前に保存した補正版 v3w の買い目、一撃重視は 12/6 から、4戦略とも 12/28 からは公開した買い目です。リークのあった期間(8/19〜9/28)は、保存した予想ではなく計算し直した成績なので、リークは含みません。月別の数字と作り方は <a href="performance_admin.php">成績の内訳</a>。</p></details>
+  <?php endif; ?>
 
   <!-- ── 5. データ品質の注意(data_quality.php。performance.php の注記と同じ定数・判定) ── -->
   <h2 class="sub" id="sec-dq">データ品質の注意</h2>
   <?php if (!$dq_issues): ?>
   <p class="note">該当なし</p>
   <?php else: ?>
-  <ul class="dq-list">
-    <?php foreach ($dq_issues as $iss): ?>
+  <?php $dq_li = function (array $list) use ($DQ_LABELS) { foreach ($list as $iss): ?>
     <li class="dq-item <?= htmlspecialchars($iss['type']) ?>">
       <span class="dq-tag"><?= htmlspecialchars($DQ_LABELS[$iss['type']] ?? $iss['type']) ?></span>
       <span class="dq-period"><?= htmlspecialchars($iss['from'] === $iss['to'] ? $iss['from'] : $iss['from'] . '〜' . $iss['to']) ?></span>
       <?= htmlspecialchars(admin_plain($iss['text'])) ?>
     </li>
-    <?php endforeach; ?>
-  </ul>
+  <?php endforeach; }; ?>
+  <?php if ($dq_open): ?><ul class="dq-list"><?php $dq_li($dq_open); ?></ul>
+  <?php else: ?><p class="note">直近30日に該当する注意はありません</p><?php endif; ?>
+  <?php if ($dq_old): ?>
+  <details class="more"><summary>30日より前の注意(<?= count($dq_old) ?>件)</summary><ul class="dq-list" style="margin-top: 8px;"><?php $dq_li($dq_old); ?></ul></details>
+  <?php endif; ?>
   <?php endif; ?>
   <?php
-    $HC_NAMES  = ['racelist' => '出走表', 'odds' => 'オッズ', 'strategies' => '買い目', 'results' => '成績・買い目', 'schedule' => '締切時刻', 'completeness' => 'データのそろい具合', 'blocked' => '公式サイトの403で止まった回'];
-    $HC_STATUS = ['ok' => '正常', 'retrying' => '自動再実行中', 'alert' => '要対応', 'pending' => '判定前'];
-    $hc_alerts = array_values(array_filter($data['health'], fn($h) => $h['status'] === 'alert'));
-  ?>
-  <h3 class="dq-sub">毎時ヘルスチェック(直近3日)</h3>
-  <?php if ($hc_alerts): ?>
-  <div class="error-box">
-    <b>要対応: 自動再実行しても解消しない欠けがあります(手動対応が必要)</b>
-    <?php foreach ($hc_alerts as $h): ?>
-      <div><?= htmlspecialchars($h['check_date']) ?> <?= htmlspecialchars($HC_NAMES[$h['check_name']] ?? $h['check_name']) ?>: <?= htmlspecialchars((string)$h['detail']) ?></div>
-    <?php endforeach; ?>
-  </div>
-  <?php endif; ?>
+    $hc_from = date('Y-m-d', strtotime($today . ' -3 days'));
+    $hc_bad  = array_values(array_filter($data['health'], fn($h) => $h['status'] !== 'ok'));   // 直近30日の、正常でない行
+    $hc_ok   = array_values(array_filter($data['health'], fn($h) => $h['status'] === 'ok' && $h['check_date'] >= $hc_from));
+    $hc_table = function (array $list) use ($HC_NAMES, $HC_STATUS) { ?>
   <div class="table-wrap">
     <table class="dash">
       <thead><tr><th>日付</th><th>項目</th><th>状態</th><th>自動再実行</th><th>内容</th><th>最終確認</th></tr></thead>
       <tbody>
-      <?php foreach ($data['health'] as $h): ?>
+      <?php foreach ($list as $h): ?>
         <tr>
           <td><?= htmlspecialchars($h['check_date']) ?></td>
-          <td><?= htmlspecialchars($HC_NAMES[$h['check_name']] ?? $h['check_name']) ?></td>
-          <td class="<?= $h['status'] === 'ok' ? 'better' : ($h['status'] === 'alert' ? 'worse' : '') ?>"><?= htmlspecialchars($HC_STATUS[$h['status']] ?? $h['status']) ?></td>
+          <td class="nw"><?= htmlspecialchars($HC_NAMES[$h['check_name']] ?? $h['check_name']) ?></td>
+          <td class="nw <?= $h['status'] === 'ok' ? 'better' : ($h['status'] === 'alert' ? 'worse' : '') ?>"><?= htmlspecialchars($HC_STATUS[$h['status']] ?? $h['status']) ?></td>
           <td><?= (int)$h['attempts'] ?>回</td>
           <td class="logic-cell"><?= htmlspecialchars((string)$h['detail']) ?></td>
           <td><?= htmlspecialchars(substr((string)$h['updated_at'], 5, 11)) ?></td>
         </tr>
       <?php endforeach; ?>
-      <?php if (!$data['health']): ?><tr><td colspan="6" class="no-data">記録なし(毎時のヘルスチェックの実行待ち)</td></tr><?php endif; ?>
       </tbody>
     </table>
   </div>
-  <p class="note">※ 毎時、出走表・オッズ・成績・買い目の欠けを確認し、欠けていれば取得をやり直します(同じ日・項目で最大2回)。それでも直らないと「要対応」になります。</p>
-  <details class="more"><summary>詳しく</summary><p class="note">healthcheck.yml(cron-job.org から毎時)が health_check.php で確認し、欠けていれば boatrace.yml を対象日指定で再実行します。</p></details>
+  <?php }; ?>
+  <h3 class="dq-sub">毎時ヘルスチェック</h3>
+  <?php if ($hc_bad): $hc_table($hc_bad); else: ?>
+  <p class="note" style="margin-top: 0;"><?= $data['health'] ? '問題のある行はありません(直近30日)' : '記録なし(毎時のヘルスチェックの実行待ち)' ?></p>
+  <?php endif; ?>
+  <?php if ($hc_ok): ?>
+  <details class="more"><summary>正常な行(直近3日・<?= count($hc_ok) ?>件)</summary><?php $hc_table($hc_ok); ?></details>
+  <?php endif; ?>
+  <p class="note">※ 毎時、出走表・オッズ・成績・買い目の欠けを確認し、欠けていれば取得をやり直します(同じ日・項目で最大2回)。それでも直らないと「要対応」になります。前日より前の警告も毎時確認し直し、解消したら消えます(中止のレースは未清算に数えません)。</p>
+  <details class="more"><summary>詳しく</summary><p class="note">healthcheck.yml(cron-job.org から毎時)が health_check.php で確認し、欠けていれば boatrace.yml を対象日指定で再実行します。前日より前の警告の確認し直しと重い集計は、その最後に admin_refresh.php で行います。</p></details>
 
   <?php
     $dc_gaps = array_values(array_filter($data['completeness'], fn($d) => $d['status'] === 'gap'));
@@ -754,13 +669,14 @@ h2.sub { scroll-margin-top: 12px; }
   <details class="more"><summary>詳しく</summary><p class="note">公式のレース一覧は夜の成績取込み(download_results.py)が保存します。ファイルの中身(日付・行・払戻)がおかしい日は取込みを止め、Actions の失敗として通知します。前日分は毎時のヘルスチェックでも確認し、欠けていれば成績を取り直します。</p></details>
 
   <h3 class="dq-sub">締切後に初めて生成された買い目</h3>
+  <?php $timing_table = function (array $periods) { ?>
   <div class="table-wrap">
     <table class="dash">
       <thead><tr><th>期間</th><th>レース</th><th>締切前に生成</th><th>締切後に生成</th><th>締切時刻不明</th></tr></thead>
       <tbody>
-      <?php foreach ($timing_periods as $label => $t): ?>
+      <?php foreach ($periods as $label => $t): ?>
         <tr>
-          <td><?= htmlspecialchars($label) ?></td>
+          <td class="logic-cell" style="min-width: 13em; white-space: normal;"><?= htmlspecialchars($label) ?></td>
           <td><?= number_format($t['races']) ?></td>
           <td><?= number_format($t['before_deadline']) ?>(<?= pct(rate_pct($t['before_deadline'], $t['races'])) ?>)</td>
           <td class="<?= $t['after_deadline'] > 0 ? 'worse' : '' ?>"><?= number_format($t['after_deadline']) ?>(<?= pct(rate_pct($t['after_deadline'], $t['races'])) ?>)</td>
@@ -770,54 +686,58 @@ h2.sub { scroll-margin-top: 12px; }
       </tbody>
     </table>
   </div>
+  <?php }; $timing_table($timing_open); ?>
+  <details class="more"><summary>11/5 より前と全期間</summary><?php $timing_table($timing_old); ?></details>
   <div class="table-wrap scroll-y" style="margin-top: 8px;">
     <table class="dash">
       <thead><tr><th>日付</th><th>レース</th><th>締切前に生成された割合</th><th>締切後に生成</th></tr></thead>
       <tbody>
-      <?php foreach ($timing_recent as $d => $t): $bp = rate_pct($t['before_deadline'], $t['races']); ?>
+      <?php foreach ($timing_recent as $d => $t):
+          $n_cancel = $t['after_cancelled'] ?? 0;   // 中止のレースは割合に入れない(中止のあと公式の締切が早い時刻に変わり、締切後に作ったように見える)
+          $bp = rate_pct($t['before_deadline'], $t['races'] - $n_cancel); ?>
         <tr>
           <td><?= htmlspecialchars($d) ?></td>
           <td><?= $t['races'] ?></td>
           <td class="<?= $bp !== null ? ($bp >= 95 ? 'better' : 'worse') : '' ?>"><?= pct($bp) ?></td>
-          <td><?= $t['after_deadline'] ?></td>
+          <td><?= $t['after_deadline'] ?><?= $n_cancel ? '(うち中止 ' . $n_cancel . ')' : '' ?><?= !empty($t['after_races']) ? '<br><span class="note">' . htmlspecialchars(implode('・', array_slice($t['after_races'], 0, 10))) . '</span>' : '' ?></td>
         </tr>
       <?php endforeach; ?>
       <?php if (!$timing_recent): ?><tr><td colspan="4" class="no-data">データなし</td></tr><?php endif; ?>
       </tbody>
     </table>
   </div>
-  <p class="note">※ 買い目の初回生成時刻と締切時刻の比較(レース単位)。公開ページ・管理画面の成績は、締切前に作られた買い目だけを集計しています。</p>
+  <p class="note">※ 買い目の初回生成時刻と締切時刻の比較(レース単位)。成績・回収率ページと管理画面の成績のうち、保存した買い目を使う期間(12/6〜)は、締切前に作られた買い目だけを集計しています。日別の割合は中止のレースを除いた値です。</p>
   <details class="more"><summary>詳しく</summary><p class="note">※ 買い目(strategies)の初回生成時刻と締切時刻(races.scheduled_time)の比較。レース単位(4戦略のうち最も早い生成時刻)。
     2026-11-04 までは、閲覧されたレース以外は結果取込み前の夜バッチ(締切後)で初めて買い目が作られていました。
     2026-11-05 から live.yml の各実行(約15分ごと)で締切35分前以内のレースを締切前に生成し、締切後は保存済みの予想・買い目を上書きしません(夜バッチは補完のみ)。
-    2026-12-01 から、公開ページ・管理画面の成績(的中率・回収率・的中一覧)は<b>締切前に作られた買い目だけ</b>を集計しています
+    的中一覧と、成績のうち保存した買い目を使う期間は、<b>締切前に作られた買い目だけ</b>を集計しています
     (締切後に作られた買い目・締切時刻が不明なレースは成績に含めません。データは残しています。data_quality.php の pre_deadline_sql)。<br>
     ※ <b>締切後に生成された買い目のバランス・一撃重視は、オッズ条件(バランス <?= (int)BALANCE_MAX_ODDS ?>倍超を除外・一撃重視 <?= (int)ICHIGEKI_MIN_ODDS ?>倍未満を除外)の判定に確定オッズを使っています</b>
     (締切前に生成された分は生成時点のオッズ)。的中特化・絞り込みはオッズを使わないため影響しません。</p></details>
 
   <details class="more"><summary>詳しく(公開ページでの扱い)</summary><p class="note">※ 定義は data_quality.php。管理画面ではすべて表示しています。公開ページ(performance.php)では
-    注記を<?= PUBLIC_SHOW_DATA_NOTES ? '表示' : '表示せず' ?>(PUBLIC_SHOW_DATA_NOTES)、リーク込み期間の成績を<?= PUBLIC_EXCLUDE_LEAK_PERIODS ? '集計から除外' : '集計に含めて' ?>います(PUBLIC_EXCLUDE_LEAK_PERIODS)。</p></details>
+    注記を<?= PUBLIC_SHOW_DATA_NOTES ? '表示しています' : '表示していません' ?>(PUBLIC_SHOW_DATA_NOTES)。6/29〜12/5 の成績は計算し直したもので、リーク込みの予想は使っていません。保存した買い目を集計する場所では、リーク込み期間・場の取り違え・締切後の作り直しのレースを除いています。</p></details>
 
   <!-- ── ツールリンク一覧 ────────────────────────────────────── -->
   <h2 class="sub" id="sec-tools" style="margin-top: 28px;">管理ツール</h2>
 
   <div class="tool-group">
-    <h3>モデル運用・監視(読み取り専用・JSON)</h3>
+    <h3>モデル運用・監視(読み取り専用)</h3>
     <a class="tool-link" href="model_switch_status.php?from=<?= htmlspecialchars(V3W_PRODUCTION_FROM) ?>&to=<?= htmlspecialchars($today) ?>">
       <strong>モデル切り替え監視(model_switch_status.php)</strong>
-      <span>日別の予測保存状況(v2/v3w)、買い目・清算の model_ref 別件数と成績、保存済み予測の1着的中(from/toで期間指定)</span>
+      <span>日別の予測の保存状況、買い目・清算のモデル別の件数と成績、保存済み予測の1着的中(from/to で期間指定)</span>
     </a>
     <a class="tool-link" href="shadow_status.php">
       <strong>影運用・締切前オッズ(shadow_status.php)</strong>
-      <span>較正済み v3w の影運用と本番の日別比較、締切前オッズ(買い目時・締切前最終)の保存件数、DB のテーブル別容量</span>
+      <span>終わった判定の結果とこれからの判定の予定(判定前の成績は出さない)、締切前オッズの保存件数、DB のテーブル別容量</span>
     </a>
     <a class="tool-link" href="performance_admin.php">
-      <strong>成績: 再現成績の作り方・今までの公開の成績(performance_admin.php)</strong>
-      <span>成績・回収率ページの数字(06-29〜 の再現成績)の月別と計算の方法、、公開した買い目の成績(12-28〜・v3w 以降・全期間)</span>
+      <strong>成績の内訳(performance_admin.php)</strong>
+      <span>成績・回収率ページの数字(6/29〜)の月別と計算の方法、公開した買い目だけの成績(12/28〜・v3w 以降・全期間)</span>
     </a>
-    <a class="tool-link" href="replay_status.php">
-      <strong>再現成績(replay_status.php)</strong>
-      <span>現行の予想方式(v3w の作り方)で 6/29 から計算し直した参考値。月別の的中率・回収率と累積の回収率のグラフ、本番の実績との比べ合わせ(公開ページには載せない)</span>
+    <a class="tool-link" href="race_payout_check.php">
+      <strong>レース画面の払戻の照合(race_payout_check.php)</strong>
+      <span>会員のレース画面に出す的中・払戻が、保存済みの清算と同じかを日ごとに確かめる(差が0件なら正常。from/to で31日まで。JSON)</span>
     </a>
     <a class="tool-link" href="audit_leak_rewrites.php?from=<?= htmlspecialchars(ADMIN_DATA_FROM) ?>&to=<?= htmlspecialchars($today) ?>">
       <strong>リーク書き換え監査(audit_leak_rewrites.php)</strong>
@@ -863,15 +783,21 @@ h2.sub { scroll-margin-top: 12px; }
 
   <div class="tool-group legacy">
     <h3>旧(役目を終えたツール・参照用)</h3>
+    <a class="tool-link" href="replay_status.php">
+      <strong>前の再現成績(replay_status.php)</strong>
+      <span>12/6 に、補正前の v3w の作り方で計算した参考値。公開ページの成績(12/29〜)は別の計算なので、数字は合わない。今の数字は上の「成績の内訳」</span>
+    </a>
     <a class="tool-link" href="shadow_eval_v3.php?from=2026-09-13&to=2026-09-29">
       <strong>v3wシャドウ評価(shadow_eval_v3.php)</strong>
-      <span>シャドウ期間の1着的中率・旧ロジックの戦略シム。長期間は120秒制限で失敗するため、現在の監視は上の model_switch_status.php を使用</span>
+      <span>v3w を本番にする前(9月)の1着的中率・旧ロジックの戦略シミュレーション。今の監視は上の「モデル切り替え監視」を使用</span>
     </a>
     <a class="tool-link" href="analyze_ichigeki.php">
       <strong>一撃重視 詳細分析(一時分析)</strong>
       <span>2026-08〜09 の一撃重視調査用(既定期間 08-28〜09-07)</span>
     </a>
   </div>
+
+  <p class="note" id="page-sec">この画面の表示にかかった時間(サーバー側): <?= sprintf('%.2f', microtime(true) - $page_t0) ?>秒</p>
 
   </div>
   </main>
@@ -889,6 +815,26 @@ window.addEventListener('DOMContentLoaded', function() {
   var _headerLogoEl = document.getElementById('headerLogo');
   if (_headerLogoEl) _headerLogoEl.addEventListener('click', function() { location.href = 'index.php'; });
 });
+
+// ── 重い集計を計算し直す(admin_refresh.php)。90分より古ければ、開いたあとに裏で計算し直す ──────
+(function() {
+  var line = document.getElementById('cacheLine'), btn = document.getElementById('refreshBtn'), msg = document.getElementById('refreshMsg');
+  if (!line || !btn) return;
+  function run(auto) {
+    btn.disabled = true;
+    msg.textContent = '集計しています…(10秒ほど)';
+    fetch('admin_refresh.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Teiou-Request': '1' }, body: '{}' })
+      .then(function(res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .then(function() {
+        if (auto) { msg.textContent = '新しい集計ができました。'; btn.textContent = '画面に反映する'; btn.disabled = false; btn.onclick = function() { location.reload(); }; }
+        else location.reload();
+      })
+      .catch(function(e) { msg.textContent = '集計に失敗しました(' + e.message + ')'; btn.disabled = false; });
+  }
+  btn.onclick = function() { run(false); };
+  var at = line.getAttribute('data-at');
+  if (at && Date.now() - new Date(at.replace(' ', 'T') + '+09:00').getTime() > 90 * 60 * 1000) run(true);
+})();
 
 // ── ジョブ実行状況(GitHub Actions API、未認証・公開リポジトリ) ──────
 (function() {

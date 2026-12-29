@@ -169,7 +169,7 @@ final class HealthCheckTest extends TestCase
             $this->assertStringContainsString("api_retry.request('POST', API_URL", $this->src($f), "$f: 送信の再試行(api_retry.py)");
         }
         $this->assertStringContainsString('refresh_odds(', $this->src('pregenerate_upcoming.py'), '生成前にオッズを取得');
-        $this->assertStringContainsString('hc_list(', $this->src('admin.php'), '管理画面にヘルスチェックの警告');
+        $this->assertStringContainsString('hc_list(', $this->src('admin_status_lib.php'), '管理画面にヘルスチェックの警告');
     }
 
     /** 2026-11-18〜 boatrace.jp の 403 で取得が止まり、成功表示のまま気づかなかった障害の再発防止(design_scrape_block_20261130.md) */

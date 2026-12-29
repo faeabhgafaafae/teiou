@@ -148,7 +148,7 @@ final class DayCompletenessTest extends TestCase
         $this->assertStringContainsString('if (job, target_date) in DISPATCHED:', $hc, '同じ再実行を1回の実行で2回起動しない');
 
         $admin = $src('admin.php');
-        $this->assertStringContainsString('$data[\'completeness\'] = dc_days($pdo, ADMIN_DATA_FROM, $today, $today);', $admin);
+        $this->assertStringContainsString("return dc_days(\$pdo, ADMIN_DATA_FROM, \$today, \$today);", $src('admin_status_lib.php'));
         $this->assertStringContainsString('日ごとのデータのそろい具合', $admin);
 
         foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . '/*.html'), glob(dirname(__DIR__) . '/*.js')) as $f) {

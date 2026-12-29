@@ -291,8 +291,8 @@ final class AdminOpsTest extends TestCase
 
     public function test_admin_uses_shared_aggregation_and_waf_constraints(): void
     {
-        $src = file_get_contents($this->root() . '/admin.php');
-        foreach (['ms_top1_daily(', 'ms_strategy_results(', 'data_quality_issues(', 'STRATEGY_MODEL_MAP',
+        $src = file_get_contents($this->root() . '/admin.php') . file_get_contents($this->root() . '/admin_status_lib.php');
+        foreach (['ms_top1_daily(', 'replay_cv_rows(', 'data_quality_issues(', 'STRATEGY_MODEL_MAP',
                   'PREDICTION_DISPLAY_MODEL', 'MODEL_SWITCH_HISTORY', 'REPO_DOC_BASE_URL', 'ms_strategy_points(', 'TOKKA_POINTS',
                   'model_switch_status.php', 'audit_leak_rewrites.php'] as $needle) {
             $this->assertStringContainsString($needle, $src);

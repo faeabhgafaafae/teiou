@@ -19,7 +19,7 @@ require_once __DIR__ . '/shadow_cal_lib.php';
 
 const SHADOW_BLEND_MODEL    = 'v3w_blend';
 const SHADOW_BLEND_EQ_MODEL = 'v3w_blend_eq';
-const SHADOW_BLEND_LABELS   = [SHADOW_BLEND_MODEL => '混ぜた確率・比例(v3w_blend)', SHADOW_BLEND_EQ_MODEL => '混ぜた確率・均等(v3w_blend_eq)'];
+const SHADOW_BLEND_LABELS   = [SHADOW_BLEND_MODEL => '混ぜた確率(確率比例)', SHADOW_BLEND_EQ_MODEL => '混ぜた確率(均等配分)'];
 // [w_model, w_market](tools/blend_odds_20261217/blend_eval.py の A。09-09〜10-31・確定オッズ・7,406R)
 const SHADOW_BLEND_WEIGHTS = [0.10618605598164292, 1.0455165553065213];
 // 戦略ごとの点数(docs/blend_odds_20261217.md。12-05〜12-16 の締切前オッズで、的中率が今の版以上の中で回収率が高く、
@@ -212,37 +212,27 @@ function shadow_blend_choose(array $jp, array $je): array {
     return $out;
 }
 
-/** 管理画面(shadow_status.php の HTML 表示)の節 */
-function av_view_shadow_blend(array $bl): string {
-    $out = '';
+/** 管理画面の判定の表。期間が終わった結果(admin_judge_result('blend') の j・je・choice)だけを出す。途中のものは出さない */
+function av_view_shadow_blend(array $r): string {
     $pct = fn($v) => $v === null ? '-' : sprintf('%+.1f', $v) . 'pt';
     $ci = fn($x) => ($x['lo'] === null || $x['hi'] === null) ? '-' : '[' . sprintf('%+.1f', $x['lo']) . ', ' . sprintf('%+.1f', $x['hi']) . ']pt';
-    foreach ([SHADOW_BLEND_MODEL, SHADOW_BLEND_EQ_MODEL] as $m) {
-        $rep = $bl['report'][$m] ?? null;
-        if ($rep && isset($rep['total']['strategies'])) {
-            $out .= av_section('混ぜた確率の影運用 ' . SHADOW_BLEND_LABELS[$m] . '(期間合計 ' . $rep['from'] . '〜' . $rep['to'] . ')',
-                '開始: ' . ($rep['started_at'] ?? '未開始') . '。docs/blend_odds_20261217.md。本番の買い目・成績には使わない。',
-                av_table(AV_SHADOW_STRAT_COLS, av_shadow_strat_rows($rep['total']['strategies'], null)));
+    $out = '';
+    foreach ([$r['j'], $r['je']] as $j) {
+        if (empty($j['started']) || empty($j['final'])) continue;
+        $rows = [];
+        foreach (SHADOW_COMPARE_STRATEGIES as $t) {
+            $h = $j['metrics']['hit.' . $t]; $x = $j['metrics']['roi.' . $t];
+            $p = $j['pass'][$t];
+            $rows[] = [av_e($t), $pct($h['point']), $ci($h), $pct($x['point']), $ci($x), $p === null ? '-' : ($p ? '満たす' : '満たさない')];
         }
-        $j = $bl['judge'][$m] ?? null;
-        if ($j && !empty($j['started'])) {
-            $rows = [];
-            foreach (SHADOW_COMPARE_STRATEGIES as $t) {
-                $h = $j['metrics']['hit.' . $t]; $r = $j['metrics']['roi.' . $t];
-                $p = $j['pass'][$t];
-                $rows[] = [av_e($t), $pct($h['point']), $ci($h), $pct($r['point']), $ci($r), $p === null ? '-' : ($p ? '満たす' : '満たさない')];
-            }
-            $out .= av_section('採用の判定 ' . SHADOW_BLEND_LABELS[$m] . ' ' . $j['from'] . '〜' . $j['to'] . ($j['final'] ? '(期間終了)' : '(途中経過)')
-                . ' 使った日 ' . count($j['days_used']) . '/' . $j['n_days'] . '日・' . number_format($j['races']) . 'R',
-                '条件(戦略ごと): 的中率の差の点推定 ≥ ' . sprintf('%+.1f', SHADOW_BLEND_HIT_MIN) . 'pt かつ 95%区間の下端 ≥ ' . sprintf('%+.1f', SHADOW_BLEND_HIT_LO_MIN)
-                . 'pt、回収率の差の点推定 ≥ ' . sprintf('%+.1f', SHADOW_BLEND_ROI_MIN) . 'pt かつ 95%区間の下端 ≥ ' . sprintf('%+.1f', SHADOW_BLEND_ROI_LO_MIN) . 'pt。',
-                av_table([['戦略', 'l'], ['的中率の差'], ['95%区間'], ['回収率の差'], ['95%区間'], ['判定']], $rows));
-        }
+        $out .= av_section('採用の判定 ' . SHADOW_BLEND_LABELS[$j['model']] . ' ' . $j['from'] . '〜' . $j['to']
+            . ' 使った日 ' . count($j['days_used']) . '/' . $j['n_days'] . '日・' . number_format($j['races']) . 'R',
+            '条件(戦略ごと): 的中率の差の点推定 ≥ ' . sprintf('%+.1f', SHADOW_BLEND_HIT_MIN) . 'pt かつ 95%区間の下端 ≥ ' . sprintf('%+.1f', SHADOW_BLEND_HIT_LO_MIN)
+            . 'pt、回収率の差の点推定 ≥ ' . sprintf('%+.1f', SHADOW_BLEND_ROI_MIN) . 'pt かつ 95%区間の下端 ≥ ' . sprintf('%+.1f', SHADOW_BLEND_ROI_LO_MIN) . 'pt。',
+            av_table([['戦略', 'l'], ['的中率の差'], ['95%区間'], ['回収率の差'], ['95%区間'], ['判定']], $rows));
     }
-    if (!empty($bl['choice'])) {
-        $parts = [];
-        foreach ($bl['choice'] as $t => $m) $parts[] = $t . ' → ' . ($m === null ? '今のまま' : SHADOW_BLEND_LABELS[$m]);
-        $out .= '<p class="av-desc"><b>' . av_e(($bl['final'] ? '' : '(途中経過・参考)') . '採用: ' . implode(' / ', $parts)) . '</b></p>';
-    }
-    return $out;
+    if ($out === '') return '';
+    $parts = [];
+    foreach ($r['choice'] as $t => $m) $parts[] = $t . ' → ' . ($m === null ? '今のまま' : SHADOW_BLEND_LABELS[$m]);
+    return $out . '<p class="av-desc"><b>' . av_e('採用: ' . implode(' / ', $parts)) . '</b></p>';
 }

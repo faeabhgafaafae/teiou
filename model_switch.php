@@ -45,9 +45,19 @@ const MODEL_SWITCH_HISTORY = [
      'doc' => 'design_v3w_postswitch_20261008.md'],
     ['date' => '2026-11-04', 'text' => '本番値で再集計(09-30〜11-03)、一撃重視は v2 継続(v3w の優位は本番値で再現されず)。v3w − 1号艇決め打ちは +0.7pt で有意差なし',
      'doc' => 'design_v3w_postswitch_20261104.md'],
-    ['date' => '2026-12-28', 'text' => '的中特化・バランス・絞り込みを v3w → 較正済み v3w(v3w_cal_a)。影運用の1回目の判定(12-06〜12-19)で §5 の a・b・c を満たした。一撃重視は v2 のまま、予測表示は v3w のまま',
+    ['date' => '2026-12-28', 'text' => '的中特化・バランス・絞り込みを v3w → 補正版 v3w(v3w の1着確率を実際の着順の傾向に合わせて補正したもの)。影運用の1回目の判定(12-06〜12-19)で、先に決めておいた3つの条件(1着確率の正確さ・的中率・回収率)をすべて満たした。一撃重視は v2 のまま、予測表示は v3w のまま',
      'doc' => 'docs/shadow_v3w_cal_20261205.md'],
 ];
+// 画面に出すモデルの名前(管理画面。内部の名前は出さない。2026-12-29〜)
+const MODEL_LABELS = [
+    'v3w_cal_a'    => '補正版 v3w',
+    'v3w_cal_a_eq' => '補正版 v3w(均等配分)',
+    'v3w_blend'    => '混ぜた確率',
+    'v3w_blend_eq' => '混ぜた確率(均等配分)',
+    'NULL'         => '記録なし',
+];
+function model_label(string $model): string { return MODEL_LABELS[$model] ?? $model; }
+
 // 設計メモ(*.md)は本番にデプロイしない(deploy.yml で除外)ため、管理画面からは GitHub 上のファイルを開く
 const REPO_DOC_BASE_URL = 'https://github.com/faeabhgafaafae/teiou/blob/main/';
 // v3w 本番運用の起点(admin.php の1着的中率の集計開始日)
