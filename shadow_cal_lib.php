@@ -594,6 +594,7 @@ function shadow_settled_counts(PDO $pdo, string $from, string $to): array {
  * 1回目(12-06〜12-19)は決める前に判定を終えていたので外さない(外したときの値は shadow_status.php の recheck で参考に出す)。
  */
 const SHADOW_EXCLUDE_REBUILT_FROM = '2026-12-20';
+const SHADOW_READ_DAYS = 7;   // 判定のデータを一度に読む日数(メモリと速さのため。結果は変わらない)
 
 /** 期間 $from〜$to の判定のもとになる日ごとの比較。$exclude のレースは比較からも確定レースの数からも外す */
 function shadow_judge_days(PDO $pdo, string $from, string $to, string $model, ?array $exclude = null): array {
@@ -602,9 +603,10 @@ function shadow_judge_days(PDO $pdo, string $from, string $to, string $model, ?a
     $days = [];
     try {
         foreach (shadow_settled_counts($pdo, $from, $to) as $d => $n) $days[$d] = ['settled' => $n, 'cmp' => []];
-        // 1日ずつ読む(2026-12-29〜。28日分のオッズをまとめて読むと、サーバーのメモリの上限 300MB を超えるおそれがある。結果は同じ)
-        for ($day = $from; $day <= $to; $day = date('Y-m-d', strtotime($day . ' +1 day'))) {
-            foreach (shadow_collect($pdo, $day, $day, $model) as $d => $races) {
+        // SHADOW_READ_DAYS 日ずつ読む(2026-12-29〜。28日分のオッズをまとめて読むと、サーバーのメモリの上限 300MB を超えるおそれがある。結果は同じ)
+        for ($day = $from; $day <= $to; $day = date('Y-m-d', strtotime($end . ' +1 day'))) {
+            $end = min($to, date('Y-m-d', strtotime($day . ' +' . (SHADOW_READ_DAYS - 1) . ' day')));
+            foreach (shadow_collect($pdo, $day, $end, $model) as $d => $races) {
                 $kept = array_values(array_filter($races, fn($r) => !isset($ex[(int)$r['race_id']])));
                 $settled = ($days[$d]['settled'] ?? count($races)) - (count($races) - count($kept));
                 $days[$d] = ['settled' => $settled, 'cmp' => array_map('shadow_compare_race', $kept)];

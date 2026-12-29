@@ -111,6 +111,20 @@ final class AdminStatusTest extends TestCase
         $this->assertSame(1, substr_count($this->src('shadow_status.php'), 'shadow_judge('), '1回目の確かめ直しだけ');
     }
 
+    public function test_judge_days_are_read_in_chunks_without_gap_or_overlap(): void
+    {
+        foreach ([[SHADOW_JUDGE_PERIODS[1], 14], [SHADOW_BLEND_PERIOD, 28], [['2026-12-28', '2026-12-29'], 2]] as [[$from, $to], $n]) {
+            $seen = [];
+            for ($day = $from; $day <= $to; $day = date('Y-m-d', strtotime($end . ' +1 day'))) {
+                $end = min($to, date('Y-m-d', strtotime($day . ' +' . (SHADOW_READ_DAYS - 1) . ' day')));
+                for ($d = $day; $d <= $end; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $seen[] = $d;
+            }
+            $this->assertCount($n, $seen);
+            $this->assertSame($seen, array_values(array_unique($seen)));
+        }
+        $this->assertStringContainsString('shadow_collect($pdo, $day, $end, $model)', $this->src('shadow_cal_lib.php'));
+    }
+
     public function test_finished_judgements_become_one_line(): void
     {
         $plans = array_column(admin_judge_plans('2027-01-25'), null, 'key');
