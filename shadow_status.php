@@ -1,19 +1,19 @@
 <?php
 /**
  * shadow_status.php(読み取り専用・DB書き込みなし。2026-12-05〜)
- * 1. 較正済み v3w(案A)の影運用と本番を、同じレースで比べた成績(shadow_cal_lib.php の shadow_report)
- * 2. 締切前オッズの保存件数(odds_snapshot_lib.php。日別)
+ * 1. 影運用の判定(admin_status_lib.php の admin_judge_plans)。期間が終わった判定は結果と比べた成績、
+ *    判定前の期間は 期間・集まったレース数・判定日 だけ(的中率・回収率・差・途中の判定は、計算も表示もしない。JSON も同じ。2026-12-29〜)
+ * 2. 締切前オッズ・影運用の保存件数(日別)
  * 3. DB のテーブル別サイズと、odds_snapshots / shadow_predictions の容量の見込み
- * 4. 本番への切り替えの判定(docs/shadow_v3w_cal_20261205.md §5。shadow_judge)
  *
- * 呼び出し: ?api_key=xxx&from=YYYY-MM-DD&to=YYYY-MM-DD(既定: 影運用の初日〜本日)。管理者ログインでも可。
+ * 呼び出し: ?api_key=xxx&from=YYYY-MM-DD&to=YYYY-MM-DD(保存件数の期間。既定: 影運用の初日〜本日)。管理者ログインでも可。
  */
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/admin_views.php';
 require_once __DIR__ . '/shadow_cal_lib.php';
 require_once __DIR__ . '/odds_snapshot_lib.php';
-require_once __DIR__ . '/shadow_blend_lib.php';   // 混ぜた確率の影運用(docs/blend_odds_20261217.md)
-$AV_PAGE = ['title' => '影運用・締切前オッズ', 'purpose' => '較正済み v3w(実験の案A)の影運用を本番と同じレースで比べた成績と、締切前オッズの保存件数・DB 容量を確認する画面。影運用の予想・買い目は公開ページ・成績・会員の表示には出していない。from/to で期間を指定。'];
+require_once __DIR__ . '/admin_status_lib.php';   // 判定の予定と結果(置いてある結果を読むだけ)
+$AV_PAGE = ['title' => '影運用・締切前オッズ', 'purpose' => '新しい買い方を、公開せずに本番と同じレースで試した記録(影運用)。終わった判定の結果と、これからの判定の予定、締切前オッズの保存件数・DB 容量。from/to で保存件数の期間を指定。'];
 
 header('Content-Type: application/json; charset=utf-8');
 require_admin_or_api_key($_GET['api_key'] ?? '');
@@ -27,30 +27,20 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d
 }
 
 $pdo = get_db();
-$report = shadow_report($pdo, $from, $to);
-$judge  = shadow_judge($pdo, date('Y-m-d'));   // 切り替えの判定(期間は固定。from/to に関係なく §5 の期間で計算)
-// 均等配分案(v3w_cal_a_eq。§5 追記2)と、2つの案の選択
-$report_eq = shadow_report($pdo, $from, $to, SHADOW_CAL_EQ_MODEL);
-$judge_eq  = shadow_judge($pdo, date('Y-m-d'), SHADOW_CAL_EQ_MODEL);
-$choice = [];
-foreach ($judge as $i => $j) {
-    if (!empty($j['started']) && !empty($judge_eq[$i]['started'])) $choice[] = ['from' => $j['from'], 'to' => $j['to'], 'final' => $j['final']] + shadow_judge_choose($j, $judge_eq[$i]);
+$now = date('Y-m-d H:i:s');
+$plans = [];
+foreach (admin_judge_plans(substr($now, 0, 10)) as $p) {
+    $r = admin_cached($pdo, $p['cache'], $now, false)['data'];
+    $plans[] = $p + ($p['done'] ? ['text' => admin_judge_text($p, $r), 'data' => $r] : ['races' => $r['races'], 'days' => $r['days']]);
 }
+$saved    = shadow_saved_counts($pdo, $from, $to);
+$saved_eq = shadow_saved_counts($pdo, $from, $to, SHADOW_CAL_EQ_MODEL);
 // 1回目の判定(12-06〜12-19)を、締切ちょうどに作り直されていたレース(REBUILT_RACE_IDS)を除いて計算し直した値(参考。判定は変えない。
 // docs/shadow_v3w_cal_20261205.md §7)
 $recheck = [];
-foreach ([SHADOW_CAL_MODEL, SHADOW_CAL_EQ_MODEL] as $m) {
+foreach (av_wants_json() ? [SHADOW_CAL_MODEL, SHADOW_CAL_EQ_MODEL] : [] as $m) {   // JSON だけ(画面には出していない)
     $recheck[$m] = shadow_judge($pdo, date('Y-m-d'), $m, REBUILT_RACE_IDS, [SHADOW_JUDGE_PERIODS[0]])[0];
 }
-// 混ぜた確率で選んだ版(v3w_blend / v3w_blend_eq)。§5 の判定とは別の条件(docs/blend_odds_20261217.md §6)
-$blend = ['report' => [], 'judge' => []];
-foreach ([SHADOW_BLEND_MODEL, SHADOW_BLEND_EQ_MODEL] as $m) {
-    $blend['report'][$m] = shadow_report($pdo, $from, $to, $m);
-    $blend['judge'][$m]  = shadow_blend_judge($pdo, date('Y-m-d'), $m);
-}
-$jb = $blend['judge'][SHADOW_BLEND_MODEL];
-$blend['final'] = !empty($jb['final']);
-$blend['choice'] = !empty($jb['started']) ? shadow_blend_choose($jb, $blend['judge'][SHADOW_BLEND_EQ_MODEL]) : [];
 $snap   = odds_snapshot_daily_counts($pdo, $from, $to);
 $sizes  = db_table_sizes($pdo);
 
@@ -63,7 +53,7 @@ foreach (['odds_snapshots' => ['pred', 'last'], 'shadow_predictions' => null] as
     if ($kinds) {
         foreach ($snap as $d => $c) if ($c['pred'] + $c['last'] > 0) { $days++; $rows += $c['pred'] + $c['last']; }
     } else {
-        foreach ($report['saved'] as $d => $c) { $days++; $rows += $c['saved'] + ($report_eq['saved'][$d]['saved'] ?? 0); }   // 2つの案の合計
+        foreach ($saved as $d => $c) { $days++; $rows += $c['saved'] + ($saved_eq[$d]['saved'] ?? 0); }   // 2つの案の合計
     }
     if ($days > 0) {
         $proj[$t] = ['bytes_per_row' => (int)round($bytes), 'rows_per_day' => round($rows / $days, 1)]
@@ -79,13 +69,9 @@ foreach ($sizes as $s) $db_total += $s['total_mb'];
 
 av_output([
     'from' => $from, 'to' => $to,
-    'shadow' => $report,
-    'judge' => $judge,
-    'shadow_eq' => $report_eq,
-    'judge_eq' => $judge_eq,
-    'choice' => $choice,
+    'plans' => $plans,
     'recheck_rebuilt' => $recheck,
-    'blend' => $blend,
+    'saved' => $saved,
     'odds_snapshots_daily' => $snap,
     'db' => ['total_mb' => round($db_total, 1), 'tables' => $sizes, 'projection' => $proj],
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT, 'shadow_status', $AV_PAGE);

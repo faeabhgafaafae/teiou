@@ -16,23 +16,19 @@ final class AdminPageTest extends TestCase
         $s = $this->src();
         $toc = substr($s, strpos($s, '<nav class="toc"'), strpos($s, '</nav>') - strpos($s, '<nav class="toc"'));
         preg_match_all('/href="#(sec-[a-z]+)"/', $toc, $m);
-        $this->assertCount(8, $m[1]);
+        $this->assertCount(9, $m[1]);
         foreach ($m[1] as $id) $this->assertStringContainsString('id="' . $id . '"', $s, "目次のリンク先 $id");
         $this->assertStringContainsString('href="shadow_status.php"', $toc, '影運用へのリンクを目次にも');
-        $this->assertStringContainsString('href="replay_status.php"', $toc, '再現成績へのリンクを目次にも');
-        $this->assertLessThan(strpos($s, 'id="sec-today"'), strpos($s, '<nav class="toc"'), '目次はページの一番上');
+        $this->assertStringContainsString('href="performance_admin.php"', $toc, '成績の内訳へのリンクを目次にも');
+        $this->assertLessThan(strpos($s, 'id="sec-today"'), strpos($s, '<nav class="toc"'));
+        $this->assertLessThan(strpos($s, '<nav class="toc"'), strpos($s, 'id="sec-now"'), '「いまの状態」がページの一番上');
     }
 
-    public function test_shadow_strategy_table_is_split_and_names_do_not_wrap(): void
+    public function test_strategy_names_do_not_wrap(): void
     {
         $s = $this->src();
-        $this->assertStringContainsString('<th class="grp" colspan="3">的中率</th><th class="grp" colspan="3">回収率</th>', $s);
-        $this->assertStringContainsString('array_slice($cells, 1, 7)', $s, '主の表は 戦略・レース数・的中率(本番・影・差)・回収率(本番・影・差)');
-        $this->assertStringContainsString('array_slice($cells, 8)', $s, '参考の列は折りたたみの別の表');
-        $this->assertStringContainsString('<summary>参考の列(判定には使わない)', $s);
         $this->assertStringContainsString('td.name, th.name { white-space: nowrap;', $s, '戦略名は折り返さない');
-        $this->assertGreaterThanOrEqual(3, substr_count($s, '<td class="name">'), '影運用・戦略ロジック・直近7日の戦略名');
-        $this->assertStringNotContainsString('AV_SHADOW_STRAT_COLS', $s);
+        $this->assertGreaterThanOrEqual(2, substr_count($s, '<td class="name">'), '戦略ロジック・直近7日の戦略名');
     }
 
     public function test_internal_names_are_moved_into_details(): void
@@ -71,10 +67,12 @@ final class AdminPageTest extends TestCase
         $this->assertNotEmpty($m);
         if (!function_exists('admin_plain')) eval($m[0]);
         $this->assertSame('影 均等配分 / 欠損。', admin_plain('影 均等配分(v3w_cal_a_eq) / 欠損(design_scrape_block_20261130.md)。'));
+        $this->assertSame('確率を補正版 v3wに変更', admin_plain('確率を較正済み v3wに変更'));
         $this->assertSame('確率比例 2026-12-06', admin_plain('確率比例(v3w_cal_a) 2026-12-06'));
         $this->assertStringContainsString('htmlspecialchars(admin_plain($iss[\'text\']))', $s, 'データ品質の注意の文');
-        $this->assertStringContainsString('<table class="dash judge">', $s, '判定の表は条件の列が縦に崩れない幅');
-        $this->assertStringContainsString('htmlspecialchars(admin_plain(av_shadow_choice_text(', $s, '案の選択の一文');
-        $this->assertStringContainsString('table.dash.judge td:first-child { min-width: 13em;', $s);
+        foreach (['§', '本番の買い目には使っていません', '再現成績 &rarr;', '、、', '(2026-09-29〜)', 'リーク込み期間を含みます'] as $old) {
+            $this->assertStringNotContainsString($old, $s, "古い説明: $old");
+        }
+        $this->assertStringContainsString('href="race_payout_check.php"', $s);
     }
 }

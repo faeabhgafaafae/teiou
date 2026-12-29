@@ -37,6 +37,7 @@ from scrape_racelist import get_today_venues, VENUES, fetch
 
 API_KEY      = os.environ.get('API_KEY', '')
 HEALTH_URL   = os.environ.get('HEALTH_URL') or 'https://2410049.moo.jp/health_check.php'
+ADMIN_REFRESH_URL = os.environ.get('API_ADMIN_REFRESH') or 'https://2410049.moo.jp/admin_refresh.php'   # 管理画面の集計と、前日より前の警告の確認し直し
 LIVE_URL     = os.environ.get('API_LIVE_RESULTS') or 'https://2410049.moo.jp/live_results.php'   # 中止と確かめたレースの記録
 REPO         = os.environ.get('GITHUB_REPOSITORY', 'faeabhgafaafae/teiou')
 DRY_RUN      = os.environ.get('HEALTH_DRY_RUN') == '1'   # 1 なら再実行・記録をせず判定だけ表示
@@ -117,6 +118,22 @@ def official_racelist_has_data(jcd: str, hd: str) -> bool:
         return True
     OFFICIAL['ok'] = True
     return 'toban=' in html
+
+
+def refresh_admin() -> None:
+    """前日より前の日に残った警告を今のデータで確認し直し、管理画面の重い集計を計算して置く(admin_refresh.php。2026-12-29〜)。
+    失敗してもヘルスチェックの結果は変えない(次の回にやり直す)"""
+    if DRY_RUN:
+        return
+    try:
+        res = api_retry.request('POST', ADMIN_REFRESH_URL, label='管理画面の集計', until=RETRY_UNTIL, timeout=60, json={'api_key': API_KEY})
+        res.raise_for_status()
+        d = res.json()
+        for r in d.get('resolved') or []:
+            print(f'  [{r["date"]} {r["check"]}] 前の警告は解消: {r["text"]}')
+        print(f'  管理画面の集計(秒): {d.get("sec")}')
+    except Exception as e:
+        print(f'  [管理画面の集計] 失敗: {e}')
 
 
 def results_stalled(unsettled: int, past_deadline: int) -> bool:
@@ -367,6 +384,7 @@ def main() -> int:
             handle(date, 'completeness', problem, 'results', date, prev.get((date, 'completeness')), now)
 
     report_official(streak)
+    refresh_admin()
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if RECORD_ERRORS:
         print('\n[RECORD ERROR] health_check.php への記録に失敗した項目があります(管理画面に出ません):')

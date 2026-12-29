@@ -50,7 +50,8 @@ final class HealthCheckStaleTest extends TestCase
         $this->assertNotFalse($box);
         $this->assertLessThan(strpos($admin, '<nav class="toc"'), $box, '目次より上(ページの一番上)');
         $this->assertGreaterThan(strpos($admin, '<h2 class="section-title">管理画面</h2>'), $box);
-        $this->assertStringContainsString("hc_stale(hc_last_recorded(\$pdo), (new DateTime('now', new DateTimeZone('Asia/Tokyo')))", $admin);
+        $this->assertStringContainsString('hc_stale(hc_last_recorded($pdo), $now)', file_get_contents(dirname(__DIR__) . '/admin_status_lib.php'));
+        $this->assertStringContainsString("(new DateTime('now', new DateTimeZone('Asia/Tokyo')))", $admin);
         // 通知は増やさない(healthcheck.py・ワークフローは変えない)
         $this->assertStringNotContainsString('hc_stale', file_get_contents(dirname(__DIR__) . '/healthcheck.py'));
     }

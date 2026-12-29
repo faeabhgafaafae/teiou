@@ -30,7 +30,7 @@ final class SiteFixesTest extends TestCase
     public function test_admin_shows_late_generation_and_odds_note(): void
     {
         $admin = $this->src('admin.php');
-        $this->assertStringContainsString('ms_strategy_timing(', $admin);
+        $this->assertStringContainsString('ms_strategy_timing(', $this->src('admin_status_lib.php'));
         $this->assertStringContainsString('締切後に初めて生成された買い目', $admin);
         $this->assertStringContainsString('締切前に生成された割合', $admin);
         $this->assertStringContainsString('確定オッズ', $admin, 'バランス・一撃重視のオッズ条件の注記');

@@ -156,7 +156,7 @@ final class ShadowBlendTest extends TestCase
     public function test_not_used_by_production(): void
     {
         $root = dirname(__DIR__);
-        $allowed = ['shadow_blend_lib.php', 'shadow_status.php', 'admin_views.php', 'api_predict.php'];
+        $allowed = ['shadow_blend_lib.php', 'shadow_status.php', 'admin.php', 'admin_views.php', 'admin_status_lib.php', 'api_predict.php'];
         foreach (glob($root . '/*.{php,js,html}', GLOB_BRACE) as $p) {
             if (in_array(basename($p), $allowed, true)) continue;
             $this->assertStringNotContainsString('shadow_blend', file_get_contents($p), basename($p));
@@ -174,8 +174,9 @@ final class ShadowBlendTest extends TestCase
     {
         $j = ['from' => SHADOW_BLEND_PERIOD[0], 'to' => SHADOW_BLEND_PERIOD[1], 'final' => false, 'model' => SHADOW_BLEND_MODEL, 'n_days' => 28, 'started' => true]
            + shadow_blend_judge_core($this->days(), 50);
-        $html = av_view_shadow_blend(['report' => [], 'judge' => [SHADOW_BLEND_MODEL => $j], 'final' => false,
-                                      'choice' => shadow_blend_choose($j, $j)]);
+        $this->assertSame('', av_view_shadow_blend(['j' => $j, 'je' => $j, 'choice' => shadow_blend_choose($j, $j)]), '期間の途中の結果は渡されても出さない');
+        $j['final'] = true;
+        $html = av_view_shadow_blend(['j' => $j, 'je' => $j, 'choice' => shadow_blend_choose($j, $j)]);
         $this->assertStringContainsString('採用の判定', $html);
         $this->assertStringContainsString('的中特化 → ' . SHADOW_BLEND_LABELS[SHADOW_BLEND_MODEL], $html);
     }

@@ -26,7 +26,7 @@ require_once __DIR__ . '/data_quality.php';      // 締切前の判定(strategy_
 const SHADOW_CAL_MODEL = V3W_CAL_MODEL;
 // 均等配分案(2026-12-05 夜〜。docs §5 追記2): 買い目は v3w_cal_a と同じ、1レースの合計額も同じで、各点に均等に配る
 const SHADOW_CAL_EQ_MODEL = 'v3w_cal_a_eq';
-const SHADOW_MODEL_LABELS = [SHADOW_CAL_MODEL => '確率比例(v3w_cal_a)', SHADOW_CAL_EQ_MODEL => '均等配分(v3w_cal_a_eq)'];
+const SHADOW_MODEL_LABELS = [SHADOW_CAL_MODEL => '補正版 v3w(確率比例)', SHADOW_CAL_EQ_MODEL => '補正版 v3w(均等配分)'];
 // 係数・式は本番と共通(v3w_cal_lib.php。2026-12-28 のレースから本番の3戦略でも使う)
 const SHADOW_CAL_PARAMS = V3W_CAL_PARAMS;
 // 影運用を始めた日時は shadow_predictions の最初の created_at(shadow_started_at)。docs/shadow_v3w_cal_20261205.md にも記録
@@ -415,6 +415,26 @@ function shadow_report(PDO $pdo, string $from, string $to, string $model = SHADO
         $daily[$d] = ['prod' => shadow_summarize($cmp, 'prod'), 'shadow' => shadow_summarize($cmp, 'shadow'),
                       'strategies' => shadow_summarize_strategies($cmp)];
     }
+    $saved = shadow_saved_counts($pdo, $from, $to, $model);
+    $started = null;
+    try {
+        $st = $pdo->prepare('SELECT MIN(created_at) FROM shadow_predictions WHERE model = ?');
+        $st->execute([$model]);
+        $started = $st->fetchColumn() ?: null;
+    } catch (PDOException $e) {}
+    return [
+        'model' => $model, 'started_at' => $started, 'from' => $from, 'to' => $to,
+        'total' => ['prod' => shadow_summarize($all, 'prod'), 'shadow' => shadow_summarize($all, 'shadow'),
+                    'strategies' => shadow_summarize_strategies($all)],
+        'daily' => $daily, 'saved' => $saved,
+        // §5 追記3: 公式の3連単の払戻が無く比較から外したレース数 / 艇の印(返還)が未取込みの日
+        'excluded_no_official_payout' => count($meta['no_official_payout']),
+        'lane_status_missing_days' => array_keys($meta['lane_status_missing']),
+    ];
+}
+
+/** 影運用の保存件数(日別。成績は含まない) */
+function shadow_saved_counts(PDO $pdo, string $from, string $to, string $model = SHADOW_CAL_MODEL): array {
     $saved = [];
     // with_strategies = バランス・絞り込みも保存された行(strat_json。12-05 夜〜)。列が無い間は数えない
     foreach (["SUM(CASE WHEN sh.strat_json IS NOT NULL THEN 1 ELSE 0 END)", "0"] as $ws) {
@@ -431,21 +451,7 @@ function shadow_report(PDO $pdo, string $from, string $to, string $model = SHADO
             break;
         } catch (PDOException $e) {}
     }
-    $started = null;
-    try {
-        $st = $pdo->prepare('SELECT MIN(created_at) FROM shadow_predictions WHERE model = ?');
-        $st->execute([$model]);
-        $started = $st->fetchColumn() ?: null;
-    } catch (PDOException $e) {}
-    return [
-        'model' => $model, 'started_at' => $started, 'from' => $from, 'to' => $to,
-        'total' => ['prod' => shadow_summarize($all, 'prod'), 'shadow' => shadow_summarize($all, 'shadow'),
-                    'strategies' => shadow_summarize_strategies($all)],
-        'daily' => $daily, 'saved' => $saved,
-        // §5 追記3: 公式の3連単の払戻が無く比較から外したレース数 / 艇の印(返還)が未取込みの日
-        'excluded_no_official_payout' => count($meta['no_official_payout']),
-        'lane_status_missing_days' => array_keys($meta['lane_status_missing']),
-    ];
+    return $saved;
 }
 
 // ── 切り替えの判定(docs/shadow_v3w_cal_20261205.md §5。2026-12-05、結果を見る前に固定) ─────────
@@ -595,12 +601,14 @@ function shadow_judge_days(PDO $pdo, string $from, string $to, string $model, ?a
     $ex = array_fill_keys(array_map('intval', $exclude), true);
     $days = [];
     try {
-        $by = shadow_collect($pdo, $from, $to, $model);
         foreach (shadow_settled_counts($pdo, $from, $to) as $d => $n) $days[$d] = ['settled' => $n, 'cmp' => []];
-        foreach ($by as $d => $races) {
-            $kept = array_values(array_filter($races, fn($r) => !isset($ex[(int)$r['race_id']])));
-            $settled = ($days[$d]['settled'] ?? count($races)) - (count($races) - count($kept));
-            $days[$d] = ['settled' => $settled, 'cmp' => array_map('shadow_compare_race', $kept)];
+        // 1日ずつ読む(2026-12-29〜。28日分のオッズをまとめて読むと、サーバーのメモリの上限 300MB を超えるおそれがある。結果は同じ)
+        for ($day = $from; $day <= $to; $day = date('Y-m-d', strtotime($day . ' +1 day'))) {
+            foreach (shadow_collect($pdo, $day, $day, $model) as $d => $races) {
+                $kept = array_values(array_filter($races, fn($r) => !isset($ex[(int)$r['race_id']])));
+                $settled = ($days[$d]['settled'] ?? count($races)) - (count($races) - count($kept));
+                $days[$d] = ['settled' => $settled, 'cmp' => array_map('shadow_compare_race', $kept)];
+            }
         }
     } catch (PDOException $e) { /* テーブル未作成 */ }
     return $days;

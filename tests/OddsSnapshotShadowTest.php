@@ -4,6 +4,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../odds_snapshot_lib.php';
 require_once __DIR__ . '/../shadow_cal_lib.php';
 require_once __DIR__ . '/../admin_views.php';
+require_once __DIR__ . '/../admin_status_lib.php';
 
 /**
  * 2026-12-05〜
@@ -263,6 +264,7 @@ final class OddsSnapshotShadowTest extends TestCase
     public function test_shadow_is_not_used_by_public_pages_or_production_strategies(): void
     {
         $allowed = ['shadow_cal_lib.php', 'shadow_status.php', 'admin.php', 'admin_views.php', 'api_predict.php',
+                    'admin_status_lib.php',  // 管理画面のデータ(判定前の期間は集まったレース数だけ)
                     'admin_timing.php',      // 管理者用の読み取り専用(管理画面の集計の秒数だけを返す)
                     'schedule_audit.php',    // 管理者用の読み取り専用(締切時刻の洗い出しで影運用の保存の有無を数える)
                     'data_completeness.php',    // 管理者用の読み取り専用(欠損日に影運用の予想が無いことを数える)
@@ -304,21 +306,31 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertLessThan(strpos($io, 'odds_snapshot_save_last'), strpos($io, 'UPDATE races SET odds_updated_at'),
             'オッズの取込みが終わってから保存する');
     }
+    /** 期間が終わった1回目の判定(admin_judge_plans + 結果)の形 */
+    private function firstPlan(array $report, ?array $j = null, ?array $je = null): array
+    {
+        $none = fn($m) => ['from' => '2026-12-06', 'to' => '2026-12-19', 'model' => $m, 'started' => false];
+        $j = $j ?? $none(SHADOW_CAL_MODEL); $je = $je ?? $none(SHADOW_CAL_EQ_MODEL);
+        $p = admin_judge_plans('2026-12-29')[0];
+        return $p + ['text' => $p['result'], 'data' => ['j' => $j, 'je' => $je, 'choice' => shadow_judge_choose($j, $je), 'report' => $report, 'report_eq' => $report]];
+    }
+
     public function test_status_view_renders_comparison_counts_and_sizes(): void
     {
         $sum = fn($top1, $roi, $ll) => ['races' => 140, 'top1' => $top1, 'hit' => 55.0, 'cost' => 1260000, 'payout' => 1000000, 'roi' => $roi, 'll' => $ll];
-        $d = [
-            'shadow' => ['model' => 'v3w_cal_a', 'started_at' => '2026-12-05 12:00:00', 'from' => '2026-12-05', 'to' => '2026-12-06',
+        $rep = ['model' => 'v3w_cal_a', 'started_at' => '2026-12-05 12:00:00', 'from' => '2026-12-05', 'to' => '2026-12-06',
                          'total' => ['prod' => $sum(54.3, 76.9, 1.4397), 'shadow' => $sum(57.1, 78.2, 1.2182)],
                          'daily' => ['2026-12-05' => ['prod' => $sum(54.3, 76.9, 1.4397), 'shadow' => $sum(57.1, 78.2, 1.2182)]],
-                         'saved' => ['2026-12-05' => ['saved' => 150, 'pre_deadline' => 148]]],
+                         'saved' => []];
+        $d = [
+            'plans' => [$this->firstPlan($rep)], 'saved' => ['2026-12-05' => ['saved' => 150, 'pre_deadline' => 148]],
             'odds_snapshots_daily' => ['2026-12-05' => ['races' => 152, 'pred' => 150, 'pred_with_odds' => 149, 'last' => 151, 'last_120' => 150]],
             'db' => ['total_mb' => 812.4, 'tables' => ['odds_3t' => ['rows' => 900000, 'data_mb' => 60.0, 'index_mb' => 40.0, 'total_mb' => 100.0]],
                      'projection' => ['odds_snapshots' => ['bytes_per_row' => 3000, 'rows_per_day' => 301.0, 'per_day_mb' => 0.86,
                                                            'per_month_mb' => 25.8, 'per_year_mb' => 314.0], 'odds_snapshots_json_avg_bytes' => 1700]],
         ];
         $text = html_entity_decode(strip_tags(str_replace('<', ' <', av_view_shadow_status($d))), ENT_QUOTES, 'UTF-8');
-        foreach (['2026-12-05 12:00:00', '影 較正済み v3w(案A)', '本番 v3w', '+2.8pt', '+1.3pt', '-0.2215', '57.1%', '148',
+        foreach (['12/28 から補正版 v3w に切り替え', '影 補正版 v3w(確率比例)', '本番 v3w', '+2.8pt', '+1.3pt', '-0.2215', '57.1%', '148',
                   '締切前最終', '1年 314.0MB', 'DB 全体 812.4MB', 'odds_3t'] as $w) {
             $this->assertStringContainsString($w, $text, $w);
         }
@@ -508,7 +520,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $html = implode(' ', array_map(fn($r) => implode(' ', $r), av_shadow_judge_rows($j)));
         $this->assertStringNotContainsString('< 0', $html, '不等号はエスケープする');
         $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
-        foreach (['追記. 一撃重視の回収率(影 − 本番 v2)', '条件 a を満たし、かつ点推定 ≥ -2.0pt', 'a. 1着確率の log loss', '-0.1000', '+50.0pt', '差 < 0 かつ区間の上端 < 0', 'c. 的中特化の回収率', '絞り込みの回収率', '点推定 ≥ -2.0pt', '満たす'] as $w) {
+        foreach (['一撃重視の回収率(影 − 本番 v2)', '1着確率の正確さの条件を満たし、かつ点推定 ≥ -2.0pt', '1着確率の正確さ(log loss', '-0.1000', '+50.0pt', '差 < 0 かつ区間の上端 < 0', '的中特化の回収率', '絞り込みの回収率', '点推定 ≥ -2.0pt', '満たす'] as $w) {
             $this->assertStringContainsString($w, $text, $w);
         }
         $title = av_shadow_judge_title($j);
@@ -517,11 +529,18 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertStringContainsString('3戦略: 全条件を満たす / 一撃重視: この案に切り替えられる', $title);
         $this->assertStringContainsString('未開始', av_shadow_judge_title(['from' => '2026-12-20', 'to' => '2027-01-02', 'started' => false]));
 
-        $page = av_view_shadow_status(['shadow' => ['model' => 'v3w_cal_a', 'started_at' => null, 'from' => '2026-12-06', 'to' => '2026-12-06',
+        // 一撃重視だけの判定(2回目)は、1着確率の正確さと一撃重視の回収率の2行だけ
+        $only = av_shadow_judge_rows($j, true);
+        $this->assertCount(2, $only);
+        $this->assertStringContainsString('一撃重視', html_entity_decode($only[1][0]));
+        $this->assertStringNotContainsString('3戦略', av_shadow_judge_title($j, true));
+
+        $page = av_view_shadow_status(['plans' => [$this->firstPlan(['model' => 'v3w_cal_a', 'started_at' => null, 'from' => '2026-12-06', 'to' => '2026-12-06',
             'total' => ['prod' => shadow_summarize([], 'prod'), 'shadow' => shadow_summarize([], 'shadow'), 'strategies' => shadow_summarize_strategies([])],
-            'daily' => [], 'saved' => []], 'judge' => [$j], 'odds_snapshots_daily' => [], 'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
+            'daily' => [], 'saved' => []], $j)], 'saved' => [], 'odds_snapshots_daily' => [], 'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
         $this->assertStringContainsString('戦略別(期間合計)', $page);
-        $this->assertStringContainsString('切り替えの判定 2026-12-06〜2026-12-19', $page);
+        $this->assertStringContainsString('2026-12-06〜2026-12-19', $page);
+        $this->assertStringNotContainsString('§', $page);
     }
     // ── 5. 参考の列(判定には使わない。2026-12-06〜) ───────────────────────
 
@@ -608,11 +627,11 @@ final class OddsSnapshotShadowTest extends TestCase
         $this->assertNotNull($rep['total']['strategies']['的中特化']['shadow']['avg_odds']);
         $this->assertArrayHasKey('avg_odds', $rep['daily']['2026-12-06']['strategies']['的中特化']['shadow']);
 
-        $html = av_view_shadow_status(['shadow' => $rep, 'judge' => [], 'odds_snapshots_daily' => [],
+        $html = av_view_shadow_status(['plans' => [$this->firstPlan($rep)], 'saved' => [], 'odds_snapshots_daily' => [],
                                        'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
         $text = html_entity_decode(strip_tags(str_replace('<', ' <', $html)), ENT_QUOTES, 'UTF-8');
         foreach (['日別・戦略別', '参考: 平均オッズ 本番', '参考: 最多の1点の割合 影', '参考: 的中時の払戻倍率 本番', '58.3%', '5.83倍',
-                  '参考の列は判定(§5)には使わない'] as $w) {
+                  '参考の列は判定には使わない'] as $w) {
             $this->assertStringContainsString($w, $text, $w);
         }
         $this->assertCount(14, AV_SHADOW_STRAT_COLS);
@@ -715,7 +734,7 @@ final class OddsSnapshotShadowTest extends TestCase
         $rows = av_shadow_rows(['prod' => $sum(82.0), 'shadow' => $sum(62.0)], ['prod' => $sum(82.0), 'shadow' => $sum(79.5)]);
         $this->assertCount(5, $rows);
         $text = html_entity_decode(strip_tags(implode(' ', array_map(fn($r) => implode(' ', $r['cells'] ?? $r), $rows))), ENT_QUOTES, 'UTF-8');
-        foreach (['影 均等配分(v3w_cal_a_eq)', '差(均等配分 − 本番)', '-2.5pt', '-20.0pt'] as $w) $this->assertStringContainsString($w, $text, $w);
+        foreach (['影 補正版 v3w(均等配分)', '差(均等配分 − 本番)', '-2.5pt', '-20.0pt'] as $w) $this->assertStringContainsString($w, $text, $w);
         $this->assertCount(3, av_shadow_rows(['prod' => $sum(82.0), 'shadow' => $sum(62.0)]), '均等配分のデータが無ければ前のまま');
 
         $sm = fn($rp, $rs) => ['races' => 10, 'prod' => ['hit' => 50.0, 'roi' => $rp], 'shadow' => ['hit' => 52.0, 'roi' => $rs]];
@@ -725,10 +744,10 @@ final class OddsSnapshotShadowTest extends TestCase
                           array_map(fn($r) => html_entity_decode($r[0], ENT_QUOTES, 'UTF-8'), $sr));
         $this->assertCount(14, $sr[1]);
 
-        $this->assertSame('案の選択: 3戦略 → 均等配分(v3w_cal_a_eq) に切り替え / 一撃重視 → 本番のまま(両方が条件を満たしたら回収率の点推定が高い方)',
+        $this->assertSame('案の選択: 3戦略 → 補正版 v3w(均等配分) に切り替え / 一撃重視 → 本番のまま(両方が条件を満たしたら回収率の点推定が高い方)',
             av_shadow_choice_text(['three' => SHADOW_CAL_EQ_MODEL, 'ichigeki' => null], true));
         $this->assertStringStartsWith('(途中経過・参考)', av_shadow_choice_text(['three' => null, 'ichigeki' => null], false));
-        $this->assertStringStartsWith('均等配分(v3w_cal_a_eq) 2026-12-06〜2026-12-19',
+        $this->assertStringStartsWith('補正版 v3w(均等配分) 2026-12-06〜2026-12-19',
             av_shadow_judge_title(['model' => SHADOW_CAL_EQ_MODEL, 'from' => '2026-12-06', 'to' => '2026-12-19', 'started' => false]));
 
         // shadow_status の表示: 均等配分の判定表と案の選択
@@ -738,15 +757,14 @@ final class OddsSnapshotShadowTest extends TestCase
         $empty = ['model' => 'v3w_cal_a', 'started_at' => null, 'from' => '2026-12-06', 'to' => '2026-12-06',
                   'total' => ['prod' => shadow_summarize([], 'prod'), 'shadow' => shadow_summarize([], 'shadow'), 'strategies' => shadow_summarize_strategies([])],
                   'daily' => [], 'saved' => []];
-        $page = av_view_shadow_status(['shadow' => $empty, 'shadow_eq' => $empty, 'judge' => [$base + ['model' => SHADOW_CAL_MODEL]],
-            'judge_eq' => [$base + ['model' => SHADOW_CAL_EQ_MODEL]], 'odds_snapshots_daily' => [], 'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
+        $base['final'] = true;
+        $page = av_view_shadow_status(['plans' => [$this->firstPlan($empty, $base + ['model' => SHADOW_CAL_MODEL], $base + ['model' => SHADOW_CAL_EQ_MODEL])],
+            'saved' => [], 'odds_snapshots_daily' => [], 'db' => ['total_mb' => 0, 'tables' => [], 'projection' => []]]);
         $text = html_entity_decode(strip_tags($page), ENT_QUOTES, 'UTF-8');
-        foreach (['切り替えの判定 確率比例(v3w_cal_a) 2026-12-06〜2026-12-19', '切り替えの判定 均等配分(v3w_cal_a_eq) 2026-12-06〜2026-12-19',
-                  '(途中経過・参考)案の選択: 3戦略 →', '影 均等配分(v3w_cal_a_eq)'] as $w) {
+        foreach (['判定 補正版 v3w(確率比例) 2026-12-06〜2026-12-19', '判定 補正版 v3w(均等配分) 2026-12-06〜2026-12-19',
+                  '案の選択: 3戦略 →', '影 補正版 v3w(均等配分)'] as $w) {
             $this->assertStringContainsString($w, $text, $w);
         }
-        $this->assertStringContainsString("av_shadow_choice_text(shadow_judge_choose(\$j0, \$je0)", $this->src('admin.php'));
-        $this->assertStringContainsString("shadow_judge(\$pdo, \$today, SHADOW_CAL_EQ_MODEL)", $this->src('admin.php'));
     }
     // ── 7. 公式の払戻金で比べる(§5 追記3。2026-12-06〜) ─────────────────────
 
