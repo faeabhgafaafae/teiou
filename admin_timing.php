@@ -1,7 +1,8 @@
 <?php
 /**
  * admin_timing.php — 管理画面の集計ごとの秒数(読み取り専用。2026-12-29〜)。?api_key=xxx または管理者ログイン。
- * 秒数だけを返す(集計の中身は返さない)。既定は今の管理画面が開くときの読み込み(admin_page_data)、
+ * 既定は今の管理画面が開くときの読み込み(admin_page_data)、
+ * 要対応・取得率・成績の数字も返す(画面を開かずに確かめるため)。影運用の数字は返さない。
  * set=old は 2026-12-29 に直す前の管理画面が開くたびに行っていた集計(直した後と比べるために残す)。
  */
 require_once __DIR__ . '/auth.php';
@@ -15,7 +16,9 @@ if (($_GET['set'] ?? '') !== 'old') {
     $now = (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d H:i:s');
     $d = admin_page_data($pdo, $now);
     json_response(['at' => $now, 'cached_at' => $d['cached_at'], 'sec' => $d['sec'], 'total' => round(microtime(true) - $all, 3),
-                   'alerts' => admin_alerts($d, []), 'peak_mb' => round(memory_get_peak_usage(true) / 1048576)]);
+                   // 確かめ用: 要対応・取得率・成績(成績・回収率ページと同じ数字か)・直近の締切後の生成
+                   'alerts' => admin_alerts($d, []), 'today' => $d['today'], 'recent' => $d['recent'],
+                   'late' => array_filter(array_slice($d['strat_timing'], -14, null, true), fn($t) => $t['after_deadline'] > 0), 'peak_mb' => round(memory_get_peak_usage(true) / 1048576)]);
 }
 $t = date('Y-m-d'); $f = '2026-06-29';
 $jobs = [
