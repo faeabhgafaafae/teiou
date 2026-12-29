@@ -215,6 +215,7 @@ table.dash tr.issue-row td { color: var(--sub); background: var(--bg); font-size
 .job-badge.failure { background: var(--minus-weak); color: var(--minus); }
 .job-badge.cancelled { background: var(--bg); color: var(--sub); }
 .job-badge.running { background: var(--navy-weak); color: var(--navy); }
+.job-badge.waiting { background: var(--bg); color: var(--sub); }
 .job-badge.unknown { background: var(--bg); color: var(--sub); }
 
 .model-badge { white-space: nowrap; display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; }
@@ -840,7 +841,13 @@ window.addEventListener('DOMContentLoaded', function() {
 (function() {
   var REPO = 'faeabhgafaafae/teiou';
 
+  // まだ動き出していない状態(GitHub の status)
+  function isWaiting(status) {
+    return status === 'pending' || status === 'waiting' || status === 'requested';
+  }
+
   function badge(conclusion, status) {
+    if (isWaiting(status)) return '<span class="job-badge waiting">待機中</span>';
     if (status === 'in_progress' || status === 'queued') return '<span class="job-badge running">実行中</span>';
     switch (conclusion) {
       case 'success':   return '<span class="job-badge success">成功</span>';
@@ -879,7 +886,7 @@ window.addEventListener('DOMContentLoaded', function() {
       // 実行中=砂時計 / 成功=紺 / 失敗=赤 / その他=灰 の丸
       // 管理画面は WAF の制約で外部CSS(Font Awesome)を読まないので、CSS の丸で表す
       var c = r.status !== 'completed' ? 'transparent' : (r.conclusion === 'success' ? 'var(--navy)' : (r.conclusion === 'failure' ? 'var(--minus)' : 'var(--sub)'));
-      var t = r.status !== 'completed' ? '実行中' : r.conclusion;
+      var t = isWaiting(r.status) ? '待機中' : (r.status !== 'completed' ? '実行中' : r.conclusion);
       return '<span title="' + t + '" style="display:inline-block; width:10px; height:10px; border-radius:50%; border:1px solid var(--sub); background:' + c + '; margin-right:2px;"></span>';
     }).join('');
     var latestHtml = badge(latest.conclusion, latest.status);
