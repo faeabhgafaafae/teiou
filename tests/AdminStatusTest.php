@@ -139,6 +139,28 @@ final class AdminStatusTest extends TestCase
         $this->assertSame('条件を満たした戦略はなし(4戦略とも今のまま)', admin_judge_text($plans['blend'], ['j' => ['pass' => array_fill_keys(array_keys($pass), false)], 'choice' => array_fill_keys(array_keys($c), null)]));
     }
 
+    /** ヘルスチェックのログに出すのは、期間が終わって置いてある判定だけ(2027-01-02〜) */
+    public function test_log_returns_only_finished_judgements(): void
+    {
+        $pdo = $this->db();
+        $m = fn(float $ll, float $roi) => ['ll' => ['point' => $ll, 'lo' => $ll - 0.1, 'hi' => $ll + 0.1], 'roi.一撃重視' => ['point' => $roi, 'lo' => null, 'hi' => null]];
+        $j = fn(string $model, bool $met) => ['from' => '2026-12-20', 'to' => '2027-01-02', 'final' => true, 'model' => $model, 'n_days' => 14, 'started' => true,
+            'days_used' => ['2026-12-20', '2026-12-21'], 'days_excluded' => [], 'races' => 300, 'metrics' => $m(-0.25, 1.23456),
+            'conditions' => ['a' => true, 'b' => true, 'c' => true], 'ichigeki_met' => $met];
+        $data = ['j' => $j(SHADOW_CAL_MODEL, true), 'je' => $j(SHADOW_CAL_EQ_MODEL, false), 'choice' => ['three' => null, 'ichigeki' => SHADOW_CAL_MODEL]];
+        admin_cache_write($pdo, 'judge_first', $data, '2026-12-29 16:20:00');
+        admin_cache_write($pdo, 'count_blend', ['races' => 500, 'days' => 3], '2027-01-03 12:20:00');
+        $this->assertSame([], admin_finished_judgements($pdo, '2027-01-03 12:20:00'), '結果が置かれていなければ計算しない');
+        admin_cache_write($pdo, 'judge_ichigeki', $data, '2027-01-03 12:20:00');
+        $this->assertSame([], admin_finished_judgements($pdo, '2027-01-02 23:59:59'), '最終日のあいだは返さない');
+        $r = admin_finished_judgements($pdo, '2027-01-03 12:20:00');
+        $this->assertSame(['ichigeki'], array_column($r, 'key'), '1回目(決定済み)と混ぜた確率(判定前)は返さない');
+        $this->assertSame('条件を満たした(補正版 v3w(確率比例)に切り替えられる)', $r[0]['text']);
+        $a = $r[0]['models'][SHADOW_CAL_MODEL];
+        $this->assertSame([300, '2/14', true, 1.2346], [$a['races'], $a['days'], $a['pass'], $a['metrics']['roi.一撃重視'][0]]);
+        $this->assertFalse($r[0]['models'][SHADOW_CAL_EQ_MODEL]['pass']);
+    }
+
     public function test_cache_is_used_and_finished_results_are_frozen(): void
     {
         $pdo = $this->db();

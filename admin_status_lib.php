@@ -110,6 +110,34 @@ function admin_judge_text(array $plan, array $res): string {
     return '条件を満たした: ' . implode('、', array_map(fn($t, $m) => $t . ' → ' . SHADOW_BLEND_LABELS[$m], array_keys($ok), $ok)) . '(ほかは今のまま)';
 }
 
+/**
+ * 期間が終わった判定の結果(毎時のヘルスチェックのログに出す。PC や管理者のログインが無くても結果を確かめられるように。2027-01-02〜)。
+ * 判定前のもの・決定済みの1回目は返さない。置いてある結果を読むだけで、計算はしない。
+ */
+function admin_finished_judgements(PDO $pdo, string $now): array {
+    $out = [];
+    foreach (admin_judge_plans(substr($now, 0, 10)) as $p) {
+        if (!$p['done'] || isset($p['result'])) continue;
+        $c = admin_cache_read($pdo, $p['cache']);
+        if ($c === null) continue;
+        $models = [];
+        foreach (['j', 'je'] as $k) {
+            $j = $c['data'][$k] ?? null;
+            if (!$j || empty($j['final'])) continue;
+            $metrics = [];
+            foreach ($j['metrics'] ?? [] as $m => $v) {
+                $metrics[$m] = array_map(fn($x) => $x === null ? null : round((float)$x, 4), [$v['point'] ?? null, $v['lo'] ?? null, $v['hi'] ?? null]);
+            }
+            $models[$j['model'] ?? $k] = ['races' => $j['races'] ?? 0, 'days' => count($j['days_used'] ?? []) . '/' . ($j['n_days'] ?? 0),
+                'excluded' => $j['days_excluded'] ?? [], 'conditions' => $j['conditions'] ?? null,
+                'pass' => $j['pass'] ?? ($j['ichigeki_met'] ?? null), 'metrics' => $metrics];
+        }
+        $out[] = ['key' => $p['key'], 'title' => $p['title'], 'from' => $p['from'], 'to' => $p['to'], 'at' => $c['at'],
+                  'text' => admin_judge_text($p, $c['data']), 'choice' => $c['data']['choice'] ?? null, 'models' => $models];
+    }
+    return $out;
+}
+
 // ── 重い集計の一覧 ─────────────────────────────────────────
 
 /** 毎時の集計し直しの対象。キー => もう変わらないか(true なら、置いてあれば計算し直さない) */
