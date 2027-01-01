@@ -132,6 +132,8 @@ def refresh_admin() -> None:
         for r in d.get('resolved') or []:
             print(f'  [{r["date"]} {r["check"]}] 前の警告は解消: {r["text"]}')
         print(f'  管理画面の集計(秒): {d.get("sec")}')
+        for j in d.get('judged') or []:   # 期間が終わった影運用の判定(2027-01-02〜。判定前のものは返ってこない)
+            print(f'  [判定] {j.get("title")}: {j.get("text")} {json.dumps(j, ensure_ascii=False)}')
     except Exception as e:
         print(f'  [管理画面の集計] 失敗: {e}')
 

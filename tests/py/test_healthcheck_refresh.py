@@ -22,6 +22,18 @@ class RefreshAdminTest(unittest.TestCase):
         self.assertNotIn('params', req.call_args.kwargs)
         self.assertIn('未清算 0R・中止 12R', ''.join(str(c) for c in p.call_args_list))
 
+    def test_prints_finished_judgements_only_when_returned(self):
+        for judged, n in [([], 0), ([{'title': '一撃重視の2回目', 'text': '条件を満たさず、一撃重視は v2 のまま'}], 1)]:
+            res = mock.Mock()
+            res.json.return_value = {'sec': {}, 'judged': judged}
+            with mock.patch.object(hc, 'DRY_RUN', False), mock.patch.object(hc.api_retry, 'request', return_value=res), \
+                 mock.patch('builtins.print') as p:
+                hc.refresh_admin()
+            out = [c.args[0] for c in p.call_args_list if c.args and '[判定]' in str(c.args[0])]
+            self.assertEqual(n, len(out))
+            if n:
+                self.assertIn('一撃重視は v2 のまま', out[0])
+
     def test_failure_does_not_stop_the_run(self):
         with mock.patch.object(hc, 'DRY_RUN', False), mock.patch('builtins.print'), \
              mock.patch.object(hc.api_retry, 'request', side_effect=RuntimeError('x')):
