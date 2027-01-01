@@ -40,6 +40,21 @@ final class ScheduleCheckTest extends TestCase
         $this->assertSame([12], array_column(array_values(array_filter(schedule_check_day($late, 'ＭＮＢＲ下関'), 'schedule_is_warning')), 'race_no'));
     }
 
+    /** 2026-12-31〜2027-01-05 大村「MNボートレースin大村」。「MNBR」とも「ミッドナイト」とも書かれていない(2027-01-02) */
+    public function test_mn_boatrace_title_is_midnight(): void
+    {
+        $omura = $this->day([1 => '17:41', 2 => '18:08', 3 => '18:34', 4 => '19:03', 5 => '19:30', 6 => '19:56', 7 => '20:25',
+                             8 => '20:59', 9 => '21:25', 10 => '21:51', 11 => '22:16', 12 => '22:41']);
+        foreach (['MNボートレースin大村 11 新春特選レース', 'ＭＮボートレースｉｎ大村１１　新春特選レース',
+                  'ＭＮＢＲ下関８ｔｈ', 'MNBR下関', 'mnbr下関', 'ミッドナイトボートレース'] as $title) {
+            $this->assertTrue(schedule_is_midnight_title($title), $title);
+            $this->assertSame([], array_values(array_filter(schedule_check_day($omura, $title), 'schedule_is_warning')), $title);
+        }
+        foreach ([null, '', '日刊スポーツ杯', 'ボートレース大村　新春特選レース', 'ＢＯＡＴＲＡＣＥ振興会会長杯', 'ＭＮ杯'] as $title) {
+            $this->assertFalse(schedule_is_midnight_title($title), (string)$title);
+        }
+    }
+
     public function test_early_and_order_inversion(): void
     {
         $d = $this->day([1 => '07:45', 2 => '10:30', 3 => '10:58', 4 => '10:50', 5 => '11:20', 6 => '11:20']);
